@@ -108,7 +108,11 @@ type FieldDef struct {
 	// ListColumn: shown with the record in lists.
 	ListColumn bool
 	// Export: a column in the exports (the register of ownership).
-	Export    bool
+	Export bool
+	// Sensitive: the value is sealed at rest and never leaves the server in lists, cards, exports, modules or MCP;
+	// a holder of property.sensitive opens it one at a time (audited). It is not searchable and not shown to the
+	// person in their cabinet.
+	Sensitive bool
 	SortOrder int
 	Archived  bool
 	CreatedBy *int64
@@ -118,10 +122,12 @@ type FieldDef struct {
 
 // FieldValue is a stored value: Value is the canonical text, Search its lower-cased form.
 type FieldValue struct {
-	FieldID   int64
-	EntityID  int64
-	Value     string
-	Search    string
+	FieldID  int64
+	EntityID int64
+	Value    string
+	Search   string
+	// Sealed is a sensitive field's value, encrypted; Value is then its keyed hash and Search is empty.
+	Sealed    []byte
 	UpdatedBy *int64
 	UpdatedAt time.Time
 }
@@ -257,6 +263,7 @@ type FieldInput struct {
 	Searchable *bool
 	ListColumn *bool
 	Export     *bool
+	Sensitive  *bool
 	SortOrder  *int
 	Archived   *bool
 }
@@ -297,6 +304,13 @@ func (d *FieldDef) check(v validation) {
 	}
 	if d.Visibility != FieldForAdmins && d.Visibility != FieldForSelf {
 		v.add("visibility", "invalid")
+	}
+	if d.Sensitive {
+		// Never in the cabinet and never matched by a partial search.
+		if d.Visibility == FieldForSelf {
+			v.add("visibility", "sensitive")
+		}
+		d.Searchable = false
 	}
 	if d.Type.hasOptions() {
 		if len(d.Options) == 0 {
@@ -346,7 +360,7 @@ func (d *FieldDef) check(v validation) {
 func fieldDetails(d FieldDef) map[string]any {
 	return map[string]any{"code": d.Code, "entity": d.Entity, "names": d.Names, "type": d.Type, "options": d.Options,
 		"rules": d.Rules, "visibility": d.Visibility, "searchable": d.Searchable, "listColumn": d.ListColumn, "export": d.Export,
-		"archived": d.Archived}
+		"archived": d.Archived, "sensitive": d.Sensitive}
 }
 
 // CreateDef defines a field. The code stays for good: modules, exports and imports name the field by it.
@@ -418,6 +432,9 @@ func applyFieldInput(d *FieldDef, in FieldInput) {
 	if in.Export != nil {
 		d.Export = *in.Export
 	}
+	if in.Sensitive != nil {
+		d.Sensitive = *in.Sensitive
+	}
 	if in.SortOrder != nil {
 		d.SortOrder = *in.SortOrder
 	}
@@ -442,13 +459,18 @@ func (s *FieldService) UpdateDef(ctx context.Context, id int64, in FieldInput, a
 		if err := v.err(); err != nil {
 			return err
 		}
-		if d.Type != before.Type || d.Rules.Unique && !before.Rules.Unique || len(optionsRemoved(before.Options, d.Options)) > 0 {
+		if d.Type != before.Type || d.Sensitive != before.Sensitive || d.Rules.Unique && !before.Rules.Unique ||
+			len(optionsRemoved(before.Options, d.Options)) > 0 {
 			vals, err := s.R.Fields.Values(ctx, []int64{id}, nil)
 			if err != nil {
 				return err
 			}
 			if d.Type != before.Type && len(vals) > 0 {
 				return &ValidationError{Fields: map[string]string{"type": "has_values"}}
+			}
+			// Stored values are either sealed or plain: the flag changes only while there are none.
+			if d.Sensitive != before.Sensitive && len(vals) > 0 {
+				return &ValidationError{Fields: map[string]string{"sensitive": "has_values"}}
 			}
 			if removed := optionsRemoved(before.Options, d.Options); len(removed) > 0 {
 				for _, x := range vals {
@@ -812,6 +834,10 @@ func (s *FieldService) Values(ctx context.Context, entity FieldEntity, ids []int
 		if out[v.EntityID] == nil {
 			out[v.EntityID] = RecordValues{}
 		}
+		if d.Sensitive {
+			out[v.EntityID][d.Code] = SensitiveValue{Sensitive: true}
+			continue
+		}
 		out[v.EntityID][d.Code] = d.Typed(v.Value)
 	}
 	return out, nil
@@ -832,7 +858,7 @@ func (s *FieldService) SelfValues(ctx context.Context, ids []int64) (map[int64][
 	if err != nil {
 		return nil, err
 	}
-	shown := slices.DeleteFunc(defs, func(d FieldDef) bool { return d.Visibility != FieldForSelf })
+	shown := slices.DeleteFunc(defs, func(d FieldDef) bool { return d.Visibility != FieldForSelf || d.Sensitive })
 	raw, err := s.RawValues(ctx, shown, ids)
 	if err != nil {
 		return nil, err
@@ -848,7 +874,7 @@ func (s *FieldService) SelfValues(ctx context.Context, ids []int64) (map[int64][
 }
 
 // RawValues returns the canonical values of the records with these ids, by record and field id, archived fields
-// too.
+// too. Sensitive values come opened: a caller shows them only to a holder of property.sensitive.
 func (s *FieldService) RawValues(ctx context.Context, defs []FieldDef, ids []int64) (map[int64]map[int64]string, error) {
 	out := map[int64]map[int64]string{}
 	if len(defs) == 0 || len(ids) == 0 {
@@ -865,6 +891,14 @@ func (s *FieldService) RawValues(ctx context.Context, defs []FieldDef, ids []int
 	for _, v := range vals {
 		if out[v.EntityID] == nil {
 			out[v.EntityID] = map[int64]string{}
+		}
+		if v.Sealed != nil {
+			text, err := s.openValue(v)
+			if err != nil {
+				return nil, err
+			}
+			out[v.EntityID][v.FieldID] = text
+			continue
 		}
 		out[v.EntityID][v.FieldID] = v.Value
 	}
@@ -971,7 +1005,7 @@ func (s *FieldService) apply(ctx context.Context, entity FieldEntity, id int64, 
 	var changes []FieldChange
 	for _, c := range codes {
 		d, t := byCode[c], texts[c]
-		if before[d.ID] == t {
+		if before[d.ID] == s.storedKey(d, t) {
 			continue
 		}
 		if t == "" && d.Rules.Required {
@@ -979,7 +1013,7 @@ func (s *FieldService) apply(ctx context.Context, entity FieldEntity, id int64, 
 			continue
 		}
 		if t != "" && d.Rules.Unique {
-			ids, err := s.R.Fields.Holders(ctx, d.ID, t)
+			ids, err := s.R.Fields.Holders(ctx, d.ID, s.storedKey(d, t))
 			if err != nil {
 				return nil, err
 			}
@@ -989,6 +1023,10 @@ func (s *FieldService) apply(ctx context.Context, entity FieldEntity, id int64, 
 			}
 		}
 		changes = append(changes, FieldChange{Code: c, Before: before[d.ID], After: t})
+		if d.Sensitive { // the change says only that a value was there and is now
+			ch := &changes[len(changes)-1]
+			ch.Before, ch.After = maskIfSet(ch.Before), maskIfSet(ch.After)
+		}
 	}
 	if err := v.err(); err != nil {
 		return nil, err
@@ -1001,13 +1039,23 @@ func (s *FieldService) apply(ctx context.Context, entity FieldEntity, id int64, 
 	changed := make([]string, 0, len(changes))
 	for _, ch := range changes {
 		d := byCode[ch.Code]
-		if ch.After == "" {
+		t := texts[ch.Code]
+		if t == "" {
 			if err := s.R.Fields.DeleteValue(ctx, d.ID, id); err != nil {
 				return nil, err
 			}
-		} else if err := s.R.Fields.SetValue(ctx, FieldValue{FieldID: d.ID, EntityID: id, Value: ch.After, Search: searchText(d, ch.After),
-			UpdatedBy: a.UserID, UpdatedAt: now}); err != nil {
-			return nil, err
+		} else {
+			fv := FieldValue{FieldID: d.ID, EntityID: id, Value: t, Search: searchText(d, t), UpdatedBy: a.UserID, UpdatedAt: now}
+			if d.Sensitive {
+				sealed, err := s.sealValue(d, id, t)
+				if err != nil {
+					return nil, err
+				}
+				fv.Value, fv.Search, fv.Sealed = s.storedKey(d, t), "", sealed
+			}
+			if err := s.R.Fields.SetValue(ctx, fv); err != nil {
+				return nil, err
+			}
 		}
 		details[ch.Code] = map[string]any{"before": nilIfEmpty(ch.Before), "after": nilIfEmpty(ch.After)}
 		changed = append(changed, ch.Code)
@@ -1021,6 +1069,14 @@ func (s *FieldService) apply(ctx context.Context, entity FieldEntity, id int64, 
 	}
 	s.event(ctx, entity, id, changed, a)
 	return changes, nil
+}
+
+// maskIfSet is SensitiveMask for a value that is there, "" for none.
+func maskIfSet(s string) string {
+	if s == "" {
+		return ""
+	}
+	return SensitiveMask
 }
 
 func nilIfEmpty(s string) any {
@@ -1069,7 +1125,7 @@ func (s *FieldService) Find(ctx context.Context, code string, raw json.RawMessag
 	if t == "" {
 		return d, []int64{}, nil
 	}
-	ids, err := s.R.Fields.Find(ctx, d.ID, t)
+	ids, err := s.R.Fields.Find(ctx, d.ID, s.storedKey(d, t))
 	return d, ids, err
 }
 

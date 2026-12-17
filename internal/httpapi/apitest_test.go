@@ -117,7 +117,8 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		DefaultLocale: defLocale, PublicURL: "https://example.com", BotURL: func() string { return "https://t.me/test_bot" }}
 	property := &domain.PropertyService{R: r, Now: clock, Modules: modules, Store: docstore.New(t.TempDir()), Location: time.UTC,
 		Exports: docstore.NewExports(filepath.Join(t.TempDir(), "exports")),
-		Limits:  limits, Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://example.com"}
+		Limits:  limits, Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://example.com",
+		Secret: []byte("property-test-secret-0123456789abcdef")}
 	catalog := &domain.CatalogService{R: r, Now: clock, Locales: locs, HousesChanged: stock.Refresh, AllLocales: tr.Supported}
 	sources, err := domain.LoadLanguageSources(locales.FS, web.Locales(), locs, "en")
 	if err != nil {

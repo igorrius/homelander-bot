@@ -205,7 +205,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		return fmt.Errorf("documents encryption: %w", err)
 	}
 	questionnaires.Store = documents
-	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents, Limits: limits,
+	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents, Limits: limits, Secret: cfg.AppSecret,
 		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(),
 		Exports: exports, Log: log}
 	users.CloseOwnerships = property.CloseOwnershipsOf

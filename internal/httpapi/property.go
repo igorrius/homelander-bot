@@ -25,6 +25,8 @@ func registerProperty(h handlerCtx, routes map[string]adminRoute) {
 	routes["GET /api/v1/admin/property/owners/{id}"] = adminRoute{domain.PermPropertyManage, h.ownerCard}
 	routes["PATCH /api/v1/admin/property/owners/{id}"] = adminRoute{domain.PermPropertyManage, h.patchOwner}
 	routes["DELETE /api/v1/admin/property/owners/{id}"] = adminRoute{domain.PermPropertyManage, h.deleteOwner}
+	routes["GET /api/v1/admin/property/owners/{id}/tax-id"] = adminRoute{domain.PermPropertySensitive, h.revealOwnerTaxID}
+	routes["PUT /api/v1/admin/property/owners/{id}/tax-id"] = adminRoute{domain.PermPropertySensitive, h.setOwnerTaxID}
 	routes["GET /api/v1/admin/property/owners/{id}/suggestions"] = adminRoute{domain.PermPropertyManage, h.ownerSuggestions}
 	routes["POST /api/v1/admin/property/ownerships"] = adminRoute{domain.PermPropertyManage, h.createOwnership}
 	routes["PATCH /api/v1/admin/property/ownerships/{id}"] = adminRoute{domain.PermPropertyManage, h.patchOwnership}
@@ -55,14 +57,16 @@ type ownerDTO struct {
 	UserName string           `json:"userName"`
 	Notes    string           `json:"notes"`
 	// Premises counts the premises the owner has records on.
-	Premises  int       `json:"premises"`
+	Premises int `json:"premises"`
+	// HasTaxID says the card has a taxpayer number; the number itself comes only from GET …/tax-id (property.sensitive).
+	HasTaxID  bool      `json:"hasTaxId"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
 // owner converts an owner party. A person entered without a name is named by their phone (a cabinet submission of
 // a nameless user): masked without people.contacts.
 func (n *namer) owner(ctx context.Context, o domain.Owner) ownerDTO {
-	d := ownerDTO{ID: o.ID, Kind: o.Kind, Name: domain.MaskIfPhone(n.viewer, o.Name), UserID: o.UserID, Notes: o.Notes, Premises: o.Premises, CreatedAt: o.CreatedAt}
+	d := ownerDTO{ID: o.ID, Kind: o.Kind, Name: domain.MaskIfPhone(n.viewer, o.Name), UserID: o.UserID, Notes: o.Notes, Premises: o.Premises, HasTaxID: o.HasTaxID, CreatedAt: o.CreatedAt}
 	if o.UserID != nil {
 		d.UserName = n.userName(ctx, *o.UserID)
 	}
@@ -325,7 +329,10 @@ func (h handlerCtx) premiseProperty(w http.ResponseWriter, r *http.Request) {
 
 func (h handlerCtx) listOwners(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	f := domain.OwnerFilter{Query: q.Get("q"), FieldOp: q.Get("fieldOp"), NoRecords: q.Get("records") == "none"}
+	viewer, _ := CurrentUser(r)
+	// With property.sensitive a whole taxpayer number finds its card (never a part of one).
+	f := domain.OwnerFilter{Query: q.Get("q"), FieldOp: q.Get("fieldOp"), NoRecords: q.Get("records") == "none",
+		TaxSearch: viewer.Can(domain.PermPropertySensitive)}
 	if raw := q.Get("field"); raw != "" {
 		id, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil || id <= 0 || (f.FieldOp != domain.FieldMissing && f.FieldOp != domain.FieldFilled) {
@@ -970,6 +977,43 @@ func (h handlerCtx) deleteDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.api.Property.DeleteDocument(r.Context(), id, in.Reason, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// revealOwnerTaxID opens an owner's taxpayer number (property.sensitive); every call is audited.
+func (h handlerCtx) revealOwnerTaxID(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	v, err := h.api.Property.RevealOwnerTaxID(r.Context(), id, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	WriteJSON(w, http.StatusOK, map[string]string{"taxId": v})
+}
+
+// setOwnerTaxID sets, changes or (with "") clears an owner's taxpayer number (property.sensitive).
+func (h handlerCtx) setOwnerTaxID(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		TaxID string `json:"taxId"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.api.Property.SetOwnerTaxID(r.Context(), id, in.TaxID, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}

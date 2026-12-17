@@ -110,6 +110,8 @@ GET /api/v1/admin/property/exports/{token}/file → privacy.manage
 GET /api/v1/admin/property/owners → property.manage
 GET /api/v1/admin/property/owners/{id} → property.manage
 GET /api/v1/admin/property/owners/{id}/suggestions → property.manage
+GET /api/v1/admin/property/owners/{id}/tax-id → property.sensitive
+GET /api/v1/admin/property/ownerships/{id}/fields/{code} → property.sensitive
 GET /api/v1/admin/property/queue → property.manage
 GET /api/v1/admin/property/states → property.manage
 GET /api/v1/admin/proposals → staff
@@ -334,6 +336,7 @@ PUT /api/v1/admin/privacy/draft/texts → privacy.manage
 PUT /api/v1/admin/projects/settings → projects.manage
 PUT /api/v1/admin/projects/{id}/team → projects.manage
 PUT /api/v1/admin/property/documents/{id}/links → property.manage
+PUT /api/v1/admin/property/owners/{id}/tax-id → property.sensitive
 PUT /api/v1/admin/property/ownerships/{id}/fields → property.manage
 PUT /api/v1/admin/request-setup/categories/{id} → requests.manage
 PUT /api/v1/admin/request-setup/processes/{key} → requests.manage

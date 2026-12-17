@@ -15,6 +15,7 @@ import { ModuleGate } from '../ModuleOff'
 import { FieldColumns, FieldsEdit } from './FieldValues'
 import { UserSelect } from './Pickers'
 import { OwnerModal } from './OwnerModal'
+import { OwnerTaxId } from './OwnerTaxId'
 import { ReasonModal } from './ReasonModal'
 import { StateBadge } from './StateBadge'
 import { RecordSections } from '../../../components/modulePage/RecordSections'
@@ -135,6 +136,7 @@ function OwnerView() {
               <Text size="xs" c="dimmed">{t('admin.property.notes')}</Text>
               <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{owner.notes || '—'}</Text>
             </div>
+            {owner.kind === 'person' && <OwnerTaxId owner={owner} />}
             <div>
               <Text size="xs" c="dimmed" mb={4}>{t('admin.property.user')}</Text>
               <UserLink owner={owner} />

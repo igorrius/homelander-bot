@@ -35,6 +35,7 @@ function FieldModal({ field, onClose }: { field?: FieldDef; onClose(): void }) {
   const [searchable, setSearchable] = useState(field?.searchable ?? true)
   const [exported, setExported] = useState(field?.export ?? true)
   const [listColumn, setListColumn] = useState(field?.listColumn ?? false)
+  const [sensitive, setSensitive] = useState(field?.sensitive ?? false)
   const { message, fields } = useApiErrors(save.error)
   const used = (field?.filled ?? 0) > 0
   const submit = (e: FormEvent) => {
@@ -47,7 +48,7 @@ function FieldModal({ field, onClose }: { field?: FieldDef; onClose(): void }) {
     }
     save.mutate({
       ...(field ? { id: field.id } : { code: code.trim(), entity: 'ownership' as const }),
-      names: cleanLocalized(names), hint: cleanLocalized(hint), type, rules, visibility, searchable, listColumn, export: exported,
+      names: cleanLocalized(names), hint: cleanLocalized(hint), type, rules, visibility: sensitive ? 'admins' : visibility, searchable: searchable && !sensitive, listColumn, sensitive, export: exported,
       options: hasOptions(type) ? options.map((o) => ({ id: o.id.trim(), names: cleanLocalized(o.names) })) : [],
     }, {
       onSuccess: () => {
@@ -105,12 +106,15 @@ function FieldModal({ field, onClose }: { field?: FieldDef; onClose(): void }) {
           )}
           <Checkbox label={t('admin.fields.listColumn')} description={t('admin.fields.listColumnHint')} checked={listColumn}
             onChange={(e) => setListColumn(e.currentTarget.checked)} data-testid="field-list-column" />
-          <Checkbox label={t('admin.fields.searchable')} description={t('admin.fields.searchableHint')} checked={searchable}
-            onChange={(e) => setSearchable(e.currentTarget.checked)} />
+          <Checkbox label={t('admin.fields.sensitive')} description={t('admin.fields.sensitiveHint')} checked={sensitive}
+            onChange={(e) => setSensitive(e.currentTarget.checked)} error={fields.sensitive} disabled={!!field && field.filled > 0}
+            data-testid="field-sensitive" />
+          <Checkbox label={t('admin.fields.searchable')} description={t('admin.fields.searchableHint')} checked={searchable && !sensitive}
+            disabled={sensitive} onChange={(e) => setSearchable(e.currentTarget.checked)} />
           <Checkbox label={t('admin.fields.export')} description={t('admin.fields.exportHint')} checked={exported}
             onChange={(e) => setExported(e.currentTarget.checked)} />
-          <Checkbox label={t('admin.fields.self')} description={t('admin.fields.selfHint')} checked={visibility === 'self'}
-            onChange={(e) => setVisibility(e.currentTarget.checked ? 'self' : 'admins')} />
+          <Checkbox label={t('admin.fields.self')} description={t('admin.fields.selfHint')} checked={visibility === 'self' && !sensitive}
+            disabled={sensitive} onChange={(e) => setVisibility(e.currentTarget.checked ? 'self' : 'admins')} />
           <LocalizedTextInputs label={t('admin.fields.hint')} value={hint} onChange={setHint} error={fields.hint} />
           {message && <Alert color="red">{message}</Alert>}
           <Group justify="flex-end">
@@ -169,6 +173,7 @@ function ImportPreview({ res, names }: { res: FieldImportResult; names: Map<stri
                     {l.outcome === 'error'
                       ? <Text size="xs" c="red">{Object.entries(l.errors).map(([k, r]) => `${column(k)}: ${t(`admin.fields.importWhy.${r}`, { defaultValue: '' }) || reason(r)}`).join('; ')}</Text>
                       : l.changes.map((c) => <div key={c.code}>{`${name(c.code)}: ${c.before || '—'} → ${c.after || '—'}`}</div>)}
+                    {l.taxId && l.outcome !== 'error' && <Text size="xs" c="green">{t('admin.fields.taxIdSet')}</Text>}
                     {l.warning === 'shares_over' && <Text size="xs" c="orange">⚠ {t('admin.fields.sharesOver')}</Text>}
                   </Table.Td>
                 </Table.Tr>

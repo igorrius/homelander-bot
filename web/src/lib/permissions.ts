@@ -7,7 +7,7 @@ import { useMe } from '../api/public'
  */
 export type Permission =
   | 'staff'
-  | 'people.view' | 'people.contacts' | 'people.manage' | 'people.notes' | 'applications.review' | 'property.manage' | 'people.erase' | 'roles.assign'
+  | 'people.view' | 'people.contacts' | 'people.manage' | 'people.notes' | 'applications.review' | 'property.manage' | 'property.sensitive' | 'people.erase' | 'roles.assign'
   | 'feed.publish' | 'polls.manage' | 'polls.results.view' | 'questionnaires.manage' | 'chats.manage' | 'pages.manage' | 'invite.send'
   | 'penalties.manage' | 'projects.manage' | 'vehicles.manage' | 'reports.view'
   | 'requests.file_for' | 'requests.dispatch' | 'requests.work' | 'requests.manage'

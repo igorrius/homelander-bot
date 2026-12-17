@@ -36,6 +36,8 @@ export interface FieldDef {
   visibility: FieldVisibility
   searchable: boolean
   listColumn: boolean
+  /** Values sealed on the server: lists get only {sensitive: true}; property.sensitive opens one (audited). */
+  sensitive: boolean
   export: boolean
   sortOrder: number
   archived: boolean
@@ -59,6 +61,8 @@ export interface FieldImportLine {
   newOwner: boolean
   share: string
   warning: '' | 'shares_over'
+  /** The line gives the owner card its tax number (ІПН); the number itself is never sent back. */
+  taxId: boolean
   changes: { code: string; before: string; after: string }[]
   errors: Record<string, string>
 }
@@ -69,6 +73,8 @@ export interface FieldImportResult {
   ignored: string[]
   created: number
   newOwners: number
+  /** Owner cards that get a tax number. */
+  taxIds?: number
   updated: number
   same: number
   errors: number
@@ -108,6 +114,13 @@ export function useSaveField() {
 }
 
 /** Sets an ownership record's values; null clears one. */
+/** Opens one sensitive value of an ownership record (property.sensitive); the server audits every call. */
+export function useRevealFieldValue() {
+  return useMutation<{ value: unknown }, ApiError, { id: number; code: string }>({
+    mutationFn: ({ id, code }) => api<{ value: unknown }>(`/admin/property/ownerships/${id}/fields/${encodeURIComponent(code)}`),
+  })
+}
+
 export function useSetOwnershipFields() {
   const qc = useQueryClient()
   return useMutation<{ fields: FieldValues }, ApiError, { id: number; fields: Record<string, unknown> }>({
@@ -138,9 +151,13 @@ export function useImportFields() {
   })
 }
 
-/** A value as text for a person to read. */
+/** What lists get for a sensitive field's value: only that it is filled. */
+export const isSealed = (v: unknown): boolean => typeof v === 'object' && v !== null && (v as { sensitive?: unknown }).sensitive === true
+
+/** A value as text for a person to read (a sensitive one as dots). */
 export function fieldText(d: Pick<FieldDef, 'type' | 'options'>, v: unknown, label: (t: LocalizedText) => string, yes: string, no: string): string {
   if (v === null || v === undefined || v === '') return ''
+  if (isSealed(v)) return '••••'
   const opt = (id: unknown) => label(d.options.find((o) => o.id === id)?.names ?? {}) || String(id)
   switch (d.type) {
     case 'yes_no':

@@ -70,6 +70,10 @@ type ExportCounts struct {
 	DeletedDocuments int `json:"deletedDocuments"`
 	// MissingFiles are current documents whose file is not on the volume (not restored); known after writing.
 	MissingFiles int `json:"missingFiles"`
+	// TaxIDs are the owners' taxpayer numbers the register carried (only for an exporter holding property.sensitive).
+	TaxIDs int `json:"taxIds,omitempty"`
+	// SensitiveValues are the sensitive fields' values it carried (same rule).
+	SensitiveValues int `json:"sensitiveValues,omitempty"`
 }
 
 // ExportEstimate is what an export will hold and about how large the ZIP will be.
@@ -106,6 +110,14 @@ type exportData struct {
 	// record and field id.
 	fields []FieldDef
 	values map[int64]map[int64]string
+	// taxIDs are the owners' taxpayer numbers by owner card, for an exporter holding property.sensitive who downloads
+	// the export themselves; nil: the register has no tax number column (background exports never carry it, since
+	// others with property.manage can download those).
+	taxIDs map[int64]string
+	// opened are the sensitive fields' values by record and field, kept out of values unless addSensitive puts them
+	// back.
+	opened       map[int64]map[int64]string
+	sensitiveOut int
 }
 
 // checkExport fills the request's defaults and checks it.
@@ -315,6 +327,10 @@ func (s *PropertyService) DownloadExport(ctx context.Context, req ExportRequest,
 	if est.Background {
 		return ExportCounts{}, &ValidationError{Fields: map[string]string{"size": "too_large"}}
 	}
+	if err := s.addTaxIDs(ctx, d, a); err != nil {
+		return ExportCounts{}, err
+	}
+	est.TaxIDs, est.SensitiveValues = len(d.taxIDs), d.sensitiveOut
 	// Audited before the bytes go out: a download cut halfway has still shown its data.
 	if err := s.auditExport(ctx, a, d.req, est.ExportCounts, "download", est.Size); err != nil {
 		return ExportCounts{}, err
@@ -334,6 +350,10 @@ func (s *PropertyService) RegisterCSV(ctx context.Context, req ExportRequest, a 
 	}
 	c := d.estimate().ExportCounts
 	c.Documents, c.DeletedDocuments, c.DeletedRecords, c.POAs = 0, 0, 0, 0
+	if err := s.addTaxIDs(ctx, d, a); err != nil {
+		return nil, ExportCounts{}, err
+	}
+	c.TaxIDs, c.SensitiveValues = len(d.taxIDs), d.sensitiveOut
 	var buf bytes.Buffer
 	if err := d.writeRegister(&buf, map[int64]bool{}); err != nil {
 		return nil, ExportCounts{}, err
@@ -344,10 +364,41 @@ func (s *PropertyService) RegisterCSV(ctx context.Context, req ExportRequest, a 
 	return buf.Bytes(), c, nil
 }
 
+// addTaxIDs gives the register a tax number column and the sensitive fields' values when the exporter holds
+// property.sensitive (without it those cells say only "•••"). The export's audit says it carried them (taxIds,
+// sensitiveValues).
+func (s *PropertyService) addTaxIDs(ctx context.Context, d *exportData, a Actor) error {
+	if !s.actorCan(ctx, a, PermPropertySensitive) {
+		return nil
+	}
+	for rec, vals := range d.opened {
+		for f, v := range vals {
+			d.values[rec][f] = v
+			d.sensitiveOut++
+		}
+	}
+	ids := make([]int64, 0, len(d.owners))
+	for id := range d.owners {
+		ids = append(ids, id)
+	}
+	m, err := s.ownerTaxIDs(ctx, ids)
+	if err != nil {
+		return err
+	}
+	d.taxIDs = m
+	return nil
+}
+
 func (s *PropertyService) auditExport(ctx context.Context, a Actor, req ExportRequest, c ExportCounts, mode string, size int64) error {
 	details := map[string]any{"scope": req.Scope(), "date": req.Day, "mode": mode, "size": size, "premises": c.Premises,
 		"ownerships": c.Ownerships, "poas": c.POAs, "deletedRecords": c.DeletedRecords, "documents": c.Documents,
 		"deletedDocuments": c.DeletedDocuments, "missingFiles": c.MissingFiles}
+	if c.TaxIDs > 0 {
+		details["taxIds"] = c.TaxIDs
+	}
+	if c.SensitiveValues > 0 {
+		details["sensitiveValues"] = c.SensitiveValues
+	}
 	if req.HouseID != nil && *req.HouseID != 0 {
 		details["house"] = *req.HouseID
 	}
@@ -480,7 +531,7 @@ var exportWords = map[string]map[string]string{
 	"en": {
 		"yes": "yes", "no": "no",
 		"house": "House", "entrance": "Entrance", "number": "Number", "type": "Type", "area": "Total area, m²",
-		"owner": "Owner", "ownerKind": "Owner kind", "share": "Share", "validFrom": "Valid from", "validTo": "Valid to",
+		"owner": "Owner", "ownerKind": "Owner kind", "taxId": "Tax number", "share": "Share", "validFrom": "Valid from", "validTo": "Valid to",
 		"state": "State", "verifiedBy": "Verified by", "verifiedAt": "Verified at", "documents": "Documents",
 		"record": "Record", "id": "ID", "rep": "Representative", "scope": "Scope", "source": "Entered",
 		"createdBy": "Entered by", "createdAt": "Entered at", "checkedBy": "Checked by", "checkedAt": "Checked at",
@@ -498,7 +549,7 @@ var exportWords = map[string]map[string]string{
 	"uk": {
 		"yes": "так", "no": "ні",
 		"house": "Будинок", "entrance": "Під'їзд", "number": "Номер", "type": "Тип", "area": "Загальна площа, м²",
-		"owner": "Власник", "ownerKind": "Вид власника", "share": "Частка", "validFrom": "Діє з", "validTo": "Діє до",
+		"owner": "Власник", "ownerKind": "Вид власника", "taxId": "ІПН", "share": "Частка", "validFrom": "Діє з", "validTo": "Діє до",
 		"state": "Стан", "verifiedBy": "Перевірив", "verifiedAt": "Перевірено", "documents": "Документи",
 		"record": "Запис", "id": "ID", "rep": "Представник", "scope": "Повноваження", "source": "Внесено",
 		"createdBy": "Вніс", "createdAt": "Внесено о", "checkedBy": "Перевірив", "checkedAt": "Перевірено о",
@@ -577,8 +628,26 @@ func (s *PropertyService) exportFields(ctx context.Context, d *exportData) error
 	for _, o := range d.ownerships {
 		ids = append(ids, o.ID)
 	}
-	d.values, err = (&FieldService{R: s.R}).RawValues(ctx, d.fields, ids)
-	return err
+	d.values, err = (&FieldService{R: s.R, Property: s}).RawValues(ctx, d.fields, ids)
+	if err != nil {
+		return err
+	}
+	// Sensitive values go out only to a holder of property.sensitive downloading the export (addSensitive).
+	d.opened = map[int64]map[int64]string{}
+	for _, f := range d.fields {
+		if !f.Sensitive {
+			continue
+		}
+		for rec, vals := range d.values {
+			if v, ok := vals[f.ID]; ok {
+				if d.opened[rec] == nil {
+					d.opened[rec] = map[int64]string{}
+				}
+				d.opened[rec][f.ID], vals[f.ID] = v, SensitiveMask
+			}
+		}
+	}
+	return nil
 }
 
 // fieldHeaders are the custom fields' column names.
@@ -667,7 +736,11 @@ func (d *exportData) writeRegister(w io.Writer, missing map[int64]bool) error {
 	if err != nil {
 		return err
 	}
-	if err := c.cw.Write(append(d.headerCells(registerColumns), d.fieldHeaders()...)); err != nil {
+	cols := registerColumns
+	if d.taxIDs != nil {
+		cols = slices.Insert(slices.Clone(cols), slices.Index(cols, "ownerKind")+1, "taxId")
+	}
+	if err := c.cw.Write(append(d.headerCells(cols), d.fieldHeaders()...)); err != nil {
 		return err
 	}
 	held := map[int64][]Ownership{}
@@ -680,14 +753,18 @@ func (d *exportData) writeRegister(w io.Writer, missing map[int64]bool) error {
 	for _, p := range d.premises {
 		place := append(d.place(p.ID), formatArea(p.AreaTotal, d.req.Lang))
 		if len(held[p.ID]) == 0 {
-			if err := c.row(append(append(place, "", "", "", "", "", "", "", ""), make([]string, len(d.fields))...)...); err != nil {
+			if err := c.row(append(append(place, make([]string, len(cols)-len(place))...), make([]string, len(d.fields))...)...); err != nil {
 				return err
 			}
 			continue
 		}
 		for _, o := range held[p.ID] {
 			owner := d.owners[o.OwnerID]
-			row := append(slices.Clone(place), owner.Name, d.word("k."+string(owner.Kind)), o.Share.String(), o.ValidFrom,
+			row := append(slices.Clone(place), owner.Name, d.word("k."+string(owner.Kind)))
+			if d.taxIDs != nil {
+				row = append(row, d.taxIDs[owner.ID])
+			}
+			row = append(row, o.Share.String(), o.ValidFrom,
 				d.word("s."+string(o.State)), d.userName(o.VerifiedBy), d.at(o.VerifiedAt, d.loc()), d.docRefs(o.DocumentIDs, docs, missing))
 			if err := c.row(append(row, d.fieldCells(o.ID)...)...); err != nil {
 				return err

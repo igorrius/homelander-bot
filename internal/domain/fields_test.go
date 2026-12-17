@@ -244,7 +244,8 @@ func TestModuleFields(t *testing.T) {
 	e, rt := moduleEnv(t)
 	p := &propEnv{env: e, dir: t.TempDir()}
 	p.mods = rt.Modules
-	p.s = &domain.PropertyService{R: e.r, Now: e.clock.Now, Modules: p.mods, Location: time.UTC}
+	p.s = &domain.PropertyService{R: e.r, Now: e.clock.Now, Modules: p.mods, Location: time.UTC,
+		Secret: []byte("property-test-secret-0123456789abcdef")}
 	p.mods.Defs = append(p.mods.Defs, on(p.s.Def()))
 	p.must(e.r.Modules.Save(ctx, domain.ModuleState{Code: domain.PropertyCode, Enabled: true, Settings: []byte("{}"), UpdatedAt: e.clock.Now()}))
 	p.adm = e.mkUser("+380500000099", admin)

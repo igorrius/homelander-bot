@@ -14,18 +14,19 @@ type Fields struct{ DB DB }
 var _ domain.FieldRepo = Fields{}
 
 const fieldColumns = `id, code, entity, names, hint, type, options, rules, visibility, searchable, list_column, export, sort_order,
-	archived, created_by, created_at, updated_at`
+	archived, created_by, created_at, updated_at, sensitive`
 
 func scanField(s scanner) (domain.FieldDef, error) {
 	var (
 		d                                    domain.FieldDef
 		names, hint, options, rules          string
 		searchable, listColumn, export, arch int
+		sensitive                            int
 		creator                              sql.NullInt64
 		created, updated                     string
 	)
 	if err := s.Scan(&d.ID, &d.Code, &d.Entity, &names, &hint, &d.Type, &options, &rules, &d.Visibility, &searchable, &listColumn,
-		&export, &d.SortOrder, &arch, &creator, &created, &updated); err != nil {
+		&export, &d.SortOrder, &arch, &creator, &created, &updated, &sensitive); err != nil {
 		return d, mapErr(err)
 	}
 	for _, x := range []struct {
@@ -36,7 +37,7 @@ func scanField(s scanner) (domain.FieldDef, error) {
 			return d, err
 		}
 	}
-	d.Searchable, d.ListColumn, d.Export, d.Archived = searchable == 1, listColumn == 1, export == 1, arch == 1
+	d.Searchable, d.ListColumn, d.Export, d.Archived, d.Sensitive = searchable == 1, listColumn == 1, export == 1, arch == 1, sensitive == 1
 	d.CreatedBy, d.CreatedAt, d.UpdatedAt = intPtr(creator), parseTime(created), parseTime(updated)
 	return d, nil
 }
@@ -95,10 +96,10 @@ func (r Fields) CreateDef(ctx context.Context, d *domain.FieldDef) error {
 		return err
 	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO custom_fields (code, entity, names, hint, type, options, rules, visibility,
-		searchable, list_column, export, sort_order, archived, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, d.Code, d.Entity, names, hint, d.Type, options, rules, d.Visibility,
+		searchable, list_column, export, sort_order, archived, created_by, created_at, updated_at, sensitive)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, d.Code, d.Entity, names, hint, d.Type, options, rules, d.Visibility,
 		boolInt(d.Searchable), boolInt(d.ListColumn), boolInt(d.Export), d.SortOrder, boolInt(d.Archived), nullInt(d.CreatedBy),
-		fmtTime(d.CreatedAt), fmtTime(d.UpdatedAt))
+		fmtTime(d.CreatedAt), fmtTime(d.UpdatedAt), boolInt(d.Sensitive))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -113,9 +114,9 @@ func (r Fields) UpdateDef(ctx context.Context, d *domain.FieldDef) error {
 		return err
 	}
 	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE custom_fields SET names = ?, hint = ?, type = ?, options = ?, rules = ?,
-		visibility = ?, searchable = ?, list_column = ?, export = ?, sort_order = ?, archived = ?, updated_at = ? WHERE id = ?`,
+		visibility = ?, searchable = ?, list_column = ?, export = ?, sort_order = ?, archived = ?, updated_at = ?, sensitive = ? WHERE id = ?`,
 		names, hint, d.Type, options, rules, d.Visibility, boolInt(d.Searchable), boolInt(d.ListColumn), boolInt(d.Export), d.SortOrder,
-		boolInt(d.Archived), fmtTime(d.UpdatedAt), d.ID))
+		boolInt(d.Archived), fmtTime(d.UpdatedAt), boolInt(d.Sensitive), d.ID))
 }
 
 // Values returns the values of the records with these ids (nil: every record) for these fields.
@@ -124,7 +125,7 @@ func (r Fields) Values(ctx context.Context, fieldIDs, entityIDs []int64) ([]doma
 	if len(fieldIDs) == 0 || entityIDs != nil && len(entityIDs) == 0 {
 		return out, nil
 	}
-	q, args := `SELECT field_id, entity_id, value, search, updated_by, updated_at FROM custom_field_values
+	q, args := `SELECT field_id, entity_id, value, search, updated_by, updated_at, sealed FROM custom_field_values
 		WHERE field_id IN (`+placeholders(len(fieldIDs))+`)`, int64Args(fieldIDs)
 	if entityIDs != nil {
 		q += ` AND entity_id IN (` + placeholders(len(entityIDs)) + `)`
@@ -141,7 +142,7 @@ func (r Fields) Values(ctx context.Context, fieldIDs, entityIDs []int64) ([]doma
 			by sql.NullInt64
 			at string
 		)
-		if err := rows.Scan(&v.FieldID, &v.EntityID, &v.Value, &v.Search, &by, &at); err != nil {
+		if err := rows.Scan(&v.FieldID, &v.EntityID, &v.Value, &v.Search, &by, &at, &v.Sealed); err != nil {
 			return nil, err
 		}
 		v.UpdatedBy, v.UpdatedAt = intPtr(by), parseTime(at)
@@ -152,10 +153,10 @@ func (r Fields) Values(ctx context.Context, fieldIDs, entityIDs []int64) ([]doma
 
 // SetValue stores a value, replacing the record's old one.
 func (r Fields) SetValue(ctx context.Context, v domain.FieldValue) error {
-	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO custom_field_values (field_id, entity_id, value, search, updated_by, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (field_id, entity_id) DO UPDATE SET value = excluded.value, search = excluded.search,
-		updated_by = excluded.updated_by, updated_at = excluded.updated_at`, v.FieldID, v.EntityID, v.Value, v.Search, nullInt(v.UpdatedBy),
-		fmtTime(v.UpdatedAt))
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO custom_field_values (field_id, entity_id, value, search, updated_by, updated_at, sealed)
+		VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (field_id, entity_id) DO UPDATE SET value = excluded.value, search = excluded.search,
+		updated_by = excluded.updated_by, updated_at = excluded.updated_at, sealed = excluded.sealed`, v.FieldID, v.EntityID, v.Value,
+		v.Search, nullInt(v.UpdatedBy), fmtTime(v.UpdatedAt), v.Sealed)
 	return mapErr(err)
 }
 

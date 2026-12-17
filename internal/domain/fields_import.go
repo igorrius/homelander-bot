@@ -41,10 +41,13 @@ type FieldImportLine struct {
 	Share string
 	// Warning is a problem the line leaves behind but does not stop it (FieldWarnShares).
 	Warning string
+	// TaxID: the line gives the record's owner card the taxpayer number it had none of (never the number itself).
+	TaxID bool
 	// Changes are the values the line changes (canonical texts).
 	Changes []FieldChange
 	// Errors: premise → unknown | ambiguous; owner → none | ambiguous | unknown | card_ambiguous; share, validFrom,
-	// kind → required | invalid; <field code> → a value's refusal (invalid, pattern, too_long, out_of_range,
+	// kind → required | invalid; taxId → invalid | taken (another card has it) | differs (the card has another one) |
+	// other_owner (the number's card has another name); <field code> → a value's refusal (invalid, pattern, too_long, out_of_range,
 	// unknown_option, taken, duplicate).
 	Errors map[string]string
 }
@@ -56,6 +59,8 @@ type FieldImport struct {
 	// Ignored are the headers of the columns that are neither the record's nor a field's.
 	Ignored                                           []string
 	Created, NewOwners, Updated, Same, Errors, Values int
+	// TaxIDs counts the owner cards that get a taxpayer number.
+	TaxIDs int
 	// Lines are the lines that change values or have errors, in file order (at most maxImportLines).
 	Lines []FieldImportLine
 }
@@ -70,6 +75,7 @@ const (
 	fieldColShare   = "share"
 	fieldColFrom    = "from"
 	fieldColKind    = "kind"
+	fieldColTaxID   = "taxId"
 )
 
 var fieldRecordHeaders = map[string]string{
@@ -84,6 +90,9 @@ var fieldRecordHeaders = map[string]string{
 	"registration date": fieldColFrom, "дата": fieldColFrom, "дата реєстрації": fieldColFrom, "з": fieldColFrom,
 	"власник з": fieldColFrom, "дата набуття": fieldColFrom, "діє з": fieldColFrom,
 	// Not "type"/"тип": the register export's column of that name is the premise's type.
+	"іпн": fieldColTaxID, "рнокпп": fieldColTaxID, "інн": fieldColTaxID, "ідентифікаційний код": fieldColTaxID,
+	"ідентифікаційний номер": fieldColTaxID, "податковий номер": fieldColTaxID, "tax id": fieldColTaxID,
+	"tax number": fieldColTaxID, "taxpayer number": fieldColTaxID, "rnokpp": fieldColTaxID, "ipn": fieldColTaxID,
 	"kind": fieldColKind, "owner kind": fieldColKind, "тип власника": fieldColKind, "вид власника": fieldColKind, "вид": fieldColKind,
 }
 
@@ -156,8 +165,18 @@ func (s *FieldService) ImportValues(ctx context.Context, data []byte, dryRun boo
 	_, hasOwner := recCols[fieldColOwner]
 	_, hasShare := recCols[fieldColShare]
 	creates := hasOwner && hasShare
-	if len(fieldCols) == 0 && !creates {
+	_, hasTax := recCols[fieldColTaxID]
+	if len(fieldCols) == 0 && !creates && !hasTax {
 		return FieldImport{}, fileError("no_fields")
+	}
+	// Taxpayer numbers and sensitive fields only from a holder of property.sensitive (the import tells taken from
+	// free and matches records by them, which is a look).
+	sensitive := hasTax
+	for _, d := range fieldCols {
+		sensitive = sensitive || d.Sensitive
+	}
+	if sensitive && (s.Property == nil || !s.Property.actorCan(ctx, a, PermPropertySensitive)) {
+		return FieldImport{}, fileError("sensitive_forbidden")
 	}
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		ix, err := newPremiseIndex(ctx, s.R)
@@ -210,7 +229,22 @@ func (s *FieldService) ImportValues(ctx context.Context, data []byte, dryRun boo
 				}
 				texts[d.Code] = t
 			}
-			if l.Owner == "" && cell(fieldColShare) == "" && len(texts) == 0 && len(l.Errors) == 0 {
+			taxID := ""
+			var taxHolder int64
+			if raw := cell(fieldColTaxID); raw != "" {
+				v, ok := NormTaxID(raw)
+				if !ok {
+					l.Errors["taxId"] = "invalid"
+				} else {
+					taxID = v
+					holder, err := s.Property.OwnerByTaxID(ctx, v)
+					if err != nil && !errors.Is(err, ErrNotFound) {
+						return err
+					}
+					taxHolder = holder
+				}
+			}
+			if l.Owner == "" && cell(fieldColShare) == "" && len(texts) == 0 && len(l.Errors) == 0 && taxID == "" {
 				continue // a premise with no owner (as the register export lists it): nothing to import
 			}
 			var share *Share
@@ -245,7 +279,8 @@ func (s *FieldService) ImportValues(ctx context.Context, data []byte, dryRun boo
 				if len(l.Errors) > 0 {
 					break
 				}
-				created, err := s.createImported(ctx, cards, m.premise, l.Owner, share, cell(fieldColFrom), cell(fieldColKind), a, &l)
+				created, err := s.createImported(ctx, cards, m.premise, l.Owner, share, cell(fieldColFrom), cell(fieldColKind),
+					importTax{id: taxID, holder: taxHolder}, a, &l)
 				if err != nil {
 					return err
 				}
@@ -279,6 +314,11 @@ func (s *FieldService) ImportValues(ctx context.Context, data []byte, dryRun boo
 					l.Changes = changes
 				}
 			}
+			if taxID != "" && id != 0 && len(l.Errors) == 0 {
+				if err := s.importTaxID(ctx, id, taxID, taxHolder, a, &l); err != nil {
+					return err
+				}
+			}
 			if l.Outcome == FieldLineCreate {
 				if len(l.Errors) > 0 {
 					// A duplicate within the file only shows once the record is there: it would stand without the
@@ -296,6 +336,9 @@ func (s *FieldService) ImportValues(ctx context.Context, data []byte, dryRun boo
 			switch {
 			case l.Outcome == FieldLineCreate:
 				out.Created++
+				if l.TaxID {
+					out.TaxIDs++
+				}
 				if l.NewOwner {
 					out.NewOwners++
 				}
@@ -303,10 +346,13 @@ func (s *FieldService) ImportValues(ctx context.Context, data []byte, dryRun boo
 			case len(l.Errors) > 0:
 				l.Outcome = FieldLineError
 				out.Errors++
-			case len(l.Changes) > 0:
+			case len(l.Changes) > 0 || l.TaxID:
 				l.Outcome = FieldLineUpdate
 				out.Updated++
 				out.Values += len(l.Changes)
+				if l.TaxID {
+					out.TaxIDs++
+				}
 			default:
 				out.Same++
 				continue
@@ -325,7 +371,8 @@ func (s *FieldService) ImportValues(ctx context.Context, data []byte, dryRun boo
 			return nil
 		}
 		return s.audit(ctx, a, ActFieldsImported, "fields", map[string]any{"entity": FieldOnOwnership, "fields": out.Fields,
-			"created": out.Created, "newOwners": out.NewOwners, "updated": out.Updated, "values": out.Values, "errors": out.Errors})
+			"created": out.Created, "newOwners": out.NewOwners, "updated": out.Updated, "values": out.Values, "errors": out.Errors,
+			"taxIds": out.TaxIDs})
 	})
 	if errors.Is(err, errDryRun) {
 		err = nil
@@ -482,7 +529,7 @@ func (s *FieldService) byValues(ctx context.Context, cur []Ownership, h ownershi
 				continue
 			}
 			if got, ok := have[o.ID][d.ID]; ok {
-				if got != t {
+				if got != s.storedKey(h.defs[code], t) {
 					return false // a value the record has and the line contradicts
 				}
 				hit = true
@@ -508,7 +555,7 @@ func (s *FieldService) byValues(ctx context.Context, cur []Ownership, h ownershi
 		// Among the records the line's values do not contradict, the one with its share.
 		open := one(func(o Ownership) bool {
 			for code, t := range h.values {
-				if got, ok := have[o.ID][h.defs[code].ID]; ok && got != t {
+				if got, ok := have[o.ID][h.defs[code].ID]; ok && got != s.storedKey(h.defs[code], t) {
 					return false
 				}
 			}
@@ -588,7 +635,7 @@ func (s *FieldService) checkNewValues(ctx context.Context, defs map[string]Field
 		if !d.Rules.Unique {
 			continue
 		}
-		ids, err := s.R.Fields.Holders(ctx, d.ID, t)
+		ids, err := s.R.Fields.Holders(ctx, d.ID, s.storedKey(d, t))
 		if err != nil {
 			return err
 		}
@@ -602,7 +649,7 @@ func (s *FieldService) checkNewValues(ctx context.Context, defs map[string]Field
 // createImported adds a line's record for checking, with the owner's card the name finds (a new one when none
 // has it); it fills the line's outcome. A line that cannot make a record gets errors and returns 0.
 func (s *FieldService) createImported(ctx context.Context, cards ownerCards, premise int64, name string, share *Share, from, kind string,
-	a Actor, l *FieldImportLine) (int64, error) {
+	tax importTax, a Actor, l *FieldImportLine) (int64, error) {
 	if s.Property == nil {
 		l.Errors["owner"] = "none"
 		return 0, nil
@@ -628,6 +675,19 @@ func (s *FieldService) createImported(ctx context.Context, cards ownerCards, pre
 	}
 	key := normText(name)
 	same := cards[key]
+	if tax.holder != 0 {
+		// The number names the card: the line's name must be that card's.
+		card, err := s.R.Property.Owner(ctx, tax.holder)
+		if err != nil {
+			return 0, err
+		}
+		if normText(card.Name) != key {
+			l.Errors["taxId"] = "other_owner"
+		}
+		same = []Owner{card}
+	} else if len(same) == 1 && same[0].HasTaxID && tax.id != "" {
+		l.Errors["taxId"] = "differs"
+	}
 	if len(same) > 1 {
 		l.Errors["owner"] = "card_ambiguous"
 	}
@@ -675,4 +735,43 @@ func (s *FieldService) sharesOver(ctx context.Context, premise int64, today stri
 		}
 	}
 	return sum.Cmp(big.NewRat(1, 1)) > 0, nil
+}
+
+// importTax is a line's taxpayer number and the card holding it (0: none).
+type importTax struct {
+	id     string
+	holder int64
+}
+
+// importTaxID gives the owner card of a line's record the line's taxpayer number: a card without one gets it
+// (audited per card), a card with that very number stays, a card with another number or a number another card
+// holds is an error.
+func (s *FieldService) importTaxID(ctx context.Context, recordID int64, taxID string, holder int64, a Actor, l *FieldImportLine) error {
+	o, err := s.R.Property.Ownership(ctx, recordID)
+	if err != nil {
+		return err
+	}
+	switch {
+	case holder == o.OwnerID:
+		return nil
+	case holder != 0:
+		l.Errors["taxId"] = "taken"
+		return nil
+	}
+	if _, err := s.R.OwnerTaxIDs.Get(ctx, o.OwnerID); err == nil {
+		l.Errors["taxId"] = "differs"
+		return nil
+	} else if !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	if _, err := s.Property.setTaxID(ctx, o.OwnerID, taxID, a); err != nil {
+		var ve *ValidationError
+		if errors.As(err, &ve) {
+			l.Errors["taxId"] = ve.Fields["taxId"]
+			return nil
+		}
+		return err
+	}
+	l.TaxID = true
+	return s.audit(ctx, a, ActOwnerTaxIDChanged, OwnerTarget(o.OwnerID), map[string]any{"set": true, "import": true})
 }

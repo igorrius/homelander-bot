@@ -88,8 +88,13 @@ func col(table [][]string, row []string, column string) string { return row[slic
 
 func (p *propEnv) export(req domain.ExportRequest) (exported, domain.ExportCounts) {
 	p.t.Helper()
+	return p.exportAs(req, p.a)
+}
+
+func (p *propEnv) exportAs(req domain.ExportRequest, a domain.Actor) (exported, domain.ExportCounts) {
+	p.t.Helper()
 	var buf bytes.Buffer
-	counts, err := p.s.DownloadExport(ctx, req, p.a, func(string) io.Writer { return &buf })
+	counts, err := p.s.DownloadExport(ctx, req, a, func(string) io.Writer { return &buf })
 	p.must(err)
 	lang := req.Lang
 	if lang != "uk" {
