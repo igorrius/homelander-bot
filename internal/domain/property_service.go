@@ -556,6 +556,8 @@ type OwnershipInput struct {
 	AttestationDocumentID int64
 	// Source is set on create only: RecordFromCabinet for a resident's submission.
 	Source RecordSource
+	// Imported marks, in the audit log, a record a file import added (create only).
+	Imported bool
 }
 
 func ownershipDetails(o Ownership, owner Owner) map[string]any {
@@ -646,6 +648,9 @@ func (s *PropertyService) CreateOwnership(ctx context.Context, in OwnershipInput
 		d := ownershipDetails(o, owner)
 		if len(in.DocumentIDs) > 0 {
 			d["documents"] = in.DocumentIDs
+		}
+		if in.Imported {
+			d["import"] = true
 		}
 		if err := s.audit(ctx, a, ActOwnershipCreated, OwnershipTarget(o.ID), d); err != nil {
 			return err

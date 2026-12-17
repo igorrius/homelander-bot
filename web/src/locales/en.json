@@ -2898,10 +2898,10 @@
       "filterMissing": "{{name}}: empty",
       "filterFilled": "{{name}}: filled",
       "import": "Fill from a file",
-      "importHint": "One line per ownership record: a premise column (and house, if there are several houses; owner's name, if a premise has several owners), then a column per field, named by its code or name. Empty cells change nothing.",
+      "importHint": "One line per ownership record: a premise column (and house, if there are several houses), then columns for fields, named by code or name. To add records that are not there yet, add the columns “Owner”, “Share” (1/2), “Registration date” and, if needed, “Owner kind” (person or organisation). A line without a name finds its record by a field's value or the share. Empty cells change nothing.",
       "importFile": "CSV file",
       "importPaste": "…or paste cells from a spreadsheet",
-      "importPastePlaceholder": "Premise\tOwner\tField name",
+      "importPastePlaceholder": "Premise\tOwner\tShare\tRegistration date\tField name",
       "importCheck": "Check",
       "importColumns": "Fields in the file: {{list}}",
       "importIgnored": "Columns left out: {{list}}",
@@ -2910,23 +2910,37 @@
       "importWhy": {
         "unknown": "not found",
         "ambiguous": "several match; add the house or owner's name",
-        "none": "no current owner",
+        "none": "the premise has no ownership record; to add one, give the owner's name and share",
         "required": "missing",
-        "duplicate": "the same value twice in the file"
+        "duplicate": "the same value twice in the file",
+        "card_ambiguous": "several owner cards have this name; add the record by hand",
+        "taken": "another record already has this value",
+        "invalid": "can't be read"
       },
       "fileError": {
         "no_premise": "The file has no premise column.",
-        "no_fields": "No column matches a field (by code or name).",
+        "no_fields": "No column matches a field (by code or name), and new records need the “Owner” and “Share” columns.",
         "empty": "The file has no data lines.",
         "too_many_rows": "Too many lines in one file.",
         "invalid": "The file can't be read as CSV."
       },
       "filled": "Filled: {{count}}",
       "importApply": "Write ({{count}})",
-      "imported": "Records changed: {{count}}",
+      "imported": "Records added: {{created}}, changed: {{updated}}",
       "importUpdated": "Will change: {{count}}",
       "importSame": "Unchanged: {{count}}",
-      "importErrors": "Lines with errors: {{count}}"
+      "importErrors": "Lines with errors: {{count}}",
+      "importCreated": "New records: {{count}}",
+      "importNewOwners": "new owners: {{count}}",
+      "importCreatedHint": "New records go to checking, marked as imported in the log. A record is verified only with a scan of the document.",
+      "newRecord": "New record, share {{share}}",
+      "newOwner": "new owner",
+      "sharesOver": "the premise's shares add up to more than 1",
+      "importColumn": {
+        "share": "Share",
+        "validFrom": "Registration date",
+        "kind": "Kind"
+      }
     },
     "joinRequests": {
       "tab": "Group requests",

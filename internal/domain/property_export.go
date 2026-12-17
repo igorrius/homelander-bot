@@ -2,6 +2,7 @@ package domain
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/csv"
 	"errors"
@@ -319,6 +320,28 @@ func (s *PropertyService) DownloadExport(ctx context.Context, req ExportRequest,
 		return ExportCounts{}, err
 	}
 	return s.writeZip(ctx, open(d.fileName()), d)
+}
+
+// RegisterCSV is the export's register.csv alone (every premise with its owners, shares, starts and exported fields,
+// no scans), for an agent: the same file the import reads back. It is audited like a download (mode "register").
+func (s *PropertyService) RegisterCSV(ctx context.Context, req ExportRequest, a Actor) ([]byte, ExportCounts, error) {
+	if err := s.require(ctx); err != nil {
+		return nil, ExportCounts{}, err
+	}
+	d, err := s.collectExport(ctx, req)
+	if err != nil {
+		return nil, ExportCounts{}, err
+	}
+	c := d.estimate().ExportCounts
+	c.Documents, c.DeletedDocuments, c.DeletedRecords, c.POAs = 0, 0, 0, 0
+	var buf bytes.Buffer
+	if err := d.writeRegister(&buf, map[int64]bool{}); err != nil {
+		return nil, ExportCounts{}, err
+	}
+	if err := s.auditExport(ctx, a, d.req, c, "register", int64(buf.Len())); err != nil {
+		return nil, ExportCounts{}, err
+	}
+	return buf.Bytes(), c, nil
 }
 
 func (s *PropertyService) auditExport(ctx context.Context, a Actor, req ExportRequest, c ExportCounts, mode string, size int64) error {

@@ -176,16 +176,20 @@ type fieldChangeDTO struct {
 }
 
 type fieldLineDTO struct {
-	Line    int               `json:"line"`
-	Premise string            `json:"premise"`
-	Owner   string            `json:"owner"`
-	Outcome string            `json:"outcome"`
-	Changes []fieldChangeDTO  `json:"changes"`
-	Errors  map[string]string `json:"errors"`
+	Line    int    `json:"line"`
+	Premise string `json:"premise"`
+	Owner   string `json:"owner"`
+	Outcome string `json:"outcome"`
+	// NewOwner, Share: a created record's owner card is new; its share. Warning: shares_over.
+	NewOwner bool              `json:"newOwner"`
+	Share    string            `json:"share"`
+	Warning  string            `json:"warning"`
+	Changes  []fieldChangeDTO  `json:"changes"`
+	Errors   map[string]string `json:"errors"`
 }
 
-// importFields reads a file (or pasted cells) of ownership records' values (multipart field "file"): ?dryRun=true
-// only says what it would change.
+// importFields reads a file (or pasted cells) of ownership records and their values (multipart field "file"): lines
+// whose record is not there add it for checking; ?dryRun=true only says what it would change.
 func (h handlerCtx) importFields(w http.ResponseWriter, r *http.Request) {
 	dryRun := r.URL.Query().Get("dryRun") == "true"
 	data, ok := h.readUpload(w, r, "file")
@@ -199,7 +203,8 @@ func (h handlerCtx) importFields(w http.ResponseWriter, r *http.Request) {
 	}
 	lines := make([]fieldLineDTO, 0, len(res.Lines))
 	for _, l := range res.Lines {
-		d := fieldLineDTO{Line: l.Line, Premise: l.Premise, Owner: l.Owner, Outcome: l.Outcome, Changes: []fieldChangeDTO{}, Errors: l.Errors}
+		d := fieldLineDTO{Line: l.Line, Premise: l.Premise, Owner: l.Owner, Outcome: l.Outcome, NewOwner: l.NewOwner,
+			Share: l.Share, Warning: l.Warning, Changes: []fieldChangeDTO{}, Errors: l.Errors}
 		for _, c := range l.Changes {
 			d.Changes = append(d.Changes, fieldChangeDTO{Code: c.Code, Before: c.Before, After: c.After})
 		}
@@ -208,6 +213,7 @@ func (h handlerCtx) importFields(w http.ResponseWriter, r *http.Request) {
 		}
 		lines = append(lines, d)
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"dryRun": dryRun, "fields": res.Fields, "ignored": res.Ignored, "updated": res.Updated,
+	WriteJSON(w, http.StatusOK, map[string]any{"dryRun": dryRun, "fields": res.Fields, "ignored": res.Ignored, "created": res.Created,
+		"newOwners": res.NewOwners, "updated": res.Updated,
 		"same": res.Same, "errors": res.Errors, "values": res.Values, "lines": lines})
 }

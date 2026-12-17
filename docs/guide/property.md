@@ -130,6 +130,27 @@ The section has three cards:
 Every record has a **⋯** menu: **Verified**, **Reject…**, **Edit**, **Close…** and **Delete…**
 (only while it is To check).
 
+### Importing from a table {#import}
+
+To load owners from an extract of the State Register of Real Property Rights or an old spreadsheet, open
+**Property → Owners → Fill from a file** and give it a CSV file, or paste cells from Excel or Google Sheets.
+One line per record: a premise column (and a house column if you have several houses), `Owner`, `Share`
+(`1/2`, `1`), `Registration date` (`15.03.1998` or `1998-03-15`), if needed `Owner kind` (`person` or
+`organisation`; a person without it) and columns of [additional fields](#additional-fields).
+
+- A line whose record is not there yet **adds the record for checking**. If an owner card with that name
+  already exists (in any case), the record goes on it; otherwise a new card is made. The audit log marks such
+  a record as imported. Like any record, it is **verified** only with a scan of the document.
+- A line whose record is there only fills fields. The import never changes the owner, share or state of
+  records that are there and never deletes anything.
+- A line **without a name** finds its record by a field's value (a unique one such as the record number
+  first, then any, such as the property number) and, among co-owners, by the share. It can't add a record:
+  there is no telling whose it is.
+- **Check** shows what happens to each line: a new record (and a new owner card), fields filled, unchanged,
+  or an error, plus a warning when a premise's shares would add up to more than 1. **Write** saves the valid
+  lines. Up to 5000 lines per file.
+- An AI agent can do the same over [MCP](../mcp.md) (`property_import`; `property_export` gives the register the import reads back) once you give it the **Personal data** permission.
+
 ## Checking records
 
 **Residents → Property → To check** is the verification queue: every record To check, newest

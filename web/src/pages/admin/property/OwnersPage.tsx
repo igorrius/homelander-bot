@@ -62,10 +62,8 @@ function Owners() {
             ]),
           ]} />
         <Group gap="xs" ml="auto">
-          {inUse.length > 0 && (
-            <Button leftSection={<IconFileImport size={16} />} variant="default" onClick={() => setImporting(true)} data-testid="import-fields">
-              {t('admin.fields.import')}</Button>
-          )}
+          <Button leftSection={<IconFileImport size={16} />} variant="default" onClick={() => setImporting(true)} data-testid="import-fields">
+            {t('admin.fields.import')}</Button>
           <Button leftSection={<IconPlus size={16} />} variant="light" onClick={() => setCreating(true)} data-testid="create-owner">
             {t('admin.property.addOwner')}</Button>
         </Group>

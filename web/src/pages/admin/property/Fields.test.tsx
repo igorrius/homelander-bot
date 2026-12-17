@@ -58,9 +58,12 @@ describe('Additional fields', () => {
   })
 
   it('previews an import of pasted cells before writing', async () => {
-    const result = { fields: ['property_no'], ignored: [], updated: 1, same: 0, errors: 1, values: 1, lines: [
-      { line: 2, premise: '21', owner: 'Ivan Sample', outcome: 'update', changes: [{ code: 'property_no', before: '', after: '2892570380000' }], errors: {} },
-      { line: 3, premise: '99', owner: '', outcome: 'error', changes: [], errors: { premise: 'unknown' } },
+    const line = { newOwner: false, share: '', warning: '' }
+    const result = { fields: ['property_no'], ignored: [], created: 1, newOwners: 1, updated: 1, same: 0, errors: 2, values: 1, lines: [
+      { ...line, line: 2, premise: '21', owner: 'Ivan Sample', outcome: 'update', changes: [{ code: 'property_no', before: '', after: '2892570380000' }], errors: {} },
+      { ...line, line: 3, premise: '99', owner: '', outcome: 'error', changes: [], errors: { premise: 'unknown' } },
+      { ...line, line: 4, premise: '22', owner: 'Olena Nova', outcome: 'create', newOwner: true, share: '1/2', warning: 'shares_over', changes: [], errors: {} },
+      { ...line, line: 5, premise: '23', owner: 'Petro', outcome: 'error', changes: [], errors: { share: 'required' } },
     ] }
     const { calls } = mockApi({ ...routes, 'GET /admin/property/owners': { body: { items: [ivan], total: 1 } },
       'POST /admin/fields/import': (req) => ({ body: { ...result, dryRun: req.query.get('dryRun') === 'true' } }) })
@@ -73,7 +76,12 @@ describe('Additional fields', () => {
     const preview = await screen.findByTestId('fields-import-preview')
     expect(within(preview).getByText('№ майна: — → 2892570380000')).toBeInTheDocument()
     expect(within(preview).getByText(new RegExp(f.importWhy.unknown))).toBeInTheDocument()
-    await user.click(within(modal).getByRole('button', { name: /Записати/ }))
+    // A line whose record is not there adds it, for checking.
+    expect(within(preview).getByTestId('import-created')).toHaveTextContent('Нових записів: 1 · нових власників: 1')
+    expect(within(preview).getByText('Новий запис, частка 1/2 · новий власник')).toBeInTheDocument()
+    expect(within(preview).getByText(/частки на приміщенні разом більші за 1/)).toBeInTheDocument()
+    expect(within(preview).getByText('Частка: не вказано')).toBeInTheDocument()
+    await user.click(within(modal).getByRole('button', { name: 'Записати (2)' }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/fields/import')).toHaveLength(2))
     expect(callsTo(calls, 'POST /admin/fields/import').map((c) => c.query.get('dryRun'))).toEqual(['true', null])
   })
