@@ -22,10 +22,15 @@ env:
 jobs:
   guard:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # the CI runs of the pull request
+      pull-requests: read # which pull request made the commit
     outputs:
       version: ${{ steps.v.outputs.version }}
       minor: ${{ steps.v.outputs.minor }}
       major: ${{ steps.v.outputs.major }}
+      checked: ${{ steps.checked.outputs.checked }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,15 +50,42 @@ jobs:
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "minor=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
           echo "major=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+      # main changes only through pull requests that must be up to date with main before they
+      # merge, so the tagged commit usually has exactly the files (the same git tree) of the
+      # pull request's last commit, which CI has just checked. Checking the same files again
+      # only costs time; anything else (another tree, a failed or missing run) runs the checks.
+      - id: checked
+        name: Same files already passed CI in their pull request?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          echo "checked=false" >> "$GITHUB_OUTPUT"
+          tree=$(gh api "repos/$REPO/commits/$GITHUB_SHA" --jq .commit.tree.sha)
+          for head in $(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[] | select(.merged_at != null) | .head.sha'); do
+            [[ "$(gh api "repos/$REPO/commits/$head" --jq .commit.tree.sha)" == "$tree" ]] || continue
+            # The newest CI run of that commit decides (a re-run after a failure counts).
+            read -r status conclusion url < <(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&per_page=1" \
+              --jq '.workflow_runs[0] // {} | "\(.status) \(.conclusion) \(.html_url)"')
+            if [[ "$status" == completed && "$conclusion" == success ]]; then
+              echo "::notice::Same files as $head, which passed CI in $url: the checks are not run again."
+              echo "checked=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "No pull request with the same files passed CI: running the checks."
 
   checks:
     needs: guard
+    if: needs.guard.outputs.checked != 'true'
     uses: ./.github/workflows/ci.yml
     with:
       docker: false # the image job below builds the real image
 
   image:
     needs: [guard, checks]
+    # Runs after the checks pass, or right after guard when they were skipped as already done.
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -104,6 +136,8 @@ jobs:
 
   files:
     needs: [guard, checks]
+    # Runs after the checks pass, or right after guard when they were skipped as already done.
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -166,7 +200,7 @@ jobs:
 
   promote:
     needs: [guard, image, files]
-    if: ${{ !github.event.release.prerelease }}
+    if: ${{ !cancelled() && !failure() && !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     permissions:
       packages: write
