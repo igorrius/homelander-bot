@@ -365,9 +365,10 @@ func (v *Verifier) ReadSigner(ctx context.Context, signature, document []byte) (
 
 // ReadSigner starts the engine if needed and reads the signer.
 func (l *Lazy) ReadSigner(ctx context.Context, signature, document []byte) (domain.SignatureCheck, error) {
-	v, err := l.get(ctx)
+	v, done, err := l.acquire(ctx)
 	if err != nil {
 		return domain.SignatureCheck{}, err
 	}
+	defer done()
 	return v.ReadSigner(ctx, signature, document)
 }

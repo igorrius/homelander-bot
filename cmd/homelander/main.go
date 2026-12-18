@@ -224,7 +224,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	// Qualified e-signatures (#464): the engine starts on the first check, so it costs nothing while the module is off.
 	signatures := &domain.SignatureService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Store: documents, Secret: cfg.AppSecret,
-		Verifier: kep.NewLazy(ctx, kep.Options{TrustListURL: cfg.KEPTrustListURL, Log: log})}
+		Verifier: kep.NewLazy(ctx, kep.Options{TrustListURL: cfg.KEPTrustListURL, Log: log,
+			CacheDir: filepath.Join(filepath.Dir(cfg.DocumentsDir), "kep-cache")})}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def(),
 		vehicles.Def(), requests.Def(), signatures.Def(), domain.JoinGuardDef()}
 	users.EraseHooks = append(users.EraseHooks, signatures.EraseSigner)

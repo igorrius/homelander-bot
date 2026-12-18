@@ -49,14 +49,21 @@ type Options struct {
 	// Offline: no OCSP or CRL requests (tests).
 	Offline bool
 	Log     *slog.Logger
+	// CacheDir keeps downloaded revocation lists and the trusted list on disk ("": none), so a sleeping engine
+	// starts again without downloading them.
+	CacheDir string
+	// Idle is how long the engine of a Lazy stays up with no checks before it stops and gives its memory back
+	// (0: 10 minutes; negative: never).
+	Idle time.Duration
 }
 
 // Verifier is a domain.SignatureVerifier backed by one UAPKI engine.
 type Verifier struct {
-	eng  *uapki.Engine
-	http *http.Client
-	url  string
-	log  *slog.Logger
+	eng   *uapki.Engine
+	http  *http.Client
+	url   string
+	log   *slog.Logger
+	cache *diskCache
 
 	mu     sync.RWMutex
 	loaded *uapki.TrustList
@@ -77,6 +84,17 @@ func New(ctx context.Context, opt Options) (*Verifier, error) {
 	if opt.Log == nil {
 		opt.Log = slog.Default()
 	}
+	var cache *diskCache
+	if opt.CacheDir != "" {
+		cache = &diskCache{dir: opt.CacheDir, now: time.Now}
+		c := *opt.HTTP
+		next := c.Transport
+		if next == nil {
+			next = http.DefaultTransport
+		}
+		c.Transport = &crlTransport{next: next, cache: cache}
+		opt.HTTP = &c
+	}
 	signers := opt.TrustListSigners
 	if signers == nil && len(trustListSigner) > 0 {
 		signers = [][]byte{trustListSigner}
@@ -95,7 +113,7 @@ func New(ctx context.Context, opt Options) (*Verifier, error) {
 	if err != nil {
 		return nil, fmt.Errorf("kep: start the engine: %w", err)
 	}
-	return &Verifier{eng: eng, http: opt.HTTP, url: opt.TrustListURL, log: opt.Log}, nil
+	return &Verifier{eng: eng, http: opt.HTTP, url: opt.TrustListURL, log: opt.Log, cache: cache}, nil
 }
 
 // Close stops the engine.
@@ -135,7 +153,28 @@ func (v *Verifier) Refresh(ctx context.Context) error {
 	if len(xml) > maxTrustList {
 		return errors.New("kep: trusted list: too large")
 	}
-	return v.AddTrustList(ctx, xml)
+	if err := v.AddTrustList(ctx, xml); err != nil {
+		return err
+	}
+	if v.cache != nil {
+		v.cache.write("tl", v.url, xml)
+	}
+	return nil
+}
+
+// trustListFresh is how old a trusted list on the disk may be to be used instead of a download.
+const trustListFresh = 12 * time.Hour
+
+// loadTrustList applies the trusted list kept on the disk if it is fresh enough, else downloads it.
+func (v *Verifier) loadTrustList(ctx context.Context) error {
+	if v.cache != nil {
+		if xml, at, ok := v.cache.read("tl", v.url); ok && time.Since(at) < trustListFresh {
+			if err := v.AddTrustList(ctx, xml); err == nil {
+				return nil
+			}
+		}
+	}
+	return v.Refresh(ctx)
 }
 
 // AddTrustList applies a trusted list's XML.
@@ -319,53 +358,110 @@ func withoutContent(raw json.RawMessage) json.RawMessage {
 	return out
 }
 
-// Lazy is a Verifier started on its first check: the engine takes memory and the trusted list a download, so a
-// community that never turns the module on pays for neither. Until the engine starts (or if it cannot), checks end
-// "try again later".
+// Lazy is a Verifier started on its first check and stopped when it has had nothing to do for a while: the engine
+// takes memory (WebAssembly memory never shrinks while it runs, and a large revocation list grows it by tens of
+// megabytes) and signatures are checked rarely, so most of the time it is not running at all. With a CacheDir, a
+// restart reads the trusted list and the revocation lists from the disk instead of downloading them.
 type Lazy struct {
 	opt Options
-	// ctx bounds the trusted list's refresher once the engine starts.
+	// ctx bounds the engine's background work.
 	ctx context.Context
 
-	mu sync.Mutex
-	v  *Verifier
+	mu     sync.Mutex
+	v      *Verifier
+	stop   context.CancelFunc
+	busy   int
+	last   time.Time
+	starts int
 }
 
 var _ domain.SignatureVerifier = (*Lazy)(nil)
 
-// NewLazy returns a Verifier that starts on its first use; ctx bounds the refresher it then runs.
+// NewLazy returns a Verifier that starts on its first use; ctx bounds what it then runs in the background.
 func NewLazy(ctx context.Context, opt Options) *Lazy {
 	if opt.Log == nil {
 		opt.Log = slog.Default()
 	}
+	if opt.Idle == 0 {
+		opt.Idle = 10 * time.Minute
+	}
 	return &Lazy{opt: opt, ctx: ctx}
 }
 
-func (l *Lazy) get(ctx context.Context) (*Verifier, error) {
+// acquire returns the running engine, starting it if needed; release must be called when the check is done.
+func (l *Lazy) acquire(ctx context.Context) (*Verifier, func(), error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.v != nil {
-		return l.v, nil
+	if l.v == nil {
+		v, err := New(ctx, l.opt)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := v.loadTrustList(ctx); err != nil {
+			l.opt.Log.Warn("kep: trusted list not loaded", "err", err)
+		}
+		bg, stop := context.WithCancel(l.ctx)
+		l.v, l.stop = v, stop
+		l.starts++
+		go v.keepFresh(bg)
+		if l.opt.Idle > 0 {
+			go l.sleepWhenIdle(bg, v)
+		}
 	}
-	v, err := New(ctx, l.opt)
-	if err != nil {
-		return nil, err
+	l.busy++
+	l.last = time.Now()
+	v := l.v
+	return v, func() {
+		l.mu.Lock()
+		l.busy--
+		l.last = time.Now()
+		l.mu.Unlock()
+	}, nil
+}
+
+// sleepWhenIdle stops the engine once it has had no check for opt.Idle.
+func (l *Lazy) sleepWhenIdle(ctx context.Context, v *Verifier) {
+	every := min(time.Minute, l.opt.Idle/2)
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		l.mu.Lock()
+		if l.v != v {
+			l.mu.Unlock()
+			return
+		}
+		if l.busy == 0 && time.Since(l.last) >= l.opt.Idle {
+			l.stop()
+			_ = v.Close(context.Background())
+			l.v, l.stop = nil, nil
+			l.mu.Unlock()
+			l.opt.Log.Info("kep: the signature engine stopped while idle")
+			return
+		}
+		l.mu.Unlock()
 	}
-	if err := v.Refresh(ctx); err != nil {
-		l.opt.Log.Warn("kep: trusted list not loaded", "err", err)
-	}
-	l.v = v
-	go v.keepFresh(l.ctx)
-	return v, nil
+}
+
+// Running says whether the engine is up (tests and metrics).
+func (l *Lazy) Running() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.v != nil
 }
 
 // VerifySignature starts the engine if needed and checks the signature.
 func (l *Lazy) VerifySignature(ctx context.Context, signature, document []byte) (domain.SignatureCheck, error) {
-	v, err := l.get(ctx)
+	v, done, err := l.acquire(ctx)
 	if err != nil {
 		l.opt.Log.Error("kep: the signature engine did not start", "err", err)
 		return domain.SignatureCheck{Outcome: domain.CheckRetry, Detail: "engine"}, nil
 	}
+	defer done()
 	return v.VerifySignature(ctx, signature, document)
 }
 
