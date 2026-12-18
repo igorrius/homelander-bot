@@ -206,6 +206,10 @@ type doc struct {
 	rep domain.Report
 	// logo is the community's own icon; nil draws the default one.
 	logo image.Image
+	// noLevel leaves the open/closed badge out (a document's copy is not a report).
+	noLevel bool
+	// pageOffset counts the pages before the drawing's own in the footer's "page n of N" (pageTotal: N).
+	pageOffset, pageTotal int
 }
 
 // check stops a drawing past its limit.

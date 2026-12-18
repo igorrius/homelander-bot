@@ -168,6 +168,8 @@ export function useForgetIdentity(id: number) {
 export const signFileURL = (doc: number, file: number, download = false) =>
   `/api/v1/admin/signatures/${doc}/files/${file}${download ? '?download=1' : ''}`
 export const signBundleURL = (doc: number) => `/api/v1/admin/signatures/${doc}/bundle`
+/** The copy with stamps (it shows the signers' tax numbers; opening it is journalled). */
+export const signCopyURL = (doc: number, lang: string) => `/api/v1/admin/signatures/${doc}/copy?lang=${encodeURIComponent(lang)}`
 
 // ---- the signer ----
 

@@ -34,6 +34,10 @@ type SignatureService struct {
 	PublicURL string
 	// FileAdded is told when a file is stored, so the document backup runs soon; nil: nothing.
 	FileAdded func()
+	// Copies draws copies with stamps; nil: none.
+	Copies SignedCopyDrawer
+	// Location is the community's time zone for the copies (nil: the server's).
+	Location *time.Location
 }
 
 // Def is the module's registry entry: off by default.
@@ -723,8 +727,12 @@ func (s *SignatureService) Sign(ctx context.Context, u User, id int64, in Upload
 		return SignSignature{}, ErrTryLater
 	}
 	_, name := checkDocumentFile(validation{}, "file", in.Data, in.Name)
-	if !strings.HasSuffix(strings.ToLower(name), ".p7s") {
-		name += ".p7s"
+	ctype, ext := ContentTypeSignature, ".p7s"
+	if isPDF(in.Data) { // a PDF with the signature inside (PAdES)
+		ctype, ext = ContentTypePDF, ".pdf"
+	}
+	if !strings.HasSuffix(strings.ToLower(name), ext) {
+		name += ext
 	}
 	_, pdf, err := s.readFile(ctx, id, v.File.ID)
 	if err != nil {
@@ -739,7 +747,7 @@ func (s *SignatureService) Sign(ctx context.Context, u User, id int64, in Upload
 	}
 	sum := sha256.Sum256(in.Data)
 	now := s.Now()
-	f := SignFile{Kind: SignFileSignature, FileName: name, ContentType: ContentTypeSignature, Size: int64(len(in.Data)),
+	f := SignFile{Kind: SignFileSignature, FileName: name, ContentType: ctype, Size: int64(len(in.Data)),
 		SHA256: hex.EncodeToString(sum[:]), UploadedBy: &u.ID, UploadedAt: now}
 	g := SignSignature{DocumentID: id, SignerID: me.ID, UploadedBy: &u.ID, UploadedAt: now}
 	doc := v.SignDocument

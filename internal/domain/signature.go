@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"strconv"
@@ -105,8 +106,11 @@ const (
 	SignFileSignature = "signature"
 )
 
-// ContentTypeSignature is a CAdES signature file's type.
-const ContentTypeSignature = "application/pkcs7-signature"
+// ContentTypeSignature is a CAdES signature file's type; a signed PDF (PAdES) is stored as ContentTypePDF.
+const (
+	ContentTypeSignature = "application/pkcs7-signature"
+	ContentTypePDF       = "application/pdf"
+)
 
 // Ext is the stored file's extension.
 func (f SignFile) Ext() string {
@@ -228,7 +232,9 @@ type SignatureCheck struct {
 	Qualified   bool
 	QSCD        bool
 	SigningTime *time.Time
-	Report      json.RawMessage
+	// PAdES: the signature came inside a signed PDF (checked to be the document with only a signature added).
+	PAdES  bool
+	Report json.RawMessage
 }
 
 // Check outcomes.
@@ -259,3 +265,8 @@ const (
 
 // SignDocTarget is the audit target of a document.
 func SignDocTarget(id int64) string { return "sign_document:" + strconv.FormatInt(id, 10) }
+
+// isPDF says whether an uploaded signature is a PDF with the signature inside (PAdES) rather than a .p7s.
+func isPDF(b []byte) bool {
+	return bytes.Contains(b[:min(len(b), 1024)], []byte("%PDF-"))
+}

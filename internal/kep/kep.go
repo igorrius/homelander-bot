@@ -68,7 +68,8 @@ var _ domain.SignatureVerifier = (*Verifier)(nil)
 // "try again later".
 func New(ctx context.Context, opt Options) (*Verifier, error) {
 	if opt.HTTP == nil {
-		opt.HTTP = uapki.NewHTTPClient(uapki.HTTPOptions{Timeout: 30 * time.Second})
+		// A provider's full CRL can be tens of megabytes: give a slow link time to fetch it.
+		opt.HTTP = uapki.NewHTTPClient(uapki.HTTPOptions{Timeout: 2 * time.Minute})
 	}
 	if opt.TrustListURL == "" {
 		opt.TrustListURL = DefaultTrustListURL
@@ -195,9 +196,17 @@ func uapkiTime(s string) *time.Time {
 	return &t
 }
 
-// VerifySignature checks a CAdES signature of document: FULL-ETSI validation (ETSI EN 319 102-1) with revocation and
-// the trusted list. It does not decide whose the signature is: the caller matches the tax number.
+// VerifySignature checks a signature of document: a CAdES file (.p7s) or a PDF with the signature inside (PAdES, as
+// Вчасно and others give it). FULL-ETSI validation (ETSI EN 319 102-1) with revocation and the trusted list. It does
+// not decide whose the signature is: the caller matches the tax number.
 func (v *Verifier) VerifySignature(ctx context.Context, signature, document []byte) (domain.SignatureCheck, error) {
+	if IsPDF(signature) {
+		return v.verifyPAdES(ctx, signature, document)
+	}
+	return v.verifyCAdES(ctx, signature, document)
+}
+
+func (v *Verifier) verifyCAdES(ctx context.Context, signature, document []byte) (domain.SignatureCheck, error) {
 	res, err := v.eng.Verify(ctx, uapki.VerifyRequest{Signature: signature, Content: document, Validation: uapki.FullETSI})
 	if err != nil {
 		return domain.SignatureCheck{}, fmt.Errorf("kep: %w", err)
@@ -360,20 +369,49 @@ func (l *Lazy) VerifySignature(ctx context.Context, signature, document []byte) 
 	return v.VerifySignature(ctx, signature, document)
 }
 
-// keepFresh refreshes the trusted list twice a day, every 15 minutes while none is loaded or a refresh fails.
+// keepFresh refreshes the trusted list twice a day, every 15 minutes while none is loaded or a refresh fails, and
+// drops replaced revocation lists every hour.
+//
+// UAPKI keeps every CRL it downloads in memory and fetches a newer one only when the one it has is past its next
+// update, so a provider's full CRL (Вчасно's is about 18 MB, issued weekly) is fetched once a week and its delta
+// (under 1 MB, every two hours) as it is issued. A replaced list stays in memory until it is removed, so without
+// the hourly prune the deltas alone would add several megabytes a day.
 func (v *Verifier) keepFresh(ctx context.Context) {
+	next := time.Now().Add(12 * time.Hour)
+	if v.TrustList() == nil {
+		next = time.Now().Add(15 * time.Minute)
+	}
+	tick := time.NewTicker(15 * time.Minute)
+	defer tick.Stop()
+	prunes := 0
 	for {
-		wait := 12 * time.Hour
-		if v.TrustList() == nil {
-			wait = 15 * time.Minute
-		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(wait):
+		case <-tick.C:
 		}
+		if prunes++; prunes%4 == 0 {
+			if err := v.PruneCRLs(ctx); err != nil {
+				v.log.Warn("kep: old revocation lists not dropped", "err", err)
+			}
+		}
+		if time.Now().Before(next) {
+			continue
+		}
+		next = time.Now().Add(12 * time.Hour)
 		if err := v.Refresh(ctx); err != nil {
 			v.log.Warn("kep: trusted list not refreshed", "err", err)
+			next = time.Now().Add(15 * time.Minute)
+		} else if v.TrustList() == nil {
+			next = time.Now().Add(15 * time.Minute)
 		}
 	}
 }
+
+// PruneCRLs drops the revocation lists a newer one replaced.
+func (v *Verifier) PruneCRLs(ctx context.Context) error {
+	return v.eng.Call(ctx, "REMOVE_CRL", map[string]any{}, nil)
+}
+
+// AddCRL adds a revocation list (DER) to the engine's cache, as if it had downloaded it.
+func (v *Verifier) AddCRL(ctx context.Context, crl []byte) error { return v.eng.AddCRL(ctx, crl) }

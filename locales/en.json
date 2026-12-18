@@ -1069,6 +1069,41 @@
         "person": "Each resident answers for themself, so there is no grid of premises. A person counts in the entrance of the premises the answers are about.",
         "folded": "Entrances and houses with fewer than three in the audience are not shown on their own: they are together in “Other”, and left out when even together they are fewer than three."
       }
+    },
+    "signcopy": {
+      "title": "Signature verification sheet",
+      "none": "No valid signatures yet.",
+      "count": "{{.N}} of {{.Of}}",
+      "state": {
+        "open": "Collecting signatures",
+        "completed": "Everyone signed",
+        "cancelled": "Cancelled"
+      },
+      "fact": {
+        "doc": "Document",
+        "state": "State",
+        "signed": "Signed",
+        "created": "Created",
+        "completed": "Completed"
+      },
+      "strip": {
+        "signed": "Signed with QES: {{.N}} of {{.Of}}",
+        "doc": "Document No. {{.ID}} · verification sheet at the end",
+        "page": "SHA-256 {{.Hash}}  ·  page {{.N}} of {{.Of}}"
+      },
+      "stamp": {
+        "kind": "Qualified electronic signature",
+        "taxId": "Tax number",
+        "issuer": "Provider",
+        "serial": "Certificate No.",
+        "time": "Signed",
+        "format": "Format",
+        "qscd": "secure device",
+        "person": "In the community",
+        "valid": "Signature valid",
+        "checked": "checked {{.Time}}"
+      },
+      "note": "This copy is for reading and printing: the stamps show what the system checked and are not signatures themselves. The original PDF and the signature files (.p7s or a signed PDF) are what count; anyone can check them, e.g. at {{.URL}}. Copy made {{.Made}}."
     }
   },
   "reports": {
