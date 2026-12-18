@@ -106,7 +106,8 @@ least one house and one residency status.
   [When a text changes](privacy.md#when-a-text-changes)).
 - **Needs attention**: every queue that waits for an admin, one row each with its count and a link:
   new applications, new chats, ownership and powers of attorney to check, penalty appeals, project
-  contributions to confirm, AI agent proposals and modules paused after errors. Only rows with
+  contributions to confirm, AI agent proposals, site and simple page drafts written by AI agents
+  (an agent can't publish them) and modules paused after errors. Only rows with
   something waiting appear (and none of a module that is off); when nothing waits, it says so.
 - **Community now**: **Active accounts**, people **Waiting for the bot** (approved but not linked
   to Telegram yet), **Houses**, **Apartments with residents** (from the housing stock) and
