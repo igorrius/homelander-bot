@@ -19,7 +19,7 @@ type fakeVerifier struct{ calls int }
 
 func (f *fakeVerifier) VerifySignature(_ context.Context, sig, _ []byte) (domain.SignatureCheck, error) {
 	f.calls++
-	s := string(sig)
+	s, pades := strings.CutPrefix(string(sig), "%PDF-1.7 signed ") // a signed PDF (PAdES)
 	at := time.Date(2026, 11, 27, 11, 0, 0, 0, time.UTC)
 	c := domain.SignatureCheck{Format: "CAdES-T", CertName: "Іваненко Іван", CertIssuer: "КНЕДП Дія", CertSerial: "01",
 		SigningTime: &at, Qualified: true, QSCD: true, Report: []byte(`{"ok":true}`)}
@@ -35,7 +35,15 @@ func (f *fakeVerifier) VerifySignature(_ context.Context, sig, _ []byte) (domain
 	default:
 		c.Outcome, c.Reason = domain.CheckFailed, domain.SigReasonOtherDocument
 	}
+	c.PAdES = pades
 	return c, nil
+}
+
+// ReadSigner reads the tax number back, as the engine reads it from the file.
+func (f *fakeVerifier) ReadSigner(ctx context.Context, sig, doc []byte) (domain.SignatureCheck, error) {
+	c, err := f.VerifySignature(ctx, sig, doc)
+	f.calls--
+	return c, err
 }
 
 type signEnv struct {

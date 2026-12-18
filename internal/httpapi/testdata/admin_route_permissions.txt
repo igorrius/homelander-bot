@@ -149,6 +149,7 @@ GET /api/v1/admin/settings/notifications → notifications.manage
 GET /api/v1/admin/signatures → signatures.manage
 GET /api/v1/admin/signatures/{id} → signatures.manage
 GET /api/v1/admin/signatures/{id}/bundle → signatures.manage
+GET /api/v1/admin/signatures/{id}/copy → signatures.manage
 GET /api/v1/admin/signatures/{id}/files/{file} → signatures.manage
 GET /api/v1/admin/simple-pages → pages.manage
 GET /api/v1/admin/simple-pages/settings → pages.manage

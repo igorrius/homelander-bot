@@ -552,6 +552,31 @@ func (s *SimplePageService) Pages(ctx context.Context) ([]SimplePageSummary, err
 	return out, nil
 }
 
+// AgentDrafts counts the drafts of pages that are not deleted that an AI agent wrote through MCP: they wait for an
+// admin to publish or delete them. 0 while the module is off.
+func (s *SimplePageService) AgentDrafts(ctx context.Context) (int, error) {
+	if on, err := s.Modules.Enabled(ctx, PagesCode); err != nil || !on {
+		return 0, err
+	}
+	pages, err := s.R.SimplePages.ListPages(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, p := range pages {
+		vs, err := s.R.SimplePages.Versions(ctx, p.ID)
+		if err != nil {
+			return 0, err
+		}
+		for _, v := range vs {
+			if v.Status == PageDraft && v.CreatedVia != "" {
+				n++
+			}
+		}
+	}
+	return n, nil
+}
+
 // Page returns a page that is not deleted with its versions, newest first.
 func (s *SimplePageService) Page(ctx context.Context, id int64) (SimplePage, []SimplePageVersion, error) {
 	if err := s.Modules.Require(ctx, PagesCode); err != nil {

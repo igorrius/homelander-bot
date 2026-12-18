@@ -1,10 +1,10 @@
 import { ActionIcon, Alert, Anchor, Button, Card, Code, Group, List, Loader, Stack, Table, Text, Title, Tooltip } from '@mantine/core'
-import { IconDownload, IconFileTypePdf, IconSignature, IconTrash, IconUserCheck, IconUserX } from '@tabler/icons-react'
+import { IconDownload, IconFileTypePdf, IconRubberStamp, IconSignature, IconTrash, IconUserCheck, IconUserX } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import {
-  signBundleURL, signFileURL, useCancelSignDoc, useForgetIdentity, useReviewSignature, useSetSigners, useSignDoc,
+  signBundleURL, signCopyURL, signFileURL, useCancelSignDoc, useForgetIdentity, useReviewSignature, useSetSigners, useSignDoc,
   type Signature, type SignDocView, type Signer,
 } from '../../api/signatures'
 import { BackLink } from '../../components/BackLink'
@@ -160,6 +160,10 @@ export function SignaturePage() {
             <PageHeader icon={IconSignature} title={d.title} description={<Group gap="xs"><SignDocStateBadge state={d.state} />
               <Text size="sm" c="dimmed">{t('signatures.admin.signedOf', { signed: d.signed, total: d.signers })}</Text></Group>}
               actions={<Group gap="xs">
+                {d.signed > 0 && <Tooltip label={t('signatures.doc.copyHint')} multiline w={300}>
+                  <Button variant="default" leftSection={<IconRubberStamp size={16} />} component="a" target="_blank" rel="noopener"
+                    href={signCopyURL(d.id, i18n.language)} data-testid="sign-copy">{t('signatures.doc.copy')}</Button>
+                </Tooltip>}
                 {d.signed > 0 && <Button variant="default" leftSection={<IconDownload size={16} />} component="a" href={signBundleURL(d.id)}
                   data-testid="sign-bundle">{t('signatures.doc.bundle')}</Button>}
                 {d.state === 'open' && <ConfirmButton color="red" variant="light" message={t('signatures.doc.cancelConfirm')}
