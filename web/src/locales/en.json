@@ -4322,6 +4322,14 @@
       "important": "Important",
       "importantHint": "Starts with ⚠️ and is pinned in the chats, as an important Feed post.",
       "publish": "Publish"
+    },
+    "requests": {
+      "title": "Residents' requests",
+      "hint": "The project leads these requests: its updates and status changes reach their people in the bot, Done closes them with the project's outcome, Cancelled hands them back to the dispatcher. Residents see only how many there are.",
+      "add": "Add a request",
+      "none": "No requests in the project yet. Move them here from the requests board or add them here.",
+      "unlink": "Take №{{number}} out of the project",
+      "count": "Residents' requests: {{count}}"
     }
   },
   "manage": {
@@ -4956,7 +4964,11 @@
       "approved": "Approved",
       "rejected": "Not approved, sent back",
       "urgencyChanged": "urgency changed",
-      "processVersion": "Moved to version {{version}} of the process, step: {{to}}"
+      "processVersion": "Moved to version {{version}} of the process, step: {{to}}",
+      "projectLinked": "Moved to the project “{{title}}”",
+      "projectUnlinked": "Taken out of the project “{{title}}”",
+      "projectUpdate": "News of the project “{{title}}”",
+      "projectStatus": "Project “{{title}}”: {{status}}"
     },
     "comment": {
       "placeholder": "Write a comment…",
@@ -5050,7 +5062,12 @@
       "noMatch": "Nothing found.",
       "emptyHint": "Residents file requests in the cabinet; a dispatcher files one for someone who called or came in with New request.",
       "duplicates": "+{{count}}",
-      "duplicatesHint": "Duplicates: {{count}}"
+      "duplicatesHint": "Duplicates: {{count}}",
+      "selectAll": "Select all",
+      "select": "Select №{{number}}",
+      "selected": "Selected: {{count}}",
+      "newProject": "Create a project",
+      "clear": "Clear"
     },
     "admin": {
       "title": "Requests",
@@ -5328,6 +5345,39 @@
       "fitView": "Show the whole process",
       "problemsShort": "Problems: {{count}}",
       "addNodeShort": "Step"
+    },
+    "project": {
+      "button": "To a project…",
+      "change": "Change project…",
+      "title": "Move to a project",
+      "hint": "The request moves to the step “In a project”. Its people get the project's news in the bot, and when the project (or the chosen stage) is done, the request closes with the project's outcome.",
+      "project": "Project",
+      "search": "Project title",
+      "noProjects": "No unfinished projects",
+      "stage": "Stage",
+      "wholeProject": "The whole project",
+      "stageHint": "The request closes when this stage is done.",
+      "draft": "draft",
+      "draftHint": "The project is still a draft: residents see only “Work is planned”, without its title.",
+      "submit": "Move",
+      "newProject": "New project",
+      "inProject": "In the project “{{title}}”",
+      "stageLine": "Stage: {{stage}}",
+      "teamHint": "The project leads this request: its news and status changes reach the request's people, Done closes the request, Cancelled hands it back to the dispatcher.",
+      "unlink": "Take out of the project",
+      "unlinkHint": "The request goes back to “Accepted” and the resident is told.",
+      "open": "Open the project",
+      "resident": "Will be done as part of the project “{{title}}”",
+      "residentHint": "The project's news comes here and to the bot. When the work is done, the request closes.",
+      "planned": "Work is planned",
+      "plannedHint": "This request will be solved together with similar ones. We'll tell you when the work starts.",
+      "badge": "Project",
+      "new": {
+        "title": "New project from requests",
+        "hint": "A draft project is created; who it is for is filled in from the requests' places, the rest you fill in on its page. The requests move to “In a project” at once; residents see the project's title once it is published.",
+        "requests": "Requests: {{count}}",
+        "submit": "Create a draft"
+      }
     }
   },
   "signatures": {

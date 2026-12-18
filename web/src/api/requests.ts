@@ -167,6 +167,20 @@ export interface RequestItem {
   duplicateOf: number | null
   /** How many requests were merged into this one. */
   duplicates: number
+  /** The project it is done in; null when it is in none. */
+  project: RequestProject | null
+}
+
+/**
+ * The project a request is done in (#459): the project leads it. A resident gets the id and title only once the
+ * project is published; a draft is "work is planned".
+ */
+export interface RequestProject {
+  id?: number
+  title?: string
+  stageId?: number | null
+  stageTitle?: string
+  published: boolean
 }
 
 /** Another request by number; id, title and state only when the viewer may open it. */
@@ -244,6 +258,8 @@ export interface RequestView extends RequestItem {
   /** A dispatcher may mark it a duplicate of another request, or undo that. */
   canMerge: boolean
   canUnmerge: boolean
+  /** A dispatcher may move it into a project, or take it out. */
+  canLinkProject: boolean
   /** The request this one was merged into. */
   main: RequestRef | null
   /** The requests merged into this one (team only). */

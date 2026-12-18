@@ -32,7 +32,7 @@ export function UrgencyBadge({ u }: { u: Pick<RequestUrgency, 'name' | 'color'> 
   return <Badge color={u.color} variant="light" size="sm">{u.name}</Badge>
 }
 
-const stateColors: Record<string, string> = { new: 'blue', accepted: 'cyan', in_work: 'orange', done: 'teal', closed: 'gray', rejected: 'red', cancelled: 'gray' }
+const stateColors: Record<string, string> = { new: 'blue', accepted: 'cyan', in_work: 'orange', done: 'teal', closed: 'gray', rejected: 'red', cancelled: 'gray', in_project: 'indigo' }
 
 export function StateBadge({ p, state, isPublic }: { p: Process | undefined; state: string; isPublic?: boolean }) {
   const { i18n } = useTranslation()
@@ -82,6 +82,11 @@ function entryLine(t: TFunction, v: RequestView, e: RequestEntry, lang: string, 
     if (d.duplicate) return t('requests.entry.duplicate', { number: d.duplicate })
     if (d.unmerged_from) return t('requests.entry.unmerged', { number: d.unmerged_from })
     if (d.duplicate_removed) return t('requests.entry.duplicateRemoved', { number: d.duplicate_removed })
+    const title = typeof d.project_title === 'string' ? d.project_title : ''
+    if (d.project_linked) return title ? t('requests.entry.projectLinked', { title }) : t('requests.project.planned')
+    if (d.project_unlinked) return t('requests.entry.projectUnlinked', { title })
+    if (d.project_update) return t('requests.entry.projectUpdate', { title })
+    if (d.project_status) return t('requests.entry.projectStatus', { title, status: t(`projects.status.${String(d.project_status)}`) })
     if (d.process_version) return t('requests.entry.processVersion', { version: d.process_version, to: stateName(v.processGraph, String(d.to ?? ''), lang, isPublic) })
   }
   return ''

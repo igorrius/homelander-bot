@@ -22,7 +22,7 @@ export function project(over: Partial<Project> = {}): Project {
     team: [{ name: 'Iryna Lead', money: true, work: true, manage: true }],
     currency: 'UAH',
     can: { money: false, seeMoney: false, contribute: false, manage: false, edit: false, stageStatus: false, admin: false, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false },
-    myPerms: none, openCollection: null, mine: [], mySubmissions: [], report: null, readyToFinish: false, labelIds: [], feedOn: false, createdAt: '2026-11-27T10:00:00Z', updatedAt: '2026-11-27T10:00:00Z',
+    myPerms: none, requests: { count: 0 }, openCollection: null, mine: [], mySubmissions: [], report: null, readyToFinish: false, labelIds: [], feedOn: false, createdAt: '2026-11-27T10:00:00Z', updatedAt: '2026-11-27T10:00:00Z',
     ...over,
   }
 }
