@@ -42,8 +42,25 @@ func (s *ProjectService) PostUpdate(ctx context.Context, id int64, in UpdateInpu
 		if s.Feed == nil {
 			return ErrModuleOff
 		}
-		post, err = s.Feed.PublishProjectUpdate(ctx, p, in, a)
-		return err
+		if post, err = s.Feed.PublishProjectUpdate(ctx, p, in, a); err != nil {
+			return err
+		}
+		if s.Requests == nil {
+			return nil
+		}
+		var skip []int64 // the people the post reached through its labels already
+		if s.Notifier != nil && len(post.LabelIDs) > 0 {
+			places, err := s.Notifier.LabelPlaces(ctx, post.LabelIDs)
+			if err != nil {
+				return err
+			}
+			for _, pl := range places {
+				if pl.User != 0 {
+					skip = append(skip, pl.User)
+				}
+			}
+		}
+		return s.Requests.ProjectUpdatePosted(ctx, p, post, u, skip)
 	})
 	return post, err
 }

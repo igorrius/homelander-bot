@@ -64,6 +64,9 @@ var toolScopes = map[string]string{
 	"fields_list": domain.ScopeRead, "fields_save": domain.ScopeSettings,
 	// Owners' names: only with the personal scope.
 	"property_export": domain.ScopePersonal, "property_import": domain.ScopePersonal,
+	// Requests carry residents' own words: moving them into projects (#459) needs the personal scope.
+	"requests_project_list": domain.ScopePersonal, "requests_project_link": domain.ScopePersonal,
+	"requests_project_unlink": domain.ScopePersonal, "requests_project_create": domain.ScopePersonal,
 
 	"module_guide": domain.ScopeRead, "module_get": domain.ScopeRead, "module_logs": domain.ScopeRead, "module_kv": domain.ScopeRead, "module_metrics": domain.ScopeRead,
 	"module_draft_save": domain.ScopeModules, "module_test": domain.ScopeModules, "module_propose": domain.ScopeModules,

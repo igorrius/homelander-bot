@@ -572,6 +572,17 @@
       "comment": "💬 News on your request #{{.Number}} ({{.Title}}):",
       "state": "📋 Your request #{{.Number}} ({{.Title}}): {{.State}}",
       "merged": "🔗 Your request #{{.Number}} ({{.Title}}) was merged into request #{{.Main}} about the same problem. You'll get its news here.",
+      "project": {
+        "linked": "🏗 Your request #{{.Number}} ({{.Title}}) will be done as part of the project “{{.Project}}”. The project's news will come to you here.",
+        "planned": "🏗 Your request #{{.Number}} ({{.Title}}): the work is planned together with similar requests. We'll tell you when it starts.",
+        "update": "📣 News of the project “{{.Project}}”, which your request #{{.Number}} ({{.Title}}) is part of:",
+        "status": "🏗 The project “{{.Project}}”, which your request #{{.Number}} ({{.Title}}) is part of: {{.Status}}",
+        "stageStatus": "🏗 The project “{{.Project}}”, stage “{{.Stage}}”, which your request #{{.Number}} ({{.Title}}) is part of: {{.Status}}",
+        "done": "{{if .Project}}The work of the project “{{.Project}}” is done.{{else}}The planned work is done.{{end}}",
+        "unlinked": "📋 Your request #{{.Number}} ({{.Title}}) is no longer part of {{if .Project}}the project “{{.Project}}”{{else}}the planned work{{end}}. The dispatcher will look at it again.",
+        "cancelled": "📋 {{if .Project}}The project “{{.Project}}” is cancelled{{else}}The planned work is cancelled{{end}}. The dispatcher will look at your request #{{.Number}} ({{.Title}}) again.",
+        "removed": "📋 {{if .Project}}The project “{{.Project}}” is removed{{else}}The planned work is cancelled{{end}}. The dispatcher will look at your request #{{.Number}} ({{.Title}}) again."
+      },
       "open": "Open the request",
       "bot": {
         "noAccess": "Requests are for the community's residents: once you have a premise here, you can file one.",

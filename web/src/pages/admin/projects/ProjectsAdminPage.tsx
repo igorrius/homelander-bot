@@ -11,11 +11,10 @@ import { PageHeader } from '../../../components/PageHeader'
 import { ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { formatDateTime } from '../../../lib/format'
-import { progressText } from '../../../lib/projects'
+import { progressText, projectAdminPath } from '../../../lib/projects'
 import { ModuleGate } from '../ModuleOff'
 import { useCan } from '../../../lib/permissions'
 
-const projectAdminPath = (id: number) => `/admin/modules/projects/${id}`
 
 function NewProjectModal({ onClose }: { onClose(): void }) {
   const { t } = useTranslation()

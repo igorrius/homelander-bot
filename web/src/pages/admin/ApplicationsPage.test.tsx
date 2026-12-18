@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes, adminUser, userCard } from '../../test/fixtures'
+import { adminRoutes, adminUser, statuses, userCard } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
 const pending = adminUser({ status: 'pending_approval', hasTelegram: false })
@@ -47,6 +47,16 @@ describe('ApplicationsPage', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('http://localhost/register')).toBeInTheDocument()
     expect(within(dialog).getByTitle(uk.qr.title)).toBeInTheDocument()
+  })
+
+  it('shows the claimed relation to the premise and changes it before approving', async () => {
+    const { calls } = mockApi({ ...routes, 'PUT /admin/applications/residencies/11/status': { body: userCard({ status: 'pending_approval' }) } })
+    const { user } = renderApp('/admin/applications')
+    const chip = await screen.findByTestId('application-status')
+    expect(chip).toHaveTextContent(statuses[0].names.uk ?? '')
+    await user.click(chip)
+    await user.click(await screen.findByRole('menuitem', { name: statuses[1].names.uk ?? '' }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/applications/residencies/11/status')[0]?.body).toEqual({ statusId: statuses[1].id }))
   })
 
   it('approves an application', async () => {

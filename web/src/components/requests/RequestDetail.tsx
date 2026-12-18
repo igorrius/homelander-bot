@@ -6,6 +6,7 @@ import { useComment, useFollow, usePublishEntry, useRequest, useTake, type Reque
 import { errorText } from '../../lib/errors'
 import { DispatcherTools, EdgeButtons, Votes } from './actions'
 import { CommentBox, RequestFacts, Timeline } from './parts'
+import { ProjectNote } from './ProjectLink'
 import { personName } from '../../lib/requests'
 
 function Who({ v }: { v: RequestView }) {
@@ -105,6 +106,7 @@ export function RequestDetail({ id }: { id: number }) {
         {take.error && <Alert color="orange">{take.error.status === 409 ? t('requests.takenAlready') : errorText(t, take.error)}</Alert>}
         {team && <Votes v={v} />}
         <MainNote v={v} base={team ? '/admin/requests' : '/my/requests'} />
+        <ProjectNote v={v} team={team} />
         {team && <Duplicates v={v} />}
       </Stack>
     </Card>

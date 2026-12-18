@@ -88,6 +88,9 @@ func (s *ProjectService) CloseStage(ctx context.Context, id, stageID int64, in C
 			if err := s.audit(ctx, a, ActStageClosed, p.ID, closedDetails(st, from, len(files))); err != nil {
 				return err
 			}
+			if err := s.tellRequests(ctx, ProjectChange{Project: p, Stage: &st, From: from, To: ProjectDone, Outcome: st.ClosedNote}, u, a); err != nil {
+				return err
+			}
 		case st.ClosedNote != oldNote:
 			if err := s.audit(ctx, a, ActStageUpdated, p.ID, stageDetails(st, map[string]fieldChange{"closedNote": {oldNote, st.ClosedNote}})); err != nil {
 				return err

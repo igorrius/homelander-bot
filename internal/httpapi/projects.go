@@ -236,10 +236,13 @@ type projectDTO struct {
 	// ReadyToFinish: every stage not cancelled is done but the project is not (the management pages' hint).
 	ReadyToFinish bool `json:"readyToFinish"`
 	// LabelIDs are Announce to, for those who may change them; FeedOn says whether updates can be written and shown.
-	LabelIDs  []int64   `json:"labelIds"`
-	FeedOn    bool      `json:"feedOn"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	LabelIDs []int64 `json:"labelIds"`
+	FeedOn   bool    `json:"feedOn"`
+	// Requests are the requests the project leads (#459), on a single project only: the count for everyone, the
+	// list for people who work requests.
+	Requests  *projectRequestsDTO `json:"requests,omitempty"`
+	CreatedAt time.Time           `json:"createdAt"`
+	UpdatedAt time.Time           `json:"updatedAt"`
 }
 
 func coverURL(p domain.Project) *string {
@@ -392,6 +395,10 @@ func (h handlerCtx) projectDTOs(r *http.Request, list []domain.ProjectDetail) ([
 func (h handlerCtx) writeProject(w http.ResponseWriter, r *http.Request, status int, d domain.ProjectDetail) {
 	out, err := h.projectDTOs(r, []domain.ProjectDetail{d})
 	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if out[0].Requests, err = h.projectRequests(r, d.ID); err != nil {
 		h.fail(w, err)
 		return
 	}

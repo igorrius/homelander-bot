@@ -36,3 +36,6 @@ export function rowProgress(row: { progress?: number | null; stages_done?: numbe
   if (row.stages_total) return { kind: 'stages', done: row.stages_done ?? 0, total: row.stages_total, percent: row.progress }
   return { kind: 'percent', percent: row.progress }
 }
+
+/** A project's page in the panel. */
+export const projectAdminPath = (id: number) => `/admin/modules/projects/${id}`

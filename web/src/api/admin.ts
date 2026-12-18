@@ -180,6 +180,15 @@ export function useUpdateResidency() {
   })
 }
 
+/** Changes the status (owner, tenant, ...) a pending applicant claimed for one premise: approving with a correction. */
+export function useSetApplicationStatus() {
+  const qc = useQueryClient()
+  return useMutation<UserCard, ApiError, { residencyId: number; statusId: number }>({
+    mutationFn: ({ residencyId, statusId }) => api<UserCard>(`/admin/applications/residencies/${residencyId}/status`, json('PUT', { statusId })),
+    onSuccess: (card) => cardChanged(qc, card),
+  })
+}
+
 export function useDeleteResidency() {
   const qc = useQueryClient()
   return useMutation<UserCard, ApiError, number>({

@@ -78,6 +78,8 @@ type ProjectService struct {
 	Messengers Messengers
 	// Feed publishes the project's updates as Feed posts (§9); nil = no updates.
 	Feed *FeedService
+	// Requests hears of the project's status changes and updates for the requests it leads (#459); nil = none.
+	Requests *RequestService
 	// Location is the time zone of the report's dates; nil = the server's.
 	Location *time.Location
 	// dialogMu serialises the bot's dialog steps: an album of photos comes as several updates at once.
@@ -851,6 +853,9 @@ func (s *ProjectService) Update(ctx context.Context, id int64, in ProjectInput, 
 			if err := s.audit(ctx, a, ActProjectStatusChanged, p.ID, map[string]any{"from": statusChange.From, "to": statusChange.To}); err != nil {
 				return err
 			}
+			if err := s.tellRequests(ctx, ProjectChange{Project: p, From: statusChange.From.(ProjectStatus), To: p.Status}, u, a); err != nil {
+				return err
+			}
 		}
 		if c, ok := changed["collectionOn"]; ok && c.To == false {
 			if err := s.closeCollection(ctx, p, a); err != nil {
@@ -1001,6 +1006,9 @@ func (s *ProjectService) Delete(ctx context.Context, id int64, reason string, u 
 				return err
 			}
 		}
+		if err := s.tellRequests(ctx, ProjectChange{Project: p, From: p.Status, To: p.Status, Deleted: true}, u, a); err != nil {
+			return err
+		}
 		if err := s.R.Projects.Delete(ctx, p.ID); err != nil {
 			return err
 		}
@@ -1036,6 +1044,9 @@ func (s *ProjectService) Reopen(ctx context.Context, id int64, status ProjectSta
 			return err
 		}
 		if err := s.audit(ctx, a, ActProjectStatusChanged, p.ID, map[string]any{"from": from, "to": status, "reopened": true}); err != nil {
+			return err
+		}
+		if err := s.tellRequests(ctx, ProjectChange{Project: p, From: from, To: status}, u, a); err != nil {
 			return err
 		}
 		return s.Refresh(ctx)
@@ -1182,4 +1193,12 @@ func (s *ProjectService) Cover(ctx context.Context, id int64, u User) (Asset, er
 		return Asset{}, ErrNotFound
 	}
 	return s.R.Site.GetAsset(ctx, *p.CoverAssetID)
+}
+
+// tellRequests passes a status change (or the deletion) of a project or stage to the requests it leads (#459).
+func (s *ProjectService) tellRequests(ctx context.Context, ch ProjectChange, u User, a Actor) error {
+	if s.Requests == nil {
+		return nil
+	}
+	return s.Requests.ProjectChanged(ctx, ch, u, a)
 }

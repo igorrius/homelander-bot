@@ -150,6 +150,29 @@ goes to that duplicate's main request.
 To head off duplicates, a resident who picks an entrance, a house or the whole community in the form sees the
 open requests about that place and can press **Me too** to follow one instead of filing a new one.
 
+## Requests done in a project {#projects}
+
+When many residents report one problem that is solved as common work (potholes in the yard, one repair of the
+riser), a [project](projects.md) can lead their requests. The Projects module must be on.
+
+- **Moving in.** A dispatcher presses **To a project…** on a request, picks a project that is not finished and,
+  optionally, one of its stages. On the board (list view) they can tick several requests and move them at once, or
+  press **Create a project** to make a draft project of them: who it is for is filled in from the requests' places. On
+  a project's page, **Residents' requests** lists its requests and **Add a request** moves one in. A duplicate
+  follows its main request.
+- **The step.** A linked request goes to its process's **In a project** step (Basic has it; in the
+  [editor](#process-editor) one step per process can be marked so). The board shows a **Project** badge.
+- **News.** Every update of the project and every change of its (or the linked stage's) status goes on each
+  linked request, and its people get it in the bot, once per person; people who got the update through its labels
+  don't get it again.
+- **Done** of the project (or of the linked stage) closes the requests with the stage's closing note.
+  **Cancelled**, or deleting the project, hands them back to the dispatcher on **Accepted**, with a note to their
+  people. **Take out of the project** does the same for one request.
+- **Drafts.** While the project is a draft, residents read only "Work is planned", without its title. On the
+  project's page residents see only how many requests it leads; the list is for people who work requests.
+- Moves into and out of projects are written to the audit log; modules get the
+  `request.linked_to_project` and `request.unlinked_from_project` events.
+
 ## Public and closed parts {#parts}
 
 Everything added to a request is either **public** (the resident and the neighbours who follow it read it) or in
@@ -181,4 +204,6 @@ An agent can read and change the setup (`requests_setup_get`, `requests_category
 `requests_urgency_save`), build processes (`requests_guide` explains the graph format, then
 `requests_process_get`, `requests_process_save` for the draft and `requests_process_validate`; publishing,
 `requests_process_publish`, is a [proposal](../mcp.md#proposals) an admin applies) and read the numbers (`requests_stats`): open and closed requests by category, urgency and
-step. It never reads a request itself. See [AI agents](../mcp.md).
+step. It never reads a request itself, except with the `personal` scope for [projects](#projects):
+`requests_project_list` (the projects requests can move into, or a project's requests), `requests_project_link`,
+`requests_project_unlink` and `requests_project_create` (a draft project of requests). See [AI agents](../mcp.md).

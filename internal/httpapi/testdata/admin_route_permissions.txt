@@ -22,6 +22,7 @@ DELETE /api/v1/admin/questionnaires/{id} → questionnaires.manage
 DELETE /api/v1/admin/request-setup/processes/{key} → requests.manage
 DELETE /api/v1/admin/request-setup/processes/{key}/draft → requests.manage
 DELETE /api/v1/admin/requests/{id}/merge → requests.dispatch
+DELETE /api/v1/admin/requests/{id}/project → requests.dispatch
 DELETE /api/v1/admin/residencies/{id} → people.manage
 DELETE /api/v1/admin/roles/{id} → roles.manage
 DELETE /api/v1/admin/service-accounts/{id} → integrations.manage
@@ -138,6 +139,7 @@ GET /api/v1/admin/request-setup/processes/{key}/publish → requests.manage
 GET /api/v1/admin/requests → requests.work
 GET /api/v1/admin/requests/assignable → requests.dispatch
 GET /api/v1/admin/requests/premise-people → requests.file_for
+GET /api/v1/admin/requests/project-options → requests.dispatch
 GET /api/v1/admin/requests/stats → requests.work
 GET /api/v1/admin/resident-list → applications.review
 GET /api/v1/admin/roles → staff
@@ -247,6 +249,7 @@ POST /api/v1/admin/privacy/fill → privacy.manage
 POST /api/v1/admin/privacy/publish → privacy.manage
 POST /api/v1/admin/privacy/renewals/remind → privacy.manage
 POST /api/v1/admin/projects → projects.manage
+POST /api/v1/admin/projects/from-requests → requests.dispatch
 POST /api/v1/admin/projects/{id}/contributions → projects.manage
 POST /api/v1/admin/projects/{id}/contributions/{cid}/cancel → projects.manage
 POST /api/v1/admin/projects/{id}/contributions/{cid}/confirm → projects.manage
@@ -258,6 +261,7 @@ POST /api/v1/admin/projects/{id}/expenses/{eid}/delete → projects.manage
 POST /api/v1/admin/projects/{id}/files/{fid}/delete → projects.manage
 POST /api/v1/admin/projects/{id}/publish → projects.manage
 POST /api/v1/admin/projects/{id}/reopen → projects.manage
+POST /api/v1/admin/projects/{id}/requests → requests.dispatch
 POST /api/v1/admin/projects/{id}/stages → projects.manage
 POST /api/v1/admin/projects/{id}/stages/{stageId}/close → projects.manage
 POST /api/v1/admin/projects/{id}/status → projects.manage
@@ -321,6 +325,7 @@ POST /api/v1/admin/users/{id}/move-out → people.manage
 POST /api/v1/admin/users/{id}/reject → applications.review
 POST /api/v1/admin/users/{id}/residencies → people.manage
 POST /api/v1/admin/users/{id}/roles → roles.assign
+PUT /api/v1/admin/applications/residencies/{id}/status → applications.review
 PUT /api/v1/admin/applications/settings → applications.review
 PUT /api/v1/admin/backup/documents-encryption → backups.manage
 PUT /api/v1/admin/backup/settings → backups.manage

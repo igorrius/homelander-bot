@@ -31,7 +31,7 @@ const leak: RequestItem = {
   id: 7, number: 12, title: 'Тече зі стелі', categoryId: 1, urgencyId: 2, state: 'new', process: 'basic', processVersion: 1,
   place: { scope: 'premise', houseId: 3, houseName: 'Будинок 1', premiseId: 9, premiseNumber: '17' }, source: 'cabinet',
   authorUserId: 5, onBehalfUserId: null, assignees: [], team: true, own: false,
-  createdAt: '2026-12-15T08:00:00Z', updatedAt: '2026-12-15T08:00:00Z', closedAt: null, duplicateOf: null, duplicates: 0,
+  createdAt: '2026-12-15T08:00:00Z', updatedAt: '2026-12-15T08:00:00Z', closedAt: null, duplicateOf: null, duplicates: 0, project: null,
 }
 const view = (over: Partial<RequestView> = {}): RequestView => ({
   ...leak, category: plumbing, urgency: normal, names: { 5: 'Олена Коваленко', 8: 'Андрій Мельник' }, following: false, followers: 0,
@@ -41,7 +41,7 @@ const view = (over: Partial<RequestView> = {}): RequestView => ({
   ],
   edges: [{ id: 'accept', to: 'accepted', label: names('Прийняти', 'Accept'), require: [{ key: 'assignee', type: 'assignee', required: true, label: names('Виконавець', 'Assignee') }] },
     { id: 'reject', to: 'rejected', label: names('Відхилити', 'Reject'), require: [{ key: 'reason', type: 'textarea', required: true, public: true, label: names('Причина', 'Reason') }] }],
-  canMove: true, canAssign: true, canComment: true, canFollow: false, canTake: false, canMerge: true, canUnmerge: false, main: null, duplicateList: [], approvals: [], fields: {},
+  canMove: true, canAssign: true, canComment: true, canFollow: false, canTake: false, canMerge: true, canUnmerge: false, canLinkProject: true, main: null, duplicateList: [], approvals: [], fields: {},
   processGraph: process, ...over,
 })
 const requestsOn = feedModule({ code: 'requests', nameKey: 'modules.requests.name', descriptionKey: 'modules.requests.description', defaultEnabled: false })
