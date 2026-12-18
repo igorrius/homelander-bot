@@ -38,10 +38,11 @@ function StatusPicker({ r }: { r: Residency }) {
     <>
       <Menu position="bottom-start" withinPortal>
         <Menu.Target>
-          <UnstyledButton aria-label={t('admin.applications.status', { status: name })} disabled={set.isPending} data-testid="application-status">
-            <Badge variant="light" color="gray" tt="none" style={{ cursor: 'pointer' }} rightSection={<IconChevronDown size={12} />}>
-              {name}
-            </Badge>
+          <UnstyledButton aria-label={t('admin.applications.status', { status: name })} disabled={set.isPending} data-testid="application-status"
+            fz="inherit" lh="inherit" c="var(--mantine-color-text)" fw={500}
+            style={{ display: 'inline', textDecoration: 'underline dashed', textDecorationThickness: 1, textUnderlineOffset: 3, whiteSpace: 'nowrap' }}>
+            {name}
+            <IconChevronDown size={14} aria-hidden style={{ verticalAlign: '-2px', marginLeft: 2 }} />
           </UnstyledButton>
         </Menu.Target>
         <Menu.Dropdown>
@@ -90,10 +91,9 @@ function Item({ u, selected, onSelect }: { u: AdminUser; selected?: boolean; onS
             <Group gap="xs" c="dimmed" fz="sm" wrap="wrap">
               <Text span inherit>{u.phone}</Text>
               {u.residencies.map((r) => (
-                <Group key={r.id} gap={6} wrap="nowrap">
-                  <Text span inherit>{premisePlace(t, r)}</Text>
-                  <StatusPicker r={r} />
-                </Group>
+                <Text span inherit key={r.id}>
+                  {premisePlace(t, r)} · <StatusPicker r={r} />
+                </Text>
               ))}
               <Text span inherit>{formatDateTime(u.createdAt, i18n.language)}</Text>
             </Group>
