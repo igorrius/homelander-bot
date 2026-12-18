@@ -94,7 +94,7 @@ export function MySignaturePage() {
                     {t('signatures.my.diiaLink')} <IconExternalLink size={12} /></Anchor></List.Item>
                   <List.Item>{t('signatures.my.how3')}</List.Item>
                 </List>
-                <FileInput label={t('signatures.my.file')} description={t('signatures.my.fileHint')} accept=".p7s,application/pkcs7-signature,.pdf,application/pdf"
+                <FileInput label={t('signatures.my.file')} description={t('signatures.my.fileHint')} accept=".p7s,application/pkcs7-signature,.pdf,application/pdf,.asice,.asics,.xml,application/vnd.etsi.asic-e+zip,application/vnd.etsi.asic-s+zip"
                   value={file} onChange={setFile} clearable leftSection={<IconUpload size={16} />} error={fields.file} data-testid="my-sign-file" />
                 {message && <Text c="red" size="sm">{message}</Text>}
                 <Group>

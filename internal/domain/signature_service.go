@@ -723,6 +723,8 @@ func (s *SignatureService) Sign(ctx context.Context, u User, id int64, in Upload
 		return SignSignature{}, &ValidationError{Fields: map[string]string{"file": "required"}}
 	case len(in.Data) > MaxSignatureSize:
 		return SignSignature{}, &ValidationError{Fields: map[string]string{"file": "size"}}
+	case isXAdES(in.Data):
+		return SignSignature{}, &ValidationError{Fields: map[string]string{"file": SigReasonASiC}}
 	case s.Verifier == nil || s.Store == nil:
 		return SignSignature{}, ErrTryLater
 	}

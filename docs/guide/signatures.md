@@ -33,7 +33,8 @@ In the cabinet, **Signatures** lists the person's documents. The document's page
 1. Download the PDF.
 2. Sign it with Diia.Signature or any КЕП, for example in the
    [Diia signing service](https://diia.gov.ua/services/pidpisannya-dokumentiv). Keep the signature as a separate
-   `.p7s` file, or one file with the document inside.
+   `.p7s` file, or one file with the document inside. In Diia choose **PAdES** (PDF) or **CAdES** (`.p7s`): Diia's
+   default XAdES (XML) and ASiC archives are not checked yet, and the upload form says so.
 3. Upload the `.p7s` file, or the signed PDF if the service gives one (a PDF with the signature inside, PAdES, as
    Vchasno and others do).
 

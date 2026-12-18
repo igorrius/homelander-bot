@@ -40,6 +40,7 @@ const (
 // Why a signature is rejected (SignSignature.Reason).
 const (
 	SigReasonUnreadable    = "unreadable"      // not a CAdES signature the engine can read
+	SigReasonASiC          = "asic"            // XAdES (Дія's default .xml) or an ASiC container: not read yet
 	SigReasonOtherDocument = "other_document"  // it does not cover this PDF
 	SigReasonSeveral       = "several_signers" // more than one signature in the file
 	SigReasonInvalid       = "invalid"         // the signature itself is broken
@@ -265,6 +266,18 @@ const (
 
 // SignDocTarget is the audit target of a document.
 func SignDocTarget(id int64) string { return "sign_document:" + strconv.FormatInt(id, 10) }
+
+// isXAdES says whether an upload is a format the engine does not read yet, as Дія gives it unless PAdES or CAdES
+// is chosen: an XML signature (XAdES, Дія's default) or an ASiC container (ETSI EN 319 162: a ZIP whose first
+// entry is "mimetype" naming application/vnd.etsi.asic-e+zip or -s+zip).
+func isXAdES(b []byte) bool {
+	head := b[:min(len(b), 512)]
+	if bytes.HasPrefix(head, []byte("PK\x03\x04")) {
+		return bytes.Contains(head, []byte("mimetype")) && bytes.Contains(head, []byte("application/vnd.etsi.asic-"))
+	}
+	head = bytes.TrimLeft(bytes.TrimPrefix(head, []byte("\xef\xbb\xbf")), " \t\r\n")
+	return bytes.HasPrefix(head, []byte("<")) && bytes.Contains(b[:min(len(b), 4096)], []byte("xmldsig#"))
+}
 
 // isPDF says whether an uploaded signature is a PDF with the signature inside (PAdES) rather than a .p7s.
 func isPDF(b []byte) bool {

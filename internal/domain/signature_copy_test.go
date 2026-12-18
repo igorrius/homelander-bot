@@ -36,6 +36,21 @@ func TestSignPAdESIsKeptAsPDF(t *testing.T) {
 	}
 }
 
+func TestSignASiCIsRefusedWithAHint(t *testing.T) {
+	s := newSignEnv(t)
+	d := s.create([]int64{s.a.ID}, nil)
+	asice := append([]byte("PK\x03\x04\x0a\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x1f\x00\x00\x00\x1f\x00\x00\x00"+
+		"\x08\x00\x00\x00mimetypeapplication/vnd.etsi.asic-e+zip"), make([]byte, 100)...)
+	xml := []byte(`<?xml version="1.0" encoding="utf-8"?><asic:XAdESSignatures xmlns:ds="http://www.w3.org/2000/09/xmldsig#">`)
+	for _, b := range [][]byte{asice, xml} {
+		_, err := s.svc.Sign(ctx, s.a, d.ID, domain.UploadFile{Name: "act.pdf.asice", Data: b})
+		var ve *domain.ValidationError
+		if !errors.As(err, &ve) || ve.Fields["file"] != domain.SigReasonASiC {
+			t.Fatalf("%.20q: %v", b, err)
+		}
+	}
+}
+
 func TestStampedCopy(t *testing.T) {
 	s := newSignEnv(t)
 	d := s.create([]int64{s.a.ID, s.b.ID, s.c.ID}, nil)
