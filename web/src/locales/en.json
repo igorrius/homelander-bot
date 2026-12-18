@@ -3397,7 +3397,8 @@
     "too_many_rows_list": "Too many rows",
     "readers_need_admins": "Only an admins item has readers",
     "inactive": "This person's account is not active",
-    "unreadable": "This is not a signature file that can be read: upload the .p7s file",
+    "unreadable": "This is not a signature file that can be read: upload a .p7s file or a signed PDF",
+    "asic": "This format (XAdES or an ASiC archive) is not checked yet: sign the document in Diia again and choose PAdES (PDF) or CAdES (.p7s)",
     "already_checking": "Your signature is still being checked",
     "already_confirm": "Your signature waits for an administrator",
     "already_valid": "You have already signed this document",
@@ -3810,7 +3811,8 @@
         "complete": "Everyone signed a document",
         "identity_confirm": "Confirmed whose certificate a person signs with",
         "identity_refuse": "Refused a signer's certificate",
-        "identity_forget": "Forgot a person's confirmed certificate"
+        "identity_forget": "Forgot a person's confirmed certificate",
+        "copy": "Opened the copy with stamps (with the signers' tax numbers)"
       }
     }
   },
@@ -5401,7 +5403,7 @@
       "rejected": "Not accepted"
     },
     "reason": {
-      "unreadable": "The file is not a signature that can be read (upload the .p7s file you got when signing)",
+      "unreadable": "The file is not a signature that can be read (upload the .p7s file or the signed PDF you got when signing)",
       "other_document": "It signs a different file, not this document",
       "several_signers": "The file holds more than one signature",
       "invalid": "The signature is broken",
@@ -5457,7 +5459,9 @@
       "cancelConfirm": "Withdraw this document? Nobody will be able to sign it any more.",
       "hashHint": "The PDF's fingerprint: every signature is checked against exactly these bytes.",
       "completed": "Everyone signed on {{at}}.",
-      "cancelled": "Withdrawn on {{at}}."
+      "cancelled": "Withdrawn on {{at}}.",
+      "copy": "Copy with stamps",
+      "copyHint": "A PDF for reading and printing: a line about the signatures on every page and a verification sheet with stamps (name, tax number, provider, time) at the end. Opening it is recorded in the action log."
     },
     "signers": {
       "title": "Signers",
@@ -5492,9 +5496,9 @@
       "howTitle": "How to sign",
       "how1": "Download the PDF above and keep it as it is.",
       "how2": "Sign the file with Diia.Signature or any КЕП, for example at",
-      "how3": "Upload the signature file (.p7s) you got. A signature that holds the document inside works too.",
+      "how3": "Upload the signature file (.p7s) you got, or a PDF with the signature inside as, for example, Vchasno gives it. In Diia choose PAdES or CAdES: XAdES and ASiC archives are not checked yet.",
       "file": "Signature file",
-      "fileHint": ".p7s",
+      "fileHint": ".p7s or a signed PDF (in Diia, PAdES or CAdES)",
       "upload": "Upload the signature",
       "confirmWait": "Your signature is valid. Since it is your first one here, an administrator will confirm the certificate is yours; you will get a message.",
       "checkingWait": "Your signature is being checked: the certificate servers did not answer yet. You will get a message.",

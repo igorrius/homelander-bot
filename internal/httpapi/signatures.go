@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"archive/zip"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -12,6 +14,7 @@ import (
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/report"
 )
 
 // The documents for signature (#464). The panel's routes need signatures.manage; a signer reaches only the documents
@@ -41,6 +44,7 @@ func registerSignaturesAdmin(h handlerCtx, routes map[string]adminRoute) {
 	routes["POST /api/v1/admin/signatures/{id}/signatures/{sig}/review"] = adminRoute{p, h.reviewSignature}
 	routes["GET /api/v1/admin/signatures/{id}/files/{file}"] = adminRoute{p, h.signFile}
 	routes["GET /api/v1/admin/signatures/{id}/bundle"] = adminRoute{p, h.signBundle}
+	routes["GET /api/v1/admin/signatures/{id}/copy"] = adminRoute{p, h.signCopy}
 	routes["DELETE /api/v1/admin/signatures/identities/{user}"] = adminRoute{p, h.forgetSignIdentity}
 }
 
@@ -368,6 +372,46 @@ func (h handlerCtx) signFile(w http.ResponseWriter, r *http.Request) {
 	serveSignFile(w, r, f, body)
 }
 
+// signCopy is the document's copy with stamps: its pages with a line about the signatures and the verification
+// sheet. It shows the signers' tax numbers, so it is made on request, journalled and never cached.
+func (h handlerCtx) signCopy(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var buf bytes.Buffer
+	err = h.api.Signatures.StampedCopy(r.Context(), id, h.actor(r), h.reportLocale(r), &buf)
+	switch {
+	case errors.Is(err, report.ErrBusy):
+		WriteError(w, http.StatusServiceUnavailable, "report_busy")
+		return
+	case errors.Is(err, report.ErrTimeout):
+		WriteError(w, http.StatusServiceUnavailable, "report_timeout")
+		return
+	case errors.Is(err, domain.ErrNoCopy):
+		WriteError(w, http.StatusServiceUnavailable, "copy_unavailable")
+		return
+	case err != nil:
+		h.fail(w, err)
+		return
+	}
+	disposition := "inline"
+	if r.URL.Query().Get("download") != "" {
+		disposition = "attachment"
+	}
+	hd := w.Header()
+	hd.Set("Content-Type", "application/pdf")
+	hd.Set("Content-Length", strconv.Itoa(buf.Len()))
+	hd.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{
+		"filename": fmt.Sprintf("document-%d-signed-copy.pdf", id)}))
+	hd.Set("Cache-Control", "private, no-store")
+	hd.Set("Content-Security-Policy", documentCSP)
+	hd.Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(buf.Bytes())
+}
+
 // signBundle is a ZIP of the PDF, every valid signature and the checks' reports: what to keep or hand over.
 func (h handlerCtx) signBundle(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r, "id")
@@ -423,6 +467,10 @@ func (h handlerCtx) signBundle(w http.ResponseWriter, r *http.Request) {
 		Signatures []entry   `json:"signatures"`
 		Made       time.Time `json:"made"`
 	}{Title: v.Title, SHA256: v.SHA256, State: v.State, Signatures: []entry{}, Made: time.Now().UTC()}
+	files := map[int64]domain.SignFile{}
+	for _, f := range v.Files {
+		files[f.ID] = f
+	}
 	pdfName := "document.pdf"
 	if err := add(pdfName, v.File.ID); err != nil {
 		return // the headers are out: the broken ZIP says it failed
@@ -432,6 +480,9 @@ func (h handlerCtx) signBundle(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		name := fmt.Sprintf("%s.%d.p7s", pdfName, i+1)
+		if f, ok := files[g.FileID]; ok && f.ContentType == domain.ContentTypePDF {
+			name = fmt.Sprintf("signed.%d.pdf", i+1) // a PDF with the signature inside (PAdES)
+		}
 		if err := add(name, g.FileID); err != nil {
 			return
 		}

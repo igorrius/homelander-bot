@@ -33,8 +33,16 @@ In the cabinet, **Signatures** lists the person's documents. The document's page
 1. Download the PDF.
 2. Sign it with Diia.Signature or any КЕП, for example in the
    [Diia signing service](https://diia.gov.ua/services/pidpisannya-dokumentiv). Keep the signature as a separate
-   `.p7s` file, or one file with the document inside.
-3. Upload the `.p7s` file.
+   `.p7s` file, or one file with the document inside. In Diia choose **PAdES** (PDF) or **CAdES** (`.p7s`): Diia's
+   default XAdES (XML) and ASiC archives are not checked yet, and the upload form says so.
+3. Upload the `.p7s` file, or the signed PDF if the service gives one (a PDF with the signature inside, PAdES, as
+   Vchasno and others do).
+
+A signed PDF is taken only if it is **this** PDF with nothing but a signature added: the signing service writes the
+signature as an update at the end of the file, and the system checks that the update changes no page's text,
+pictures, size or notes. Stamps a service draws on the page **after** signing (Vchasno does) are not covered by the
+signature and are ignored. Some services re-save the whole file instead; such a PDF is refused as "another document",
+and the signer uploads the separate `.p7s` instead.
 
 ## The check {#check}
 
@@ -48,6 +56,18 @@ A signature that fails is **Rejected** with the reason in words (another documen
 person…), and the signer may upload a new one. When a provider's servers do not answer, the check is repeated every
 15 minutes for a day before it gives up.
 
+Whether the signer's certificate was revoked is asked first from the provider's OCSP service named in the certificate
+(a short signed answer). Only when no OCSP service answers is the provider's revocation list (CRL) read: it is walked
+once looking for the one certificate, without loading its entries, and its signature is checked. A certificate
+revoked after a time-stamp proved the signature existed does not spoil it. When neither answers, the check is tried
+again later. The certificates of the provider itself are vouched for by the trusted list.
+
+The signature engine starts on the first check and stops after 10 minutes without checks, giving its memory back.
+Revocation lists and the trusted list are kept as files in `kep-cache` next to the documents folder and reused until
+the provider's next update: a large provider's full list (Vchasno's is about 18 MB) is downloaded about once a week,
+its small update list every couple of hours. The server needs outbound internet access to the providers' addresses
+named in the certificates.
+
 ## Identity {#identity}
 
 The certificate names its holder by taxpayer number (РНОКПП). The system never stores the number itself, only a
@@ -59,8 +79,22 @@ is matched automatically; a certificate bound to someone else is rejected. Nobod
 ## The signed set {#bundle}
 
 When everyone has signed, the document is **Signed** and its creator and signers hear about it. **Download set**
-gives a ZIP with the PDF, every signature (`document.pdf.N.p7s`) and the verification report. A document may be
-**Cancelled** at any time before that; checks still waiting are then rejected.
+gives a ZIP with the PDF, every signature (`document.pdf.N.p7s`, or `signed.N.pdf` for a signed PDF) and the
+verification report. A document may be **Cancelled** at any time before that; checks still waiting are then rejected.
+
+## Copy with stamps {#copy}
+
+**Copy with stamps** (on the document's page once someone has signed) opens a PDF for reading and printing: every
+page of the document gets a thin line at the bottom ("Signed with QES: 2 of 3", the document's number, a short hash and
+the page number), and a **verification sheet** follows the last page with one stamp per valid signature: the name
+and the taxpayer number (РНОКПП, in full, as a paper stamp shows it) from the certificate, the provider, the
+certificate number, the time from the qualified time-stamp, the format and when it was checked. The stamps look the
+same whatever the person signed with (Diia, Vchasno, a key file).
+
+The copy is not a signature itself: the original PDF and the signature files in the set are what count, and anyone
+can check them without Homelander, for example at [czo.gov.ua/verify](https://czo.gov.ua/verify). The taxpayer
+number is read from the signature files each time the copy is made (it is never stored), the copy is never cached,
+and every copy made is recorded in the action log.
 
 ## Personal data {#privacy}
 

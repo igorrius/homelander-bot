@@ -75,7 +75,10 @@ func (d *doc) header(s *sheet, x, y, w float64, big bool) float64 {
 	when := d.t("report.generated", map[string]any{"Time": d.when()})
 	fs := s.face(smallPt-0.5, false, colFaint)
 	s.text(right, y+3.2, fs, when, alignRight, 0)
-	badge := d.levelBadge(s, right, y+5.5, smallPt-1)
+	badge := 0.0
+	if !d.noLevel {
+		badge = d.levelBadge(s, right, y+5.5, smallPt-1)
+	}
 	rightW := math.Max(fs.TextWidth(when), badge) + 5
 	textW := w - logo - 4 - rightW
 	cy := y + 3.2
