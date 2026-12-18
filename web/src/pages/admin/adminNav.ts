@@ -5,7 +5,7 @@ import type { Summary } from '../../api/types'
 import { menuPages, pageIcon, pagePath } from '../../components/modulePage/pageKit'
 
 /** A summary counter shown as a badge next to an item. */
-type BadgeKey = keyof Pick<Summary, 'pendingApplications' | 'newChats' | 'pendingProperty' | 'pendingProposals' | 'openAppeals' | 'pendingContributions' | 'pausedModules' | 'waitingRequests' | 'signaturesToConfirm'>
+type BadgeKey = keyof Pick<Summary, 'pendingApplications' | 'newChats' | 'pendingProperty' | 'pendingProposals' | 'agentSiteDrafts' | 'agentPageDrafts' | 'openAppeals' | 'pendingContributions' | 'pausedModules' | 'waitingRequests' | 'signaturesToConfirm'>
 
 export interface AdminNavItem {
   to: string
@@ -68,7 +68,7 @@ export const workGroups: AdminNavGroup[] = [
       { to: '/admin/chats', icon: IconMessages, label: 'admin.nav.chats', badge: 'newChats' },
       { to: '/admin/modules/feed', icon: IconNews, label: 'admin.nav.feed', module: 'feed' },
       { to: '/admin/modules/polls', icon: IconChartBar, label: 'admin.nav.polls', module: 'polls', also: '/admin/modules/questionnaires' },
-      { to: '/admin/modules/pages', icon: IconFileText, label: 'admin.nav.simplePages', module: 'pages' },
+      { to: '/admin/modules/pages', icon: IconFileText, label: 'admin.nav.simplePages', badge: 'agentPageDrafts', module: 'pages' },
     ],
   },
   {
@@ -89,7 +89,7 @@ export const systemGroups: AdminNavGroup[] = [
     label: 'admin.navGroup.community',
     folded: true,
     items: [
-      { to: '/admin/site', icon: IconWorld, label: 'admin.nav.site', description: 'admin.navAbout.site', also: '/admin/pages' },
+      { to: '/admin/site', icon: IconWorld, label: 'admin.nav.site', description: 'admin.navAbout.site', badge: 'agentSiteDrafts', also: '/admin/pages' },
       { to: '/admin/languages', icon: IconLanguage, label: 'admin.nav.languages', description: 'admin.navAbout.languages' },
       { to: '/admin/statuses', icon: IconTags, label: 'admin.nav.statuses', description: 'admin.navAbout.statuses' },
       { to: '/admin/notifications', icon: IconBell, label: 'admin.nav.notifications', description: 'admin.navAbout.notifications' },
