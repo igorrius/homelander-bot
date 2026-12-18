@@ -92,9 +92,13 @@ type ProcessNode struct {
 	PublicName map[string]string `json:"public_name,omitempty"`
 	// ManualSkip lets a dispatcher move a request past the node's approvals by hand (spec §6.2a); off, a manual move
 	// can't take a request where its approval would.
-	ManualSkip bool    `json:"manual_skip,omitempty"`
-	X          float64 `json:"x,omitempty"`
-	Y          float64 `json:"y,omitempty"`
+	ManualSkip bool `json:"manual_skip,omitempty"`
+	// Project marks the step a request stands on while a project leads it (#459): moving a request into a project
+	// puts it here. At most one per process, never the start or a final step; a process without one keeps the
+	// request where it is.
+	Project bool    `json:"project,omitempty"`
+	X       float64 `json:"x,omitempty"`
+	Y       float64 `json:"y,omitempty"`
 }
 
 // ProcessOption is a choice of a select field.
@@ -183,6 +187,16 @@ func (p Process) Start() string {
 		}
 	}
 	return ""
+}
+
+// ProjectNode is the step requests stand on while a project leads them; false when the process has none.
+func (p Process) ProjectNode() (ProcessNode, bool) {
+	for _, n := range p.Nodes {
+		if n.Project {
+			return n, true
+		}
+	}
+	return ProcessNode{}, false
 }
 
 // Final reports whether a node ends the request.
@@ -358,7 +372,7 @@ func (p Process) Problems(refs ProcessRefs) []ProcessProblem {
 		out = append(out, ProcessProblem{Code: "name_too_long"})
 	}
 	ids := map[string]bool{}
-	starts, finals := 0, 0
+	starts, finals, projects := 0, 0, 0
 	for _, n := range p.Nodes {
 		if !processIDRe.MatchString(n.ID) || ids[n.ID] {
 			addNode(n.ID, "bad_id")
@@ -373,6 +387,15 @@ func (p Process) Problems(refs ProcessRefs) []ProcessProblem {
 		case "", NodeNormal:
 		default:
 			addNode(n.ID, "unknown_kind")
+		}
+		if n.Project {
+			projects++
+			if projects > 1 {
+				addNode(n.ID, "many_project_steps")
+			}
+			if n.Kind == NodeStart || n.Kind == NodeFinal {
+				addNode(n.ID, "project_step_kind")
+			}
 		}
 		if !hasName(n.Name) {
 			addNode(n.ID, "no_name")
@@ -543,6 +566,7 @@ var BasicProcess = Process{
 		{ID: "new", Kind: NodeStart, Name: names("Нове", "New"), PublicName: names("Отримано", "Received"), X: 0, Y: 0},
 		{ID: "accepted", Name: names("Прийняте", "Accepted"), PublicName: names("Прийнято в роботу", "Accepted"), X: 300, Y: 0},
 		{ID: "in_work", Name: names("В роботі", "In progress"), X: 600, Y: 0},
+		{ID: "in_project", Name: names("У проєкті", "In a project"), PublicName: names("У межах проєкту", "Part of a project"), Project: true, X: 600, Y: -220},
 		{ID: "done", Name: names("Виконане", "Done"), PublicName: names("Роботи виконано", "Work done"), X: 900, Y: 0},
 		{ID: "closed", Kind: NodeFinal, Name: names("Закрите", "Closed"), X: 1200, Y: 0},
 		{ID: "rejected", Kind: NodeFinal, Name: names("Відхилене", "Rejected"), X: 600, Y: 220},

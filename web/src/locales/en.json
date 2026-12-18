@@ -3796,7 +3796,10 @@
         "process_draft_saved": "Requests process draft saved",
         "process_published": "Requests process version published",
         "process_deleted": "Requests process deleted",
-        "process_draft_discarded": "Requests process draft discarded"
+        "process_draft_discarded": "Requests process draft discarded",
+        "linked_to_project": "Request moved into a project",
+        "unlinked_from_project": "Request taken out of a project",
+        "project_created": "Project made from requests"
       },
       "signatures": {
         "create": "Uploaded a document for signature",
@@ -5216,6 +5219,8 @@
       },
       "manualSkip": "Let the dispatcher skip the approval",
       "manualSkipHint": "Otherwise a request can't be moved by hand to where the approval leads.",
+      "projectStep": "The “In a project” step",
+      "projectStepHint": "A request moves here when the dispatcher moves it into a project. A process has one such step at most.",
       "id": "Id",
       "idHint": "Latin letters, digits, _ and -. Agents and modules see it; change it only if you know why.",
       "removeNode": "Delete the step and its transitions",
@@ -5320,6 +5325,8 @@
         "no_approvers": "Nobody is named to approve.",
         "bad_count": "Approvals needed must be 1 to 10.",
         "approvals_from_any": "An approval can't start from \"any step\".",
+        "many_project_steps": "There can be only one “In a project” step.",
+        "project_step_kind": "The “In a project” step can't be a start or an end.",
         "bad_approver": "Only people with roles or permissions, or the assignee, approve.",
         "nobody": "Nobody can press this transition.",
         "unknown_permission": "Unknown permission.",

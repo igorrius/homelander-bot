@@ -186,25 +186,27 @@ func (r Requests) SaveUrgency(ctx context.Context, u *domain.RequestUrgency) err
 
 const requestCols = `id, number, title, category_id, urgency_id, scope, premise_id, entrance_id, house_id, place_text,
 	author_user_id, author_module, on_behalf_user_id, caller_name, caller_phone, source, process, state, created_at,
-	updated_at, closed_at, duplicate_of, process_version, fields, (SELECT count(*) FROM requests d WHERE d.duplicate_of = requests.id)`
+	updated_at, closed_at, duplicate_of, process_version, fields, (SELECT count(*) FROM requests d WHERE d.duplicate_of = requests.id),
+	project_id, project_stage_id`
 
 func scanRequest(s scanner) (domain.Request, error) {
 	var (
 		x                                   domain.Request
 		premise, entrance, house, author, o sql.NullInt64
-		dup                                 sql.NullInt64
+		dup, project, stage                 sql.NullInt64
 		created, updated                    string
 		closed                              sql.NullString
 		fields                              string
 	)
 	if err := s.Scan(&x.ID, &x.Number, &x.Title, &x.CategoryID, &x.UrgencyID, &x.Scope, &premise, &entrance, &house,
 		&x.PlaceText, &author, &x.AuthorModule, &o, &x.CallerName, &x.CallerPhone, &x.Source, &x.Process, &x.State,
-		&created, &updated, &closed, &dup, &x.ProcessVersion, &fields, &x.Duplicates); err != nil {
+		&created, &updated, &closed, &dup, &x.ProcessVersion, &fields, &x.Duplicates, &project, &stage); err != nil {
 		return x, mapErr(err)
 	}
 	x.Fields = map[string]string{}
 	_ = json.Unmarshal([]byte(fields), &x.Fields)
 	x.DuplicateOf = intPtr(dup)
+	x.ProjectID, x.ProjectStageID = intPtr(project), intPtr(stage)
 	x.PremiseID, x.EntranceID, x.HouseID = intPtr(premise), intPtr(entrance), intPtr(house)
 	x.AuthorUserID, x.OnBehalfUserID = intPtr(author), intPtr(o)
 	x.CreatedAt, x.UpdatedAt, x.ClosedAt = parseTime(created), parseTime(updated), parseTimePtr(closed)
@@ -220,12 +222,12 @@ func (r Requests) Create(ctx context.Context, x *domain.Request) error {
 	}
 	res, err := q.ExecContext(ctx, `INSERT INTO requests (number, title, category_id, urgency_id, scope, premise_id, entrance_id,
 		house_id, place_text, author_user_id, author_module, on_behalf_user_id, caller_name, caller_phone, source, process,
-		state, created_at, updated_at, closed_at, duplicate_of, process_version, fields)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		state, created_at, updated_at, closed_at, duplicate_of, process_version, fields, project_id, project_stage_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.Title, x.CategoryID, x.UrgencyID, x.Scope, nullInt(x.PremiseID), nullInt(x.EntranceID), nullInt(x.HouseID),
 		x.PlaceText, nullInt(x.AuthorUserID), x.AuthorModule, nullInt(x.OnBehalfUserID), x.CallerName, x.CallerPhone, x.Source,
 		x.Process, x.State, fmtTime(x.CreatedAt), fmtTime(x.UpdatedAt), fmtTimePtr(x.ClosedAt), nullInt(x.DuplicateOf),
-		max(x.ProcessVersion, 1), fieldsJSON(x.Fields))
+		max(x.ProcessVersion, 1), fieldsJSON(x.Fields), nullInt(x.ProjectID), nullInt(x.ProjectStageID))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -300,9 +302,9 @@ func (r Requests) Get(ctx context.Context, id int64) (domain.Request, error) {
 // Update writes what changes on a request.
 func (r Requests) Update(ctx context.Context, x domain.Request) error {
 	if err := affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE requests SET title = ?, category_id = ?, urgency_id = ?, state = ?,
-		updated_at = ?, closed_at = ?, duplicate_of = ?, process_version = ?, fields = ? WHERE id = ?`, x.Title, x.CategoryID,
-		x.UrgencyID, x.State, fmtTime(x.UpdatedAt), fmtTimePtr(x.ClosedAt), nullInt(x.DuplicateOf), max(x.ProcessVersion, 1),
-		fieldsJSON(x.Fields), x.ID)); err != nil {
+		updated_at = ?, closed_at = ?, duplicate_of = ?, process_version = ?, fields = ?, project_id = ?, project_stage_id = ?
+		WHERE id = ?`, x.Title, x.CategoryID, x.UrgencyID, x.State, fmtTime(x.UpdatedAt), fmtTimePtr(x.ClosedAt), nullInt(x.DuplicateOf),
+		max(x.ProcessVersion, 1), fieldsJSON(x.Fields), nullInt(x.ProjectID), nullInt(x.ProjectStageID), x.ID)); err != nil {
 		return err
 	}
 	return r.setAssignees(ctx, x.ID, x.Assignees)
@@ -365,6 +367,12 @@ func (r Requests) List(ctx context.Context, q domain.RequestQuery) ([]domain.Req
 	}
 	if q.DuplicateOf != 0 {
 		where, args = append(where, `duplicate_of = ?`), append(args, q.DuplicateOf)
+	}
+	if q.ProjectID != 0 {
+		where, args = append(where, `project_id = ?`), append(args, q.ProjectID)
+	}
+	if q.ProjectStageID != 0 {
+		where, args = append(where, `project_stage_id = ?`), append(args, q.ProjectStageID)
 	}
 	if q.State != "" {
 		where, args = append(where, `state = ?`), append(args, q.State)

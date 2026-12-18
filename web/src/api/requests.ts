@@ -53,6 +53,8 @@ export interface ProcessNode {
   public_name?: Texts
   /** A dispatcher may move a request past this node's approvals by hand. */
   manual_skip?: boolean
+  /** The step a request stands on while a project leads it (#459); one per process. */
+  project?: boolean
   x?: number
   y?: number
 }

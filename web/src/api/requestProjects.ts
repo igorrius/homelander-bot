@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type ApiError } from './client'
-import { qkProjects, type Project, type ProjectStatus } from './projects'
+import { qkProjects, type ProjectStatus } from './projects'
 import { qkr, type RequestView } from './requests'
 
 // Requests done in a project (#459): a dispatcher moves requests into a project (optionally one of its stages), and
@@ -19,14 +19,6 @@ function useBoth() {
 
 export interface LinkInput { projectId: number; stageId: number | null }
 
-/** Moves one request into a project (or another stage of it). */
-export function useLinkProject(requestId: number) {
-  const changed = useBoth()
-  return useMutation<RequestView, ApiError, LinkInput>({
-    mutationFn: (v) => api<RequestView>(`/admin/requests/${requestId}/project`, json('PUT', v)), onSuccess: changed,
-  })
-}
-
 /** Takes a request out of its project: it goes back to "Accepted" for the dispatcher. */
 export function useUnlinkProject(requestId: number) {
   const changed = useBoth()
@@ -38,16 +30,16 @@ export function useUnlinkProject(requestId: number) {
 /** Moves several requests into a project at once (the board's selection, the project page's "Add requests"). */
 export function useLinkRequests() {
   const changed = useBoth()
-  return useMutation<Project, ApiError, LinkInput & { requestIds: number[] }>({
-    mutationFn: ({ projectId, ...v }) => api<Project>(`/admin/projects/${projectId}/requests`, json('POST', v)), onSuccess: changed,
+  return useMutation<{ linked: number }, ApiError, LinkInput & { requestIds: number[] }>({
+    mutationFn: ({ projectId, ...v }) => api<{ linked: number }>(`/admin/projects/${projectId}/requests`, json('POST', v)), onSuccess: changed,
   })
 }
 
 /** Makes a draft project from requests: its scope comes from their places, and they move into it. */
 export function useProjectFromRequests() {
   const changed = useBoth()
-  return useMutation<Project, ApiError, { title: string; summary: string; requestIds: number[] }>({
-    mutationFn: (v) => api<Project>('/admin/projects/from-requests', json('POST', v)), onSuccess: changed,
+  return useMutation<{ id: number; title: string }, ApiError, { title: string; summary: string; requestIds: number[] }>({
+    mutationFn: (v) => api<{ id: number; title: string }>('/admin/projects/from-requests', json('POST', v)), onSuccess: changed,
   })
 }
 

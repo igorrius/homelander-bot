@@ -74,6 +74,8 @@ func (s *RequestService) Merge(ctx context.Context, u User, id, mainNumber int64
 			return err
 		}
 		r.DuplicateOf, r.State, r.ClosedAt, r.UpdatedAt = &main.ID, MergedState, &now, now
+		// A duplicate follows its main request, in a project or not.
+		r.ProjectID, r.ProjectStageID = nil, nil
 		if err := s.R.Requests.Update(ctx, r); err != nil {
 			return err
 		}

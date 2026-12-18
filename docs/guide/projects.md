@@ -550,6 +550,10 @@ Updates are written for published projects; on a finished one only admins write 
 delete them in the Feed like any post. While the Feed module is off, the updates and the button are
 hidden.
 
+A project can lead [residents' requests](requests.md#projects): its updates and status changes also reach the
+people of those requests, and Done closes them. The **Residents' requests** card on the project's admin page
+lists them.
+
 ## Notifications in the bot {#notifications}
 
 The bot writes privately only to the people a thing concerns; nothing goes privately to all residents:

@@ -220,6 +220,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	requests := &domain.RequestService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
 		Region: cfg.DefaultPhoneRegion, PublicURL: cfg.PublicURL.String(), Store: documents}
 	users.EraseHooks = append(users.EraseHooks, requests.EraseAuthor)
+	projects.Requests = requests // a project leads the requests linked to it (#459)
 	// Qualified e-signatures (#464): the engine starts on the first check, so it costs nothing while the module is off.
 	signatures := &domain.SignatureService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Store: documents, Secret: cfg.AppSecret,
