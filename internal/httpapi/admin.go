@@ -883,6 +883,32 @@ func (h handlerCtx) patchResidency(w http.ResponseWriter, r *http.Request) {
 	h.writeCard(w, r, owner, http.StatusOK)
 }
 
+// setApplicationStatus changes the status a pending applicant claimed for one premise and answers their card.
+func (h handlerCtx) setApplicationStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		StatusID int64 `json:"statusId"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	owner, err := h.api.Users.ResidencyOwner(r.Context(), id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.api.Users.SetApplicationStatus(r.Context(), id, in.StatusID, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeCard(w, r, owner, http.StatusOK)
+}
+
 func (h handlerCtx) deleteResidency(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r, "id")
 	if err != nil {

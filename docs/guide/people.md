@@ -44,6 +44,10 @@ waiting right now"), which protects you from floods. The limit is 200 by default
 **Applications → Settings** before you invite a large community. People on the
 [auto-approve list](#auto-approve) who confirmed their phone in Telegram are let through anyway.
 
+**Relation to the premise:** next to each premise the row shows what the person claimed (owner, tenant,
+family member and so on). If it is wrong, click it and pick another before approving; the change is
+recorded in the action log. Anyone who may review applications can do this while the application waits.
+
 **Approve several at once:** tick applications (or **Select all**) and press **Approve selected**.
 
 ### Rejecting an application {#reject}
