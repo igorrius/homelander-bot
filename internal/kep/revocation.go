@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	uapki "github.com/igorrius/uapki-go"
 	"golang.org/x/crypto/cryptobyte"
 	cbasn1 "golang.org/x/crypto/cryptobyte/asn1"
 )
@@ -268,7 +269,7 @@ func (v *Verifier) fetchCRL(ctx context.Context, url string) ([]byte, error) {
 }
 
 // verifyCRL has the engine check the list's signature with the issuer's key. A list once checked is remembered
-// (by its hash) until its nextUpdate, so the next signatures do not pass its tens of megabytes to the engine again.
+// (by its hash) until its nextUpdate, so the next signatures do not pass its megabytes to the engine again.
 func (v *Verifier) verifyCRL(ctx context.Context, der []byte, crl scannedCRL, issuerID string) error {
 	key := sha256.Sum256(append([]byte(issuerID+"\x00"), der...))
 	now := v.now()
@@ -292,19 +293,15 @@ func (v *Verifier) verifyCRL(ctx context.Context, der []byte, crl scannedCRL, is
 		}
 		sig = inner
 	}
-	var res struct {
-		StatusSignature string `json:"statusSignature"`
-	}
-	err := v.eng.Call(ctx, "VERIFY", map[string]any{
-		"signature":    map[string]any{"bytes": sig, "content": crl.tbs},
-		"signParams":   map[string]any{"signAlgo": crl.sigAlg},
-		"signerPubkey": map[string]any{"certId": issuerID},
-	}, &res)
+	// The engine gets the list's signed part in its memory directly (not inside the JSON request), so its
+	// memory grows by the list's size only.
+	status, err := v.eng.VerifyRaw(ctx, uapki.RawVerifyRequest{SignAlgo: crl.sigAlg, Signature: sig,
+		Content: crl.tbs, SignerCertID: issuerID})
 	if err != nil {
 		return fmt.Errorf("list signature: %w", err)
 	}
-	if res.StatusSignature != "VALID" {
-		return fmt.Errorf("list signature %s", res.StatusSignature)
+	if status != "VALID" {
+		return fmt.Errorf("list signature %s", status)
 	}
 	v.crlMu.Lock()
 	if v.crlOK == nil {

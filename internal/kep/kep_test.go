@@ -3,8 +3,8 @@ package kep
 import (
 	"context"
 	"os"
-	"slices"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	uapki "github.com/igorrius/uapki-go"

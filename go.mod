@@ -8,7 +8,7 @@ require (
 	github.com/igorrius/go-vein v0.1.2
 	github.com/igorrius/promtop v0.6.0
 	github.com/igorrius/qjs v0.1.2
-	github.com/igorrius/uapki-go v0.1.0
+	github.com/igorrius/uapki-go v0.1.1-0.20261218143108-96c79f1641c4
 	github.com/klauspost/compress v1.20.5
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
@@ -24,6 +24,7 @@ require (
 	go.opentelemetry.io/otel/metric v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
 	go.opentelemetry.io/otel/sdk/metric v1.48.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.48.0
 	golang.org/x/net v0.64.0
 	golang.org/x/text v0.44.0
@@ -99,7 +100,6 @@ require (
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
