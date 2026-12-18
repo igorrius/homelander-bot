@@ -8,7 +8,7 @@ require (
 	github.com/igorrius/go-vein v0.1.2
 	github.com/igorrius/promtop v0.6.0
 	github.com/igorrius/qjs v0.1.2
-	github.com/igorrius/uapki-go v0.1.1-0.20261218143108-96c79f1641c4
+	github.com/igorrius/uapki-go v0.2.0
 	github.com/klauspost/compress v1.20.5
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
