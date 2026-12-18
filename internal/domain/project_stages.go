@@ -253,6 +253,10 @@ func (s *ProjectService) UpdateStage(ctx context.Context, id, stageID int64, in 
 			if err := s.audit(ctx, a, action, p.ID, d); err != nil {
 				return err
 			}
+			if err := s.tellRequests(ctx, ProjectChange{Project: p, Stage: &st, From: status.From.(ProjectStatus), To: st.Status,
+				Outcome: st.ClosedNote}, u, a); err != nil {
+				return err
+			}
 		}
 		if len(changed) > 0 {
 			if err := s.audit(ctx, a, ActStageUpdated, p.ID, stageDetails(st, changed)); err != nil {

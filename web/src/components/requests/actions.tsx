@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Card, Checkbox, Group, Modal, MultiSelect, NumberInput, Select, Stack, Text, Textarea, TextInput } from '@mantine/core'
-import { IconArrowsShuffle, IconCheck, IconCopy, IconCopyOff, IconGavel, IconUserPlus, IconX } from '@tabler/icons-react'
+import { IconArrowsShuffle, IconBriefcase, IconCheck, IconCopy, IconCopyOff, IconGavel, IconUserPlus, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { pickText } from '../../api/installedModules'
@@ -8,6 +8,7 @@ import { useDebouncedValue } from '@mantine/hooks'
 import { useAssign, useAssignable, useBoardRequests, useMerge, useMove, useRequestCatalog, useTransition, useUnmerge, useVote, type RequestItem, type RequestEdge, type RequestFile, type RequestView, type RequestVote } from '../../api/requests'
 import { errorText, fieldErrors } from '../../lib/errors'
 import { FilePicker } from './parts'
+import { ProjectModals } from './ProjectLink'
 import { isFinal, personName, placeText, stateName } from '../../lib/requests'
 
 /** Edges that end in a final step (close, reject, cancel) look like a warning. */
@@ -138,17 +139,21 @@ export function DispatcherTools({ v }: { v: RequestView }) {
   const [moving, setMoving] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [merging, setMerging] = useState(false)
+  const [project, setProject] = useState<'link' | null>(null)
   const unmerge = useUnmerge(v.id)
   return (
     <>
       <Group gap="xs">
         {v.canAssign && <Button size="sm" variant="default" leftSection={<IconUserPlus size={16} />} onClick={() => setAssigning(true)}>{t('requests.assign')}</Button>}
         {v.canMove && <Button size="sm" variant="default" leftSection={<IconArrowsShuffle size={16} />} onClick={() => setMoving(true)}>{t('requests.move.button')}</Button>}
+        {v.canLinkProject && <Button size="sm" variant="default" leftSection={<IconBriefcase size={16} />} onClick={() => setProject('link')}
+          data-testid="to-project">{v.project ? t('requests.project.change') : t('requests.project.button')}</Button>}
         {v.canMerge && <Button size="sm" variant="default" leftSection={<IconCopy size={16} />} onClick={() => setMerging(true)} data-testid="merge">{t('requests.merge.button')}</Button>}
         {v.canUnmerge && <Button size="sm" variant="default" leftSection={<IconCopyOff size={16} />} loading={unmerge.isPending} title={t('requests.merge.unmergeHint')}
           onClick={() => unmerge.mutate()} data-testid="unmerge">{t('requests.merge.unmerge')}</Button>}
       </Group>
       {unmerge.error && <Alert color="red" mt="xs">{errorText(t, unmerge.error)}</Alert>}
+      <ProjectModals requests={[v]} current={v.project} mode={project} onClose={() => setProject(null)} />
       <Modal opened={merging} onClose={() => setMerging(false)} title={t('requests.merge.title')}>
         {merging && <MergeForm v={v} onDone={() => setMerging(false)} />}
       </Modal>

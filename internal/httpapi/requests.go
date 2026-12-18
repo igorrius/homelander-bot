@@ -62,6 +62,7 @@ func registerRequestsAdmin(h handlerCtx, routes map[string]adminRoute) {
 	routes["POST /api/v1/admin/request-setup/processes/{key}/draft-from/{version}"] = adminRoute{domain.PermRequestsManage, h.draftRequestProcessFrom}
 	routes["GET /api/v1/admin/request-setup/processes/{key}/publish"] = adminRoute{domain.PermRequestsManage, h.previewRequestProcess}
 	routes["POST /api/v1/admin/request-setup/processes/{key}/publish"] = adminRoute{domain.PermRequestsManage, h.publishRequestProcess}
+	registerRequestProjects(h, routes)
 }
 
 // ---- DTOs ----
@@ -144,6 +145,23 @@ type requestItemDTO struct {
 	// merged into this one.
 	DuplicateOf *int64 `json:"duplicateOf"`
 	Duplicates  int    `json:"duplicates"`
+	// Project: the project the request is done in, as the viewer may see it (a draft: no id or title); null: none.
+	Project *requestProjectDTO `json:"project"`
+}
+
+type requestProjectDTO struct {
+	ID         int64  `json:"id,omitempty"`
+	Title      string `json:"title,omitempty"`
+	StageID    *int64 `json:"stageId,omitempty"`
+	StageTitle string `json:"stageTitle,omitempty"`
+	Published  bool   `json:"published"`
+}
+
+func toRequestProject(p *domain.RequestProjectRef) *requestProjectDTO {
+	if p == nil {
+		return nil
+	}
+	return &requestProjectDTO{ID: p.ID, Title: p.Title, StageID: p.StageID, StageTitle: p.StageTitle, Published: p.Published}
 }
 
 func toRequestItem(r domain.Request, p domain.RequestPlace, team, own bool) requestItemDTO {
@@ -241,6 +259,8 @@ type requestViewDTO struct {
 	CanTake    bool               `json:"canTake"`
 	CanMerge   bool               `json:"canMerge"`
 	CanUnmerge bool               `json:"canUnmerge"`
+	// CanLinkProject: a dispatcher may move the request into a project or take it out.
+	CanLinkProject bool `json:"canLinkProject"`
 	// Main: the request this one was merged into (id and title only if the viewer may open it); DuplicateList: the
 	// requests merged into this one, team only.
 	Main          *requestRefDTO  `json:"main"`
@@ -251,7 +271,9 @@ type requestViewDTO struct {
 }
 
 func toRequestView(v domain.RequestView) requestViewDTO {
-	out := requestViewDTO{requestItemDTO: toRequestItem(v.Request, v.Place, v.Team, v.Own),
+	item := toRequestItem(v.Request, v.Place, v.Team, v.Own)
+	item.Project = toRequestProject(v.Project)
+	out := requestViewDTO{requestItemDTO: item, CanLinkProject: v.CanLinkProject,
 		Category: toRequestCategory(v.Category), Urgency: toRequestUrgency(v.Urgency), Names: map[string]string{},
 		Following: v.Following, Followers: v.Followers, Entries: []requestEntryDTO{}, Edges: []requestEdgeDTO{},
 		CanMove: v.CanMove, CanAssign: v.CanAssign, CanComment: v.CanComment, CanFollow: v.CanFollow, CanTake: v.CanTake, Process: v.Process,
@@ -338,7 +360,9 @@ func (h handlerCtx) listRequests(w http.ResponseWriter, r *http.Request, mine bo
 	}
 	out := make([]requestItemDTO, 0, len(items))
 	for _, it := range items {
-		out = append(out, toRequestItem(it.Request, it.Place, it.Team, it.Own))
+		item := toRequestItem(it.Request, it.Place, it.Team, it.Own)
+		item.Project = toRequestProject(it.Project)
+		out = append(out, item)
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "total": total})
 }

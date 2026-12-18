@@ -47,6 +47,19 @@ whose edges are the steps people take. Read the current setup with `requests_set
   back where it came from). An approval edge has no `who` or `require` of its own. A dispatcher can't move a request
   past an approval by hand unless its source node has `manual_skip: true`.
 - The dispatcher can always move a request to any node by hand, with a comment.
+- **project: true** marks the "In a project" node (at most one; not a start or an end): a request a project leads
+  stands there. Without one, a request moved into a project keeps its node. Built-in Basic has `in_project`.
+
+## Requests done in a project
+
+When many residents report one problem that is solved as common work (potholes, one repair), a project (the
+Projects module) can lead their requests. `requests_project_list` shows the projects requests can move into, or the
+requests a project leads; `requests_project_link` moves requests (by number) into a project or one of its stages;
+`requests_project_unlink` takes one out (back to `accepted`); `requests_project_create` makes a draft project of
+requests. While linked, the project's updates and status changes reach the requests' people on their own requests;
+the project's (or the stage's) Done closes them with its outcome; Cancelled or deletion hands them back to the
+dispatcher. A duplicate follows its main request. While the project is a draft, residents see only that work is
+planned. These tools need the personal scope.
 
 ## 2. Drafts and versions
 

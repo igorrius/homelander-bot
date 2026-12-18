@@ -13,6 +13,7 @@ import { PageHeader } from '../../../components/PageHeader'
 import { ProjectManageBlocks } from '../../../components/projects/ProjectManage'
 import { ProjectReportPanel } from '../../../components/projects/ProjectReport'
 import { ProjectUpdates } from '../../../components/projects/ProjectUpdates'
+import { LinkedRequestsCard } from '../../../components/projects/LinkedRequests'
 import { ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { fullName, maskPhone } from '../../../lib/format'
@@ -171,6 +172,7 @@ function Loaded({ p }: { p: Project }) {
     <Stack gap="lg">
       <AdminCard p={p} />
       <ProjectManageBlocks p={p} />
+      <LinkedRequestsCard p={p} />
       <ProjectUpdates p={p} />
       <TeamCard p={p} />
     </Stack>

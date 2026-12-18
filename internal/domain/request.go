@@ -147,6 +147,10 @@ type Request struct {
 	// people hear the main request's public news. Duplicates counts the requests merged into this one (read only).
 	DuplicateOf *int64
 	Duplicates  int
+	// ProjectID is the project the request is done in (#459), ProjectStageID the stage of it, if one: the project
+	// leads the request. A closed request keeps them as a record of where it was done.
+	ProjectID      *int64
+	ProjectStageID *int64
 }
 
 // RequestEntry is one line of a request's timeline: a comment, a transition, an assignment or a system note. Public
@@ -224,6 +228,9 @@ type RequestQuery struct {
 	DuplicateOf    int64
 	// Process keeps the requests of that process.
 	Process string
+	// ProjectID keeps the requests done in that project; ProjectStageID those linked to that stage of it.
+	ProjectID      int64
+	ProjectStageID int64
 	// Q matches the number or the title.
 	Q      string
 	Limit  int

@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import { createContext, useContext } from 'react'
 import { api, ApiError } from './client'
 import type { ReportFormat, ReportLevel } from './reports'
+import type { RequestPlace } from './requests'
 import type { CabinetPost, Page, PremiseHit, PremiseType } from './types'
 
 export type ProjectStatus = 'idea' | 'preparation' | 'execution' | 'done' | 'cancelled'
@@ -36,6 +37,20 @@ export interface OtherSource {
 }
 
 /** A stage. Its money fields are there only while the project's collection is on; spent only with expenses. */
+/** A request done in a project, as its page lists it for the team. */
+export interface LinkedRequest {
+  id: number
+  number: number
+  title: string
+  state: string
+  process: string
+  processVersion: number
+  place: RequestPlace
+  /** The stage it is linked to; null: the whole project. */
+  stageId: number | null
+  duplicates: number
+}
+
 export interface ProjectStage {
   id: number
   title: string
@@ -291,6 +306,8 @@ export interface Project {
     postUpdate: boolean
   }
   myPerms: ProjectPerms
+  /** Residents' requests done in this project (#459): everyone sees the count, only those who work requests the list. */
+  requests?: { count: number; items?: LinkedRequest[] }
   /** The collection "I contributed" goes to; title '' for the project's own; null when none is open. */
   openCollection: { stageId: number; title: string; target: number | null; suggest: SuggestMode } | null
   mine: ProjectHome[]

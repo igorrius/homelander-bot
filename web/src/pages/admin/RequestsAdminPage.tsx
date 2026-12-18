@@ -1,6 +1,6 @@
 import { Alert, Badge, Button, Card, Checkbox, CloseButton, Group, Loader, Modal, Pagination, ScrollArea, SegmentedControl, Select, Stack, Table, Tabs, Text, TextInput, Tooltip } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { IconColumns, IconCopy, IconList, IconPlus, IconSearch, IconSettings, IconTool } from '@tabler/icons-react'
+import { IconBriefcase, IconColumns, IconCopy, IconList, IconPlus, IconSearch, IconSettings, IconTool, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -10,6 +10,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { PageLink } from '../../components/PageLink'
 import { RequestForm } from '../../components/requests/RequestForm'
 import { CategoryIcon, StateBadge, UrgencyBadge } from '../../components/requests/parts'
+import { ProjectBadge, ProjectModals } from '../../components/requests/ProjectLink'
 import { boardColumns, isFinal, placeText, processOf } from '../../lib/requests'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -39,15 +40,34 @@ function DuplicatesBadge({ n }: { n: number }) {
 }
 
 /** The board as a table: newest first, each row opens the request. */
-function RequestTable({ items, catalog }: { items: RequestItem[]; catalog: RequestCatalog | undefined }) {
+function RequestTable({ items, catalog, selected, onSelect }: {
+  items: RequestItem[]; catalog: RequestCatalog | undefined
+  /** The dispatcher's selection for "Move to a project" and "Create a project"; absent: no checkboxes. */
+  selected?: Map<number, RequestItem>; onSelect?(s: Map<number, RequestItem>): void
+}) {
   const { t, i18n } = useTranslation()
   const { cat, urg } = useLookup(catalog)
+  const selectable = items.filter((r) => !isFinal(processOf(catalog, r), r.state))
+  const all = selectable.length > 0 && selectable.every((r) => selected?.has(r.id))
+  const toggle = (r: RequestItem, on: boolean) => {
+    if (!selected || !onSelect) return
+    const next = new Map(selected)
+    if (on) next.set(r.id, r)
+    else next.delete(r.id)
+    onSelect(next)
+  }
   return (
     <Card withBorder p={0}>
       <Table.ScrollContainer minWidth={760}>
         <Table striped highlightOnHover>
           <Table.Thead>
             <Table.Tr>
+              {selected && (
+                <Table.Th w={36}>
+                  <Checkbox aria-label={t('requests.board.selectAll')} checked={all} indeterminate={!all && selected.size > 0}
+                    onChange={(e) => onSelect?.(e.currentTarget.checked ? new Map(selectable.map((r) => [r.id, r])) : new Map())} />
+                </Table.Th>
+              )}
               <Table.Th>№</Table.Th>
               <Table.Th>{t('requests.board.request')}</Table.Th>
               <Table.Th>{t('requests.board.place')}</Table.Th>
@@ -58,7 +78,14 @@ function RequestTable({ items, catalog }: { items: RequestItem[]; catalog: Reque
           </Table.Thead>
           <Table.Tbody>
             {items.map((r) => (
-              <Table.Tr key={r.id} data-testid={`request-${r.id}`}>
+              <Table.Tr key={r.id} data-testid={`request-${r.id}`} bg={selected?.has(r.id) ? 'var(--mantine-primary-color-light)' : undefined}>
+                {selected && (
+                  <Table.Td>
+                    {!isFinal(processOf(catalog, r), r.state) && (
+                      <Checkbox aria-label={t('requests.board.select', { number: r.number })} checked={selected.has(r.id)} onChange={(e) => toggle(r, e.currentTarget.checked)} />
+                    )}
+                  </Table.Td>
+                )}
                 <Table.Td><Text size="sm" c="dimmed">{r.number}</Text></Table.Td>
                 <Table.Td>
                   <Group gap={8} wrap="nowrap">
@@ -67,6 +94,7 @@ function RequestTable({ items, catalog }: { items: RequestItem[]; catalog: Reque
                       <Group gap={6} wrap="nowrap">
                         <PageLink to={`/admin/requests/${r.id}`} fw={500}>{r.title}</PageLink>
                         <DuplicatesBadge n={r.duplicates} />
+                        <ProjectBadge project={r.project} />
                       </Group>
                       <Text size="xs" c="dimmed">{cat(r.categoryId)?.name}{r.callerName ? ` · ${t('requests.board.call')}` : ''}</Text>
                     </Stack>
@@ -111,7 +139,7 @@ function RequestColumns({ items, catalog }: { items: RequestItem[]; catalog: Req
                     </Group>
                     <Text size="sm" fw={500} lineClamp={2}>{r.title}</Text>
                     <Text size="xs" c="dimmed" mt={2}>{placeText(t, r.place)}</Text>
-                    <Group gap={4} mt={6}><UrgencyBadge u={urg(r.urgencyId)} /><DuplicatesBadge n={r.duplicates} />
+                    <Group gap={4} mt={6}><UrgencyBadge u={urg(r.urgencyId)} /><DuplicatesBadge n={r.duplicates} /><ProjectBadge project={r.project} />
                       {r.assignees.length > 0 && <Badge size="sm" variant="default">{t('requests.board.assigned', { count: r.assignees.length })}</Badge>}
                     </Group>
                   </Card>
@@ -126,8 +154,31 @@ function RequestColumns({ items, catalog }: { items: RequestItem[]; catalog: Req
   )
 }
 
+/** What the dispatcher does with the selected requests: move them into a project, or make a new one of them. */
+function SelectionBar({ selected, onClear }: { selected: Map<number, RequestItem>; onClear(): void }) {
+  const { t } = useTranslation()
+  const [mode, setMode] = useState<'link' | 'new' | null>(null)
+  if (selected.size === 0) return null
+  const requests = [...selected.values()]
+  return (
+    <Card withBorder p="xs" bg="var(--mantine-primary-color-light)" data-testid="selection-bar" style={{ position: 'sticky', top: 0, zIndex: 2 }}>
+      <Group justify="space-between" gap="xs">
+        <Text size="sm" fw={600} px={4}>{t('requests.board.selected', { count: selected.size })}</Text>
+        <Group gap="xs">
+          <Button size="xs" leftSection={<IconBriefcase size={14} />} onClick={() => setMode('link')} data-testid="selection-to-project">{t('requests.project.button')}</Button>
+          <Button size="xs" variant="default" leftSection={<IconPlus size={14} />} onClick={() => setMode('new')} data-testid="selection-new-project">{t('requests.board.newProject')}</Button>
+          <Button size="xs" variant="subtle" color="gray" leftSection={<IconX size={14} />} onClick={onClear}>{t('requests.board.clear')}</Button>
+        </Group>
+      </Group>
+      <ProjectModals requests={requests} mode={mode} onClose={() => setMode(null)} onDone={onClear} />
+    </Card>
+  )
+}
+
 function Board() {
   const { t } = useTranslation()
+  const mayDispatch = useCan('requests.dispatch')
+  const [selected, setSelected] = useState<Map<number, RequestItem>>(new Map())
   const catalog = useRequestCatalog()
   const [typed, setTyped] = useState('')
   const [q] = useDebouncedValue(typed.trim(), 250)
@@ -165,11 +216,12 @@ function Board() {
           <Checkbox label={t('requests.board.mine')} checked={mine} onChange={(e) => { setMine(e.currentTarget.checked); reset() }} />
         </Group>
       </Group>
+      {!columns && <SelectionBar selected={selected} onClear={() => setSelected(new Map())} />}
       {(list.isPending || catalog.isPending) && <Loader />}
       {list.isError && <Alert color="red">{errorText(t, list.error)}</Alert>}
       {list.data && catalog.data && (columns ? <RequestColumns items={list.data.items.filter((r) => !isFinal(processOf(catalog.data, r), r.state))} catalog={catalog.data} />
         : list.data.items.length === 0 ? <EmptyState icon={IconTool} title={q ? t('requests.board.noMatch') : t('requests.board.empty')} hint={t('requests.board.emptyHint')} />
-          : <RequestTable items={list.data.items} catalog={catalog.data} />)}
+          : <RequestTable items={list.data.items} catalog={catalog.data} selected={mayDispatch ? selected : undefined} onSelect={setSelected} />)}
       {!columns && total > pageSize && <Pagination total={Math.ceil(total / pageSize)} value={page} onChange={setPage} />}
     </Stack>
   )

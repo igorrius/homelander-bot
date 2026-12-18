@@ -633,6 +633,10 @@ type RequestView struct {
 	// DuplicateList: the requests merged into this one, for the team.
 	DuplicateList []RequestRef
 	Process       Process
+	// Project is the project the request is done in, as the viewer may see it; nil: none.
+	Project *RequestProjectRef
+	// CanLinkProject: a dispatcher may move it into a project, or take it out (the Projects module on).
+	CanLinkProject bool
 }
 
 // Get returns a request as the person sees it.
@@ -753,6 +757,11 @@ func (s *RequestService) view(ctx context.Context, v requestViewer, r Request) (
 	}
 	out.CanComment = out.Team || out.Own
 	out.CanFollow = !out.Own && !out.Team && v.neighbour(r)
+	out.Project = s.projectRef(ctx, r, out.Team)
+	s.projectEntries(ctx, out.Entries, out.Team)
+	if v.dispatch && r.DuplicateOf == nil && !proc.Final(r.State) {
+		out.CanLinkProject, _ = s.Modules.Enabled(ctx, ProjectsCode)
+	}
 	return out, nil
 }
 
@@ -799,7 +808,9 @@ func (s *RequestService) placeOf(ctx context.Context, r Request) (RequestPlace, 
 // RequestListItem is a request in a list, with what the list shows.
 type RequestListItem struct {
 	Request
-	Place     RequestPlace
+	Place RequestPlace
+	// Project is the project it is done in, as the viewer may see it; nil: none.
+	Project   *RequestProjectRef
 	Team      bool
 	Own       bool
 	Following bool
@@ -839,6 +850,7 @@ func (s *RequestService) List(ctx context.Context, u User, q RequestQuery, mine 
 			return nil, 0, err
 		}
 		it := RequestListItem{Request: r, Place: p, Team: v.team(r), Own: v.own(r)}
+		it.Project = s.projectRef(ctx, r, it.Team)
 		if !it.Team {
 			it.CallerName, it.CallerPhone, it.Assignees = "", "", []int64{}
 			if !v.author(r) {
