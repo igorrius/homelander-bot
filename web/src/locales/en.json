@@ -186,6 +186,7 @@
       "selectAll": "Select all",
       "select": "Select {{name}}",
       "approveSelected": "Approve selected ({{count}})",
+      "status": "Relation to the premise: {{status}}. Click to change",
       "listHint": {
         "auto": "On the list",
         "autoHint": "The phone is on the resident list: the application is approved by itself once the person shares the phone in the bot. You can also approve it now.",
