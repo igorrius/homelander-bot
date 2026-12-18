@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -258,7 +257,10 @@ func (v *Verifier) fetchCRL(ctx context.Context, url string) ([]byte, error) {
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("HTTP %d", res.StatusCode)
 	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, maxCRL+1))
+	if res.ContentLength > maxCRL {
+		return nil, errors.New("list too large")
+	}
+	b, err := readBody(res, maxCRL+1)
 	if err != nil {
 		return nil, err
 	}

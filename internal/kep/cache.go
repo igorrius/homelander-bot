@@ -82,10 +82,10 @@ func (t *crlTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 	}
 	res, err := t.next.RoundTrip(req)
-	if err != nil || res.StatusCode != http.StatusOK {
-		return res, err
+	if err != nil || res.StatusCode != http.StatusOK || res.ContentLength > maxCRL {
+		return res, err // a list too large is refused by its reader, unread
 	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, maxCRL+1))
+	b, err := readBody(res, maxCRL+1)
 	_ = res.Body.Close()
 	if err != nil {
 		return nil, err
@@ -135,4 +135,17 @@ func readTime(s *cryptobyte.String, t *time.Time) bool {
 		return s.ReadASN1GeneralizedTime(t)
 	}
 	return false
+}
+
+// readBody reads at most limit bytes of a response. With a known length it reads into a buffer of exactly that
+// size: a list of tens of megabytes read into a growing buffer would take up to twice its size meanwhile.
+func readBody(res *http.Response, limit int64) ([]byte, error) {
+	if res.ContentLength < 0 || res.ContentLength > limit {
+		return io.ReadAll(io.LimitReader(res.Body, limit))
+	}
+	b := make([]byte, res.ContentLength)
+	if _, err := io.ReadFull(res.Body, b); err != nil {
+		return nil, err
+	}
+	return b, nil
 }

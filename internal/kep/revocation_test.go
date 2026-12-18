@@ -110,6 +110,11 @@ func TestCRLStatus(t *testing.T) {
 	forged[len(forged)-3] ^= 0xff // the signature's last bytes
 	lists["/forged.crl"] = forged
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/huge.crl" { // refused by its length, before a byte is read
+			w.Header().Set("Content-Length", "100000000")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		b, ok := lists[r.URL.Path]
 		if !ok {
 			http.NotFound(w, r)
@@ -139,6 +144,9 @@ func TestCRLStatus(t *testing.T) {
 	st, err = v.crlStatus(ctx, srv.URL+"/full.crl", issuer, "4242", false)
 	if err != nil || st.Status != statusRevoked || st.Reason != "KEY_COMPROMISE" || !st.RevokedAt.Equal(revokedAt) {
 		t.Fatalf("revoked: %+v %v", st, err)
+	}
+	if _, err := v.crlStatus(ctx, srv.URL+"/huge.crl", issuer, "4242", false); err == nil || err.Error() != "list too large" {
+		t.Fatalf("huge list: %v", err)
 	}
 	for _, name := range []string{"/forged.crl", "/stale.crl", "/missing.crl"} {
 		if st, err := v.crlStatus(ctx, srv.URL+name, issuer, "4242", false); err == nil {
