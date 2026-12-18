@@ -55,12 +55,17 @@ A signature that fails is **Rejected** with the reason in words (another documen
 person…), and the signer may upload a new one. When a provider's servers do not answer, the check is repeated every
 15 minutes for a day before it gives up.
 
-The signature engine starts on the first check and stops after 10 minutes without checks, giving its memory back
-(checking a signature against a large provider's revocation list takes a lot of memory for a few seconds). Revocation
-lists (CRLs) and the trusted list are kept as files in `kep-cache` next to the documents folder and reused until the
-provider's next update: a large provider's full list (Vchasno's is about 18 MB) is downloaded about once a week, its
-small update list every couple of hours. The server needs outbound internet access to the providers' addresses named
-in the certificates.
+Whether the signer's certificate was revoked is asked first from the provider's OCSP service named in the certificate
+(a short signed answer). Only when no OCSP service answers is the provider's revocation list (CRL) read: it is walked
+once looking for the one certificate, without loading its entries, and its signature is checked. A certificate
+revoked after a time-stamp proved the signature existed does not spoil it. When neither answers, the check is tried
+again later. The certificates of the provider itself are vouched for by the trusted list.
+
+The signature engine starts on the first check and stops after 10 minutes without checks, giving its memory back.
+Revocation lists and the trusted list are kept as files in `kep-cache` next to the documents folder and reused until
+the provider's next update: a large provider's full list (Vchasno's is about 18 MB) is downloaded about once a week,
+its small update list every couple of hours. The server needs outbound internet access to the providers' addresses
+named in the certificates.
 
 ## Identity {#identity}
 

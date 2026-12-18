@@ -3,6 +3,7 @@ package kep
 import (
 	"context"
 	"os"
+	"slices"
 	"path/filepath"
 	"testing"
 
@@ -93,26 +94,43 @@ func TestVerifyNotASignature(t *testing.T) {
 
 func TestOutcomeAfterTheListLoaded(t *testing.T) {
 	v := &Verifier{}
-	st := validationStatus{MainIndication: "INDETERMINATE", SubIndications: []string{"NO_CERTIFICATE_CHAIN_FOUND", "TRY_LATER"}}
-	if o, _ := v.outcome(st); o != domain.CheckRetry {
+	signer := chainCert{Entity: "SIGNER", Subject: "s", Issuer: "ca"}
+	ca := chainCert{Entity: "ROOT", Subject: "ca", Issuer: "ca", SelfSigned: true}
+	untrusted := signatureInfo{Status: "INDETERMINATE", StatusSignature: "VALID", StatusDigest: "VALID", SignerCertID: "s",
+		Chain: []chainCert{signer, ca}}
+	if o, _ := v.outcome(untrusted); o != domain.CheckRetry {
 		t.Fatalf("before the list: %s", o)
 	}
 	v.loaded = &uapki.TrustList{ListID: "test"}
-	if o, r := v.outcome(st); o != domain.CheckFailed || r != domain.SigReasonUntrusted {
+	if o, r := v.outcome(untrusted); o != domain.CheckFailed || r != domain.SigReasonUntrusted {
 		t.Fatalf("after the list: %s %s", o, r)
 	}
+	trustedCA := ca
+	trustedCA.Trusted = true
+	expired := signer
+	expired.Expired = true
+	ok := signatureInfo{Status: "TOTAL-VALID", StatusSignature: "VALID", StatusDigest: "VALID", SignerCertID: "s",
+		Chain: []chainCert{signer, trustedCA}}
+	with := func(f func(*signatureInfo)) signatureInfo {
+		si := ok
+		si.Chain = slices.Clone(ok.Chain)
+		f(&si)
+		return si
+	}
 	for _, tc := range []struct {
-		st     validationStatus
+		name   string
+		si     signatureInfo
 		o, why string
 	}{
-		{validationStatus{MainIndication: "TOTAL-PASSED"}, domain.CheckPassed, ""},
-		{validationStatus{MainIndication: "TOTAL-FAILED", SubIndications: []string{"HASH_FAILURE"}}, domain.CheckFailed, domain.SigReasonOtherDocument},
-		{validationStatus{MainIndication: "TOTAL-FAILED", SubIndications: []string{"REVOKED"}}, domain.CheckFailed, domain.SigReasonRevoked},
-		{validationStatus{MainIndication: "INDETERMINATE", SubIndications: []string{"OUT_OF_BOUNDS_NO_POE"}}, domain.CheckFailed, domain.SigReasonExpired},
-		{validationStatus{MainIndication: "INDETERMINATE", SubIndications: []string{"TRY_LATER"}}, domain.CheckRetry, ""},
+		{"valid", ok, domain.CheckPassed, ""},
+		{"digest", with(func(si *signatureInfo) { si.StatusDigest = "INVALID" }), domain.CheckFailed, domain.SigReasonOtherDocument},
+		{"signature", with(func(si *signatureInfo) { si.StatusSignature = "INVALID" }), domain.CheckFailed, domain.SigReasonInvalid},
+		{"expired", with(func(si *signatureInfo) { si.Chain[0] = expired }), domain.CheckFailed, domain.SigReasonExpired},
+		{"other", with(func(si *signatureInfo) { si.Status = "INDETERMINATE" }), domain.CheckFailed, domain.SigReasonFailed},
+		{"no chain", with(func(si *signatureInfo) { si.Chain = si.Chain[:1] }), domain.CheckFailed, domain.SigReasonUntrusted},
 	} {
-		if o, why := v.outcome(tc.st); o != tc.o || why != tc.why {
-			t.Fatalf("%+v: %s %s", tc.st, o, why)
+		if o, why := v.outcome(tc.si); o != tc.o || why != tc.why {
+			t.Fatalf("%s: %s %s", tc.name, o, why)
 		}
 	}
 }
