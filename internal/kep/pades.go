@@ -199,6 +199,14 @@ func compareRevisions(before, after *model.XRefTable) error {
 		switch {
 		case nr == catalogNr:
 			allowed = []string{"AcroForm", "DSS", "Perms", "Version", "Extensions", "Metadata"}
+			if !same(db["Pages"], da["Pages"]) {
+				// Some signers (Дія) write the page tree again as a new object: allowed only when it holds the very
+				// same page objects, in the same order, with the same inherited attributes.
+				if err := samePages(before, after, db["Pages"], da["Pages"]); err != nil {
+					return changed("changed /Pages: "+err.Error(), nr)
+				}
+				allowed = append(allowed, "Pages")
+			}
 		case typeOf(db) == "Page":
 			allowed = []string{"Annots"}
 			if !appendsWidgets(after, arrayOf(before, db["Annots"]), arrayOf(after, da["Annots"])) {
@@ -216,6 +224,104 @@ func compareRevisions(before, after *model.XRefTable) error {
 		}
 	}
 	return nil
+}
+
+// inheritable are the page attributes a page takes from the page tree above it when it does not set them.
+var inheritable = []string{"Resources", "MediaBox", "CropBox", "Rotate"}
+
+// pageLeaf is a page as the tree gives it: its object and the attributes it inherits.
+type pageLeaf struct {
+	nr        int
+	inherited types.Dict
+}
+
+// pageLeaves walks a page tree, in order.
+func pageLeaves(t *model.XRefTable, root types.Object) ([]pageLeaf, error) {
+	var out []pageLeaf
+	seen := map[int]bool{}
+	var walk func(o types.Object, inherited types.Dict, depth int) error
+	walk = func(o types.Object, inherited types.Dict, depth int) error {
+		ref, ok := o.(types.IndirectRef)
+		if !ok {
+			return errors.New("a page tree node is not a reference")
+		}
+		nr := ref.ObjectNumber.Value()
+		if seen[nr] || depth > 64 || len(out) > 100000 {
+			return errors.New("a loop in the page tree")
+		}
+		seen[nr] = true
+		d, err := t.DereferenceDict(ref)
+		if err != nil || d == nil {
+			return errors.New("an unreadable page tree node")
+		}
+		here := types.Dict{}
+		for k, v := range inherited {
+			here[k] = v
+		}
+		for _, k := range inheritable {
+			if v, ok := d[k]; ok {
+				here[k] = v
+			}
+		}
+		if typeOf(d) != "Pages" {
+			out = append(out, pageLeaf{nr: nr, inherited: inherited})
+			return nil
+		}
+		for _, kid := range arrayOf(t, d["Kids"]) {
+			if err := walk(kid, here, depth+1); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := walk(root, types.Dict{}, 0); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// samePages: two page trees give the same pages, in the same order, inheriting the same attributes.
+func samePages(before, after *model.XRefTable, b, a types.Object) error {
+	lb, err := pageLeaves(before, b)
+	if err != nil {
+		return err
+	}
+	la, err := pageLeaves(after, a)
+	if err != nil {
+		return err
+	}
+	if len(lb) != len(la) {
+		return errors.New("other pages")
+	}
+	for i := range lb {
+		if lb[i].nr != la[i].nr {
+			return errors.New("other pages")
+		}
+		for _, k := range inheritable {
+			vb, vok := lb[i].inherited[k]
+			va, aok := la[i].inherited[k]
+			if vok != aok || (vok && !sameResolved(before, after, vb, va)) {
+				return fmt.Errorf("page %d inherits another /%s", i+1, k)
+			}
+		}
+	}
+	return nil
+}
+
+// sameResolved compares two values after following a reference on each side.
+func sameResolved(before, after *model.XRefTable, b, a types.Object) bool {
+	if same(b, a) {
+		return true
+	}
+	ob, err := before.Dereference(b)
+	if err != nil {
+		return false
+	}
+	oa, err := after.Dereference(a)
+	if err != nil {
+		return false
+	}
+	return same(ob, oa)
 }
 
 func object(t *model.XRefTable, nr int) (types.Object, error) {

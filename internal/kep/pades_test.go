@@ -4,6 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -38,6 +42,52 @@ func TestSamePDF(t *testing.T) {
 		}
 		err = samePDF(ctx, doc, p.revision)
 		if (err == nil) != ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// update appends an incremental update with objs (object number → body) to a PDF.
+func update(doc []byte, objs map[int]string) []byte {
+	prev := bytes.LastIndex(doc, []byte("startxref"))
+	out := append([]byte(nil), doc...)
+	nrs := make([]int, 0, len(objs))
+	for nr := range objs {
+		nrs = append(nrs, nr)
+	}
+	slices.Sort(nrs)
+	offsets := map[int]int{}
+	for _, nr := range nrs {
+		offsets[nr] = len(out)
+		out = fmt.Appendf(out, "%d 0 obj\n%s\nendobj\n", nr, objs[nr])
+	}
+	xref := len(out)
+	out = append(out, "xref\n"...)
+	for _, nr := range nrs {
+		out = fmt.Appendf(out, "%d 1\n%010d 00000 n \n", nr, offsets[nr])
+	}
+	prevXref, _ := strconv.Atoi(strings.Fields(string(doc[prev+len("startxref"):]))[0])
+	return fmt.Appendf(out, "trailer\n<< /Size %d /Root 1 0 R /Prev %d >>\nstartxref\n%d\n%%%%EOF\n", nrs[len(nrs)-1]+1, prevXref, xref)
+}
+
+// Дія writes the page tree again as a new object when it signs: allowed only with the very same pages.
+func TestSamePDFNewPageTree(t *testing.T) {
+	ctx := context.Background()
+	doc := read(t, "pades/document.pdf")
+	catalog := "<< /Type /Catalog /Pages 6 0 R >>"
+	for name, tc := range map[string]struct {
+		objs map[int]string
+		ok   bool
+	}{
+		"same pages": {map[int]string{1: catalog, 6: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"}, true},
+		"other page": {map[int]string{1: catalog, 6: "<< /Type /Pages /Kids [7 0 R] /Count 1 >>",
+			7: "<< /Type /Page /Parent 6 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>"}, false},
+		"page twice": {map[int]string{1: catalog, 6: "<< /Type /Pages /Kids [3 0 R 3 0 R] /Count 2 >>"}, false},
+		"rotated":    {map[int]string{1: catalog, 6: "<< /Type /Pages /Kids [3 0 R] /Count 1 /Rotate 90 >>"}, false},
+	} {
+		err := samePDF(ctx, doc, update(doc, tc.objs))
+		t.Logf("%s: %v", name, err)
+		if (err == nil) != tc.ok {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

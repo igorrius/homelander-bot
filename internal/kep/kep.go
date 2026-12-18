@@ -321,10 +321,10 @@ func (v *Verifier) check(ctx context.Context, infos []signatureInfo, content, do
 	si := infos[0]
 	out.Format = si.Format
 	out.SigningTime = uapkiTime(si.SigningTime)
-	if si.ContentTS != nil {
-		if t := uapkiTime(si.ContentTS.GenTime); t != nil {
-			out.SigningTime = t // a time-stamp proves the time; the claimed signing time does not
-		}
+	if t := si.provenTime(); t != nil {
+		// A time-stamp proves the time; the claimed signing time does not (and PAdES leaves it out: Дія's signature
+		// has only a time-stamp on the signature).
+		out.SigningTime = t
 	}
 	if si.SignerCertID != "" {
 		if c, err := v.eng.Cert(ctx, si.SignerCertID, nil); err == nil {
