@@ -133,11 +133,11 @@ func samePDF(ctx context.Context, doc, revision []byte) (err error) {
 	conf.ValidationMode = model.ValidationRelaxed
 	before, err := api.ReadContext(ctx, bytes.NewReader(doc), conf)
 	if err != nil {
-		return fmt.Errorf("%w: %v", errPAdESChanged, err)
+		return fmt.Errorf("%w: %w", errPAdESChanged, err)
 	}
 	after, err := api.ReadContext(ctx, bytes.NewReader(revision), conf)
 	if err != nil {
-		return fmt.Errorf("%w: %v", errPAdESChanged, err)
+		return fmt.Errorf("%w: %w", errPAdESChanged, err)
 	}
 	return compareRevisions(before.XRefTable, after.XRefTable)
 }
@@ -310,7 +310,7 @@ func same(a, b types.Object) bool {
 	}
 	if sa, ok := a.(types.StreamDict); ok {
 		sb, ok := b.(types.StreamDict)
-		return ok && sa.Dict.PDFString() == sb.Dict.PDFString() && bytes.Equal(sa.Raw, sb.Raw)
+		return ok && sa.PDFString() == sb.PDFString() && bytes.Equal(sa.Raw, sb.Raw)
 	}
 	return a.PDFString() == b.PDFString()
 }
