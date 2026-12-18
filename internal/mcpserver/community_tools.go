@@ -20,7 +20,8 @@ type (
 		Topics        []int64  `json:"topic_ids" jsonschema:"the forum topics the label hangs on"`
 		Users         int      `json:"users" jsonschema:"how many people get the label's messages privately (set in the panel)"`
 		UsedByNotices []string `json:"used_by_notices" jsonschema:"the kinds of the system's own notices that go to this label (see notices in label_list)"`
-		StatusID      int64    `json:"status_id,omitempty" jsonschema:"set on a label the system keeps for a residency status (ids from status_list): it goes to exactly the people with a residency of that status and is named after it. It cannot be renamed or deleted; hang it on chats and topics freely. Turn it off with status_save auto_label=false."`
+		StatusID      int64    `json:"status_id,omitempty" jsonschema:"set on a label the system keeps for a residency status (ids from status_list): it goes to exactly the people with a residency of that status and is named after it. It cannot be renamed or deleted; hang it on chats and topics freely. Turn it off with status_save auto_label=false. Never a target of the system's notices."`
+		RoleID        int64    `json:"role_id,omitempty" jsonschema:"set on a label the system keeps for a role (ids from role_list): it goes to exactly the role's active holders and is named after it. Never a target of the system's notices."`
 	}
 	labelListOut struct {
 		Labels  []labelOut                `json:"labels"`
@@ -45,7 +46,7 @@ type (
 	notificationsIn struct {
 		Notice   string  `json:"notice" jsonschema:"the kind of notice: applications, consent or modules"`
 		To       string  `json:"to" jsonschema:"off, admins (privately to every active admin) or labels"`
-		LabelIDs []int64 `json:"label_ids,omitempty" jsonschema:"the labels whose chats, topics and people get it; required for to=labels"`
+		LabelIDs []int64 `json:"label_ids,omitempty" jsonschema:"the labels whose chats, topics and people get it; required for to=labels. Not a label with status_id or role_id (refused: kept_label), since whoever gives the role or changes a residency would choose who gets the notices"`
 	}
 	topicOut struct {
 		ID       int64   `json:"id"`
@@ -270,6 +271,9 @@ func (t tools) addLabels(s *mcp.Server) {
 				Users: len(v.Users), UsedByNotices: v.UsedByNotices}
 			if l.UsedByNotices == nil {
 				l.UsedByNotices = []string{}
+			}
+			if v.RoleID != nil {
+				l.RoleID = *v.RoleID
 			}
 			if v.StatusID != nil {
 				l.StatusID = *v.StatusID

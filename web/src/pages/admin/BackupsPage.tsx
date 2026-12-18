@@ -629,13 +629,17 @@ function TelegramSection({ st, onKeyTab }: { st: BackupStatus; onKeyTab(): void 
       <SimpleGrid cols={{ base: 1, sm: 2 }} maw={560}>
         <LabelSelect label={t('admin.backups.telegram.label')} description={t('admin.backups.telegram.labelHint')}
           placeholder={t('admin.backups.telegram.none')} value={labelId === 0 ? null : labelId}
-          onChange={(v) => setLabelId(v ?? 0)} error={fields.telegramLabelId} />
+          onChange={(v) => setLabelId(v ?? 0)} error={fields.telegramLabelId} ordinary />
         <Select label={t('admin.backups.telegram.every')} allowDeselect={false} value={every} disabled={labelId === 0}
           data={(['backup', 'day', 'week'] as const).map((v) => ({ value: v, label: t(`admin.backups.telegram.every${v}`) }))}
           onChange={(v) => v && setEvery(v as BackupSettings['telegramEvery'])} error={fields.telegramEvery} />
       </SimpleGrid>
       {on && st.telegram && !dirty && (
-        st.telegram.places > 0 ? (
+        st.telegram.kept ? (
+          <Alert color="orange" variant="light" data-testid="backup-label-kept">
+            {t('admin.backups.telegram.kept')}
+          </Alert>
+        ) : st.telegram.places > 0 ? (
           <Text size="sm">{t('admin.backups.telegram.places', { count: st.telegram.places })}</Text>
         ) : (
           <Alert color="orange" variant="light">

@@ -40,6 +40,9 @@ func (b *BackupFiles) Places(ctx context.Context, labelID int64) (int, error) {
 // once per place. It returns how many places got it; the error lists the
 // places that did not.
 func (b *BackupFiles) Send(ctx context.Context, labelID int64, name string, size int64, open func() (io.ReadCloser, error)) (int, error) {
+	if err := b.mayGo(ctx, labelID); err != nil {
+		return 0, err
+	}
 	dests, err := b.N.resolve(ctx, labelID)
 	if err != nil {
 		return 0, err
@@ -62,6 +65,23 @@ func (b *BackupFiles) Send(ctx context.Context, labelID int64, name string, size
 		return sent, fmt.Errorf("%d of %d places did not get the file: %w", len(errs), len(dests), errors.Join(errs...))
 	}
 	return sent, nil
+}
+
+// ErrBackupLabelManaged: the backup label is one the system keeps for a role or a residency status, saved before
+// #426. Files do not go there until an admin chooses an ordinary label.
+var ErrBackupLabelManaged = errors.New("the backup label is kept for a role or a residency status; choose an ordinary label")
+
+// mayGo refuses a label kept for a role or a residency status: whoever may give the role or change the residency
+// would choose who gets the backups (#426).
+func (b *BackupFiles) mayGo(ctx context.Context, labelID int64) error {
+	l, err := b.N.R.Labels.Get(ctx, labelID)
+	if err != nil {
+		return err
+	}
+	if l.Managed() {
+		return ErrBackupLabelManaged
+	}
+	return nil
 }
 
 func placeName(d destination) string {

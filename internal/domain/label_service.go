@@ -380,3 +380,42 @@ func checkLabelIDs(ctx context.Context, r Repos, field string, ids []int64) ([]i
 	}
 	return out, nil
 }
+
+// checkTargetLabelIDs is checkLabelIDs for where backups and the core's notices go: a label the system keeps for a
+// role or a residency status is refused ("kept_label"). Whoever may give a role or change a residency changes its
+// people, and the label guard (mayLabel) never sees that, so such a label would let them route backups or notices
+// to anyone (#426).
+func checkTargetLabelIDs(ctx context.Context, r Repos, field string, ids []int64) ([]int64, error) {
+	out, err := checkLabelIDs(ctx, r, field, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range out {
+		l, err := r.Labels.Get(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if l.Managed() {
+			return nil, &ValidationError{Fields: map[string]string{field: "kept_label"}}
+		}
+	}
+	return out, nil
+}
+
+// ordinaryLabels drops the labels the system keeps for roles and statuses, and gone ones, from ids: settings saved
+// before #426 may still name them, and nothing is sent there.
+func ordinaryLabels(ctx context.Context, r Repos, ids []int64) ([]int64, error) {
+	out := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		l, err := r.Labels.Get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		if !l.Managed() {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}

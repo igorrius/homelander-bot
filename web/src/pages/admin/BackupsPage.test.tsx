@@ -150,7 +150,7 @@ describe('BackupsPage', () => {
       ...adminRoutes,
       'GET /admin/backup': { body: ok },
       'PUT /admin/backup/settings': (req) => ({
-        body: { ...ok, settings: req.body, telegram: { labelId: 2, labelName: 'journal', places: 1 } },
+        body: { ...ok, settings: req.body, telegram: { labelId: 2, labelName: 'journal', places: 1, kept: false } },
       }),
     })
     const { user } = renderApp('/admin/backups?tab=storage')
@@ -164,11 +164,19 @@ describe('BackupsPage', () => {
   })
 
   it('warns when the Telegram label reaches nobody or there is no key', async () => {
-    const body = status({ telegram: { labelId: 1, labelName: 'residents', places: 0 } }, { telegramLabelId: 1 })
+    const body = status({ telegram: { labelId: 1, labelName: 'residents', places: 0, kept: false } }, { telegramLabelId: 1 })
     mockApi({ ...adminRoutes, 'GET /admin/backup': { body } })
     renderApp('/admin/backups?tab=storage')
     expect(await screen.findByText(uk.admin.backups.telegram.noPlaces)).toBeInTheDocument()
     expect(screen.getByText(uk.admin.backups.telegram.needsKey)).toBeInTheDocument()
+  })
+
+  it('warns that a role or status label saved before gets no backups', async () => {
+    const body = status({ telegram: { labelId: 1, labelName: 'Правління', places: 0, kept: true } }, { telegramLabelId: 1 })
+    mockApi({ ...adminRoutes, 'GET /admin/backup': { body } })
+    renderApp('/admin/backups?tab=storage')
+    expect(await screen.findByTestId('backup-label-kept')).toHaveTextContent(uk.admin.backups.telegram.kept)
+    expect(screen.queryByText(uk.admin.backups.telegram.noPlaces)).toBeNull()
   })
 
   it('runs a backup now', async () => {

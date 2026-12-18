@@ -225,12 +225,14 @@ type labelDTO struct {
 	UsedByNotices []string `json:"usedByNotices"`
 	// StatusID is set on a label the system keeps for a residency status.
 	StatusID *int64 `json:"statusId"`
+	// RoleID is set on a label the system keeps for a role.
+	RoleID *int64 `json:"roleId"`
 }
 
 // toLabel converts a label view; userName names its users (nil when it has none).
 func toLabel(v domain.LabelView, userName func(id int64) string) labelDTO {
 	out := labelDTO{ID: v.ID, Name: v.Name, Description: v.Description, Targets: []labelTargetDTO{}, Users: []labelUserDTO{},
-		UsedByNotices: v.UsedByNotices, StatusID: v.StatusID}
+		UsedByNotices: v.UsedByNotices, StatusID: v.StatusID, RoleID: v.RoleID}
 	if out.UsedByNotices == nil {
 		out.UsedByNotices = []string{}
 	}

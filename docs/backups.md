@@ -123,6 +123,10 @@ The bot can send each encrypted backup as a file to Telegram. Nothing to set on 
   that label reaches. The best receiver is a separate label (say `backups`) on a private group of
   the owners, or on the owners themselves; a person gets the file only with a linked Telegram
   account.
+- The label must be an ordinary one. A label the system keeps for a role or a residency status
+  can't be chosen: whoever may give that role or change a residency would decide who gets the
+  whole database. If such a label was saved before 1.46, no files go there and the Storage tab
+  asks you to pick an ordinary label.
 - **Only encrypted backups are sent.** Without an encryption key, nothing goes to Telegram and the
   run is marked partly done.
 - How often: every backup, the first backup of a UTC day, or the first of a week (Monday to

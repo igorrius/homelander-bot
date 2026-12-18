@@ -94,4 +94,20 @@ describe('NotificationsPage', () => {
     renderApp('/admin/notifications')
     expect(await screen.findByRole('link', { name: new RegExp(uk.admin.nav.notifications) })).toHaveAttribute('href', '/admin/notifications')
   })
+
+  it('offers no role or status labels and warns about one saved before', async () => {
+    const board = { id: 4, name: 'Правління', description: '', targets: [{ type: 'user', id: 1 }], users: [], usedByNotices: ['applications'], roleId: 2 }
+    const owners = { id: 5, name: 'Власник', description: '', targets: [], users: [], usedByNotices: [], statusId: 1 }
+    mockApi({
+      ...routes({ applications: { to: 'labels', labelIds: [4] } }),
+      'GET /admin/labels': { body: [...labels, board, owners] },
+    })
+    const { user } = renderApp('/admin/notifications')
+    expect(await screen.findByTestId('notice-kept-applications')).toHaveTextContent(uk.admin.notifications.kept)
+    await user.click(option('consent', 'labels'))
+    await user.click(screen.getByTestId('notice-labels-consent'))
+    expect(await screen.findByRole('option', { name: 'journal' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Правління' })).toBeNull()
+    expect(screen.queryByRole('option', { name: 'Власник' })).toBeNull()
+  })
 })

@@ -7,7 +7,7 @@ import { ApiError } from '../../api/client'
 import { noticeKinds, type NoticeKind, type NoticeRoute, type NotificationSettings } from '../../api/types'
 import { LabelMultiSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
-import { reachesSomeone } from '../../lib/chats'
+import { keptLabel, reachesSomeone } from '../../lib/chats'
 import { errorText } from '../../lib/errors'
 
 const same = (a: NoticeRoute, b: NoticeRoute) => a.to === b.to && (a.to !== 'labels' || a.labelIds.join() === b.labelIds.join())
@@ -19,7 +19,9 @@ function RouteField({ kind, value, onChange, error }: { kind: NoticeKind; value:
   const chats = useChats()
   const chosen = (labels.data ?? []).filter((l) => value.labelIds.includes(l.id))
   const nowhere = value.to === 'labels' && chosen.length > 0 && chats.data !== undefined && !chosen.some((l) => reachesSomeone(l, chats.data))
-  const labelError = error === 'required' ? t('admin.notifications.labelsRequired') : error ? t('admin.notifications.labelsInvalid') : undefined
+  const kept = value.to === 'labels' && chosen.some(keptLabel)
+  const labelError = error === 'required' ? t('admin.notifications.labelsRequired')
+    : error === 'kept_label' ? t('validation.kept_label') : error ? t('admin.notifications.labelsInvalid') : undefined
   return (
     <Stack gap="xs">
       <Input.Wrapper label={t(`admin.notifications.kinds.${kind}.title`)} description={t(`admin.notifications.kinds.${kind}.hint`)}
@@ -32,8 +34,9 @@ function RouteField({ kind, value, onChange, error }: { kind: NoticeKind; value:
       </Input.Wrapper>
       {value.to === 'labels' && (
         <LabelMultiSelect label={t('admin.notifications.labels')} value={value.labelIds} onChange={(ids) => onChange({ ...value, labelIds: ids })}
-          error={labelError} data-testid={`notice-labels-${kind}`} />
+          error={labelError} data-testid={`notice-labels-${kind}`} ordinary />
       )}
+      {kept && <Alert color="orange" p="xs" data-testid={`notice-kept-${kind}`}>{t('admin.notifications.kept')}</Alert>}
       {nowhere && <Alert color="orange" p="xs">{t('admin.notifications.noChat')}</Alert>}
     </Stack>
   )
