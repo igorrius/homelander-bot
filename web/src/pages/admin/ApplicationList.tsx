@@ -1,10 +1,11 @@
-import { Anchor, Badge, Button, Checkbox, Group, Paper, Stack, Text, Tooltip } from '@mantine/core'
-import { IconArrowBackUp, IconBan, IconCheck, IconListCheck, IconMessage, IconX } from '@tabler/icons-react'
+import { Anchor, Badge, Button, Checkbox, Group, Menu, Paper, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core'
+import { IconArrowBackUp, IconBan, IconCheck, IconChevronDown, IconListCheck, IconMessage, IconX } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { useUserAction } from '../../api/admin'
-import type { AdminUser } from '../../api/types'
+import { useSetApplicationStatus, useStatuses, useUserAction } from '../../api/admin'
+import type { AdminUser, Residency } from '../../api/types'
 import { errorText } from '../../lib/errors'
+import { useLocalized } from '../../lib/localized'
 import { formatDate, formatDateTime, fullName } from '../../lib/format'
 import { premisePlace } from '../../lib/premises'
 import { RejectApplicationButton } from './RejectApplicationButton'
@@ -19,6 +20,41 @@ function ListHint({ hint }: { hint: AdminUser['listHint'] }) {
         {t(`admin.applications.listHint.${hint}`)}
       </Badge>
     </Tooltip>
+  )
+}
+
+/**
+ * The relation to the premise the applicant claimed (owner, tenant, ...), as a badge that opens the statuses to pick
+ * another before approving.
+ */
+function StatusPicker({ r }: { r: Residency }) {
+  const { t } = useTranslation()
+  const text = useLocalized()
+  const statuses = useStatuses()
+  const set = useSetApplicationStatus()
+  const name = text(r.statusNames)
+  const choices = (statuses.data ?? []).filter((s) => !s.archived || s.id === r.statusId)
+  return (
+    <>
+      <Menu position="bottom-start" withinPortal>
+        <Menu.Target>
+          <UnstyledButton aria-label={t('admin.applications.status', { status: name })} disabled={set.isPending} data-testid="application-status">
+            <Badge variant="light" color="gray" tt="none" style={{ cursor: 'pointer' }} rightSection={<IconChevronDown size={12} />}>
+              {name}
+            </Badge>
+          </UnstyledButton>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {choices.map((s) => (
+            <Menu.Item key={s.id} leftSection={s.id === r.statusId ? <IconCheck size={14} /> : <span style={{ width: 14 }} />}
+              onClick={() => s.id !== r.statusId && set.mutate({ residencyId: r.id, statusId: s.id })}>
+              {text(s.names) || s.code}
+            </Menu.Item>
+          ))}
+        </Menu.Dropdown>
+      </Menu>
+      {set.error && <Text span c="red" size="xs">{errorText(t, set.error)}</Text>}
+    </>
   )
 }
 
@@ -53,9 +89,12 @@ function Item({ u, selected, onSelect }: { u: AdminUser; selected?: boolean; onS
             </Group>
             <Group gap="xs" c="dimmed" fz="sm" wrap="wrap">
               <Text span inherit>{u.phone}</Text>
-              {u.residencies.length > 0 && (
-                <Text span inherit>{u.residencies.map((r) => premisePlace(t, r)).join('; ')}</Text>
-              )}
+              {u.residencies.map((r) => (
+                <Group key={r.id} gap={6} wrap="nowrap">
+                  <Text span inherit>{premisePlace(t, r)}</Text>
+                  <StatusPicker r={r} />
+                </Group>
+              ))}
               <Text span inherit>{formatDateTime(u.createdAt, i18n.language)}</Text>
             </Group>
             {u.applicationNote && (

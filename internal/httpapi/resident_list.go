@@ -18,6 +18,7 @@ func registerResidentList(h handlerCtx, routes map[string]adminRoute) {
 	routes["GET /api/v1/admin/applications/settings"] = adminRoute{domain.PermApplicationsReview, h.applicationSettings}
 	routes["PUT /api/v1/admin/applications/settings"] = adminRoute{domain.PermApplicationsReview, h.saveApplicationSettings}
 	routes["POST /api/v1/admin/applications/approve"] = adminRoute{domain.PermApplicationsReview, h.approveApplications}
+	routes["PUT /api/v1/admin/applications/residencies/{id}/status"] = adminRoute{domain.PermApplicationsReview, h.setApplicationStatus}
 }
 
 type listPremiseDTO struct {

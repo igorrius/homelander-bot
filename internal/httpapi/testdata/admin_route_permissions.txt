@@ -325,6 +325,7 @@ POST /api/v1/admin/users/{id}/move-out → people.manage
 POST /api/v1/admin/users/{id}/reject → applications.review
 POST /api/v1/admin/users/{id}/residencies → people.manage
 POST /api/v1/admin/users/{id}/roles → roles.assign
+PUT /api/v1/admin/applications/residencies/{id}/status → applications.review
 PUT /api/v1/admin/applications/settings → applications.review
 PUT /api/v1/admin/backup/documents-encryption → backups.manage
 PUT /api/v1/admin/backup/settings → backups.manage

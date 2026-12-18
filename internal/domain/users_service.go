@@ -1195,6 +1195,41 @@ func (s *UserService) UpdateResidency(ctx context.Context, r Residency, actor Ac
 	})
 }
 
+// SetApplicationStatus changes the residency status (owner, tenant, ...) an applicant claimed for one premise, while
+// their application waits for review: an approval with a correction. It needs only the right to review
+// applications; once the person is approved, the status changes through the residency like any other.
+func (s *UserService) SetApplicationStatus(ctx context.Context, residencyID, statusID int64, actor Actor) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		r, err := s.R.Residencies.Get(ctx, residencyID)
+		if err != nil {
+			return err
+		}
+		u, err := s.R.Users.Get(ctx, r.UserID)
+		if err != nil {
+			return err
+		}
+		if u.Status != StatusPendingApproval {
+			return ErrConflict
+		}
+		if err := s.notOwnResidency(ctx, actor, r.UserID); err != nil {
+			return err
+		}
+		if r.StatusID == statusID {
+			return nil
+		}
+		from := r.StatusID
+		r.StatusID = statusID
+		if err := s.saveResidency(ctx, &r, false); err != nil {
+			return err
+		}
+		if err := SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
+			return err
+		}
+		return s.audit(ctx, actor, ActUserUpdated, UserTarget(r.UserID),
+			map[string]any{"residencyUpdated": r.ID, "statusFrom": from, "statusTo": statusID})
+	})
+}
+
 // RemoveResidency deletes a residency. Only an Administrator removes one of their own.
 func (s *UserService) RemoveResidency(ctx context.Context, id int64, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
