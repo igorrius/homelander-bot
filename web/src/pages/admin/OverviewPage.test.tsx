@@ -39,7 +39,7 @@ describe('OverviewPage', () => {
     mockApi({
       ...adminRoutes,
       'GET /admin/summary': {
-        body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, newChats: 1, pendingProperty: 0, openAppeals: 2, pendingContributions: 0, pendingProposals: 3, pausedModules: 1 },
+        body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, newChats: 1, pendingProperty: 0, openAppeals: 2, pendingContributions: 0, pendingProposals: 3, agentSiteDrafts: 4, agentPageDrafts: 5, pausedModules: 1 },
       },
     })
     renderApp('/admin')
@@ -47,6 +47,8 @@ describe('OverviewPage', () => {
       [uk.admin.overview.attention.chats, '/admin/chats', '1'],
       [uk.admin.overview.attention.appeals, '/admin/modules/penalties', '2'],
       [uk.admin.overview.attention.proposals, '/admin/proposals', '3'],
+      [uk.admin.overview.attention.siteDrafts, '/admin/site', '4'],
+      [uk.admin.overview.attention.pageDrafts, '/admin/modules/pages', '5'],
       [uk.admin.overview.attention.paused, '/admin/modules', '1'],
     ]
     for (const [label, href, n] of rows) {

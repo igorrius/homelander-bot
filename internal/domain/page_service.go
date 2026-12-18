@@ -175,6 +175,18 @@ func checkNote(note string) (string, error) {
 // List returns every version, newest first.
 func (s *PageService) List(ctx context.Context) ([]PageVersion, error) { return s.R.Pages.List(ctx) }
 
+// AgentDrafts counts the drafts an AI agent wrote through MCP: they wait for an admin to publish or delete them.
+func (s *PageService) AgentDrafts(ctx context.Context) (int, error) {
+	vs, err := s.R.Pages.List(ctx)
+	n := 0
+	for _, v := range vs {
+		if v.Status == PageDraft && v.CreatedVia != "" {
+			n++
+		}
+	}
+	return n, err
+}
+
 // Get returns one version with its file list.
 func (s *PageService) Get(ctx context.Context, id int64) (PageVersion, error) {
 	return s.R.Pages.Get(ctx, id)

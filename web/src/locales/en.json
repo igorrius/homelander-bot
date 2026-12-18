@@ -663,6 +663,8 @@
         "appeals": "Penalty appeals",
         "contributions": "Project contributions to confirm",
         "proposals": "AI agent proposals",
+        "siteDrafts": "Site drafts from AI agents",
+        "pageDrafts": "Page drafts from AI agents",
         "paused": "Modules paused after errors"
       },
       "community": {

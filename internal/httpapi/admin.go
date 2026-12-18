@@ -223,6 +223,20 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Site versions and simple page drafts AI agents wrote: only an admin publishes them.
+	out["agentSiteDrafts"], out["agentPageDrafts"] = 0, 0
+	if h.api.Pages != nil {
+		if out["agentSiteDrafts"], err = h.api.Pages.AgentDrafts(r.Context()); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
+	if h.api.SimplePages != nil {
+		if out["agentPageDrafts"], err = h.api.SimplePages.AgentDrafts(r.Context()); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	// Appeals against penalties that wait for a decision (0 while the module is off).
 	out["openAppeals"] = 0
 	if h.api.Penalties != nil {
