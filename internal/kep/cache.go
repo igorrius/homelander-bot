@@ -36,7 +36,7 @@ func (c *diskCache) read(kind, key string) ([]byte, time.Time, bool) {
 	if err != nil || st.Size() > maxCRL {
 		return nil, time.Time{}, false
 	}
-	b, err := os.ReadFile(p)
+	b, err := os.ReadFile(p) //nolint:gosec // G304: the name is a hash in our own cache folder
 	if err != nil {
 		return nil, time.Time{}, false
 	}
@@ -110,7 +110,10 @@ func crlNextUpdate(der []byte) (time.Time, bool) {
 	if tbs.PeekASN1Tag(cbasn1.INTEGER) && !tbs.SkipASN1(cbasn1.INTEGER) { // version
 		return time.Time{}, false
 	}
-	if !tbs.SkipASN1(cbasn1.SEQUENCE) || !tbs.SkipASN1(cbasn1.SEQUENCE) { // signature, issuer
+	if !tbs.SkipASN1(cbasn1.SEQUENCE) { // signature
+		return time.Time{}, false
+	}
+	if !tbs.SkipASN1(cbasn1.SEQUENCE) { // issuer
 		return time.Time{}, false
 	}
 	var this time.Time

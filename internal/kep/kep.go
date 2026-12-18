@@ -400,12 +400,13 @@ func (l *Lazy) acquire(ctx context.Context) (*Verifier, func(), error) {
 		if err := v.loadTrustList(ctx); err != nil {
 			l.opt.Log.Warn("kep: trusted list not loaded", "err", err)
 		}
-		bg, stop := context.WithCancel(l.ctx)
+		// The engine's background work outlives the check that started it: it is bound to the server's context.
+		bg, stop := context.WithCancel(l.ctx) //nolint:gosec // G118: deliberately not the request's context
 		l.v, l.stop = v, stop
 		l.starts++
-		go v.keepFresh(bg)
+		go v.keepFresh(bg) //nolint:gosec // G118: bound to the server, not the request
 		if l.opt.Idle > 0 {
-			go l.sleepWhenIdle(bg, v)
+			go l.sleepWhenIdle(bg, v) //nolint:gosec // G118: bound to the server, not the request
 		}
 	}
 	l.busy++
