@@ -51,7 +51,7 @@ function AddRequest({ p, onDone }: { p: Project; onDone(): void }) {
   const list = useBoardRequests(q ? { q, open: true, limit: 20 } : { open: true, limit: 50 })
   const catalog = useRequestCatalog()
   const link = useLinkRequests()
-  const linked = new Set((p.requests.items ?? []).map((r) => r.id))
+  const linked = new Set((p.requests?.items ?? []).map((r) => r.id))
   const items = (list.data?.items ?? []).filter((r) => !linked.has(r.id) && !r.duplicateOf && !isFinal(processOf(catalog.data, r), r.state))
   return (
     <Stack gap="xs">
@@ -68,7 +68,7 @@ function AddRequest({ p, onDone }: { p: Project; onDone(): void }) {
 export function LinkedRequestsCard({ p }: { p: Project }) {
   const { t } = useTranslation()
   const [adding, setAdding] = useState(false)
-  const items = p.requests.items
+  const items = p.requests?.items
   if (!items) return null
   const stageTitle = (id: number | null) => (id ? p.stages.find((s) => s.id === id)?.title : undefined)
   return (

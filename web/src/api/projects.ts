@@ -307,7 +307,7 @@ export interface Project {
   }
   myPerms: ProjectPerms
   /** Residents' requests done in this project (#459): everyone sees the count, only those who work requests the list. */
-  requests: { count: number; items?: LinkedRequest[] }
+  requests?: { count: number; items?: LinkedRequest[] }
   /** The collection "I contributed" goes to; title '' for the project's own; null when none is open. */
   openCollection: { stageId: number; title: string; target: number | null; suggest: SuggestMode } | null
   mine: ProjectHome[]

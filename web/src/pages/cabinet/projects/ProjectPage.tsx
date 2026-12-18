@@ -48,7 +48,7 @@ function Loaded({ project: p }: { project: Project }) {
         <Text size="sm" c="dimmed">
           {[t('projects.forWhom', { scope: p.scopeText }), planned && t('projects.dates.planned', { dates: planned }),
             p.actualEnd && t('projects.dates.finished', { date: day(p.actualEnd) }),
-            p.requests.count > 0 && t('projects.requests.count', { count: p.requests.count })].filter(Boolean).join(' · ')}
+            (p.requests?.count ?? 0) > 0 && t('projects.requests.count', { count: p.requests?.count })].filter(Boolean).join(' · ')}
         </Text>
         {(p.can.manage || p.report) && (
           <Group align="flex-start">
