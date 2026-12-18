@@ -67,8 +67,8 @@ func (b *BackupFiles) Send(ctx context.Context, labelID int64, name string, size
 	return sent, nil
 }
 
-// ErrBackupLabelManaged: the backup label is one the system keeps for a role or a residency status, saved before
-// #426. Files do not go there until an admin chooses an ordinary label.
+// ErrBackupLabelManaged says the backup label is one the system keeps for a role or a residency status, saved
+// before #426. Files do not go there until an admin chooses an ordinary label.
 var ErrBackupLabelManaged = errors.New("the backup label is kept for a role or a residency status; choose an ordinary label")
 
 // mayGo refuses a label kept for a role or a residency status: whoever may give the role or change the residency
