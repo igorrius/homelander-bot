@@ -499,6 +499,8 @@ export interface Label {
   usedByNotices: NoticeKind[]
   /** Set on a label the system keeps for a residency status: its people and name follow the status. */
   statusId?: number | null
+  /** Set on a label the system keeps for a role: its people follow the role. */
+  roleId?: number | null
 }
 
 /** The kinds of the system's own notices, in the order the settings show them. */

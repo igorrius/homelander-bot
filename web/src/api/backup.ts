@@ -47,7 +47,7 @@ export type BackupStatus = {
   /** null: no S3 storage is set up. */
   s3: BackupS3 | null
   /** The label backup files go to and how many places it reaches; null: none. */
-  telegram: { labelId: number; labelName: string; places: number } | null
+  telegram: { labelId: number; labelName: string; places: number; kept: boolean } | null
   /** BACKUP_DISABLED: nothing runs on schedule. */
   disabledByEnv: boolean
   runs: BackupRun[]

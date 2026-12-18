@@ -31,3 +31,6 @@ export function labelPlaces(t: TFunction, l: Label, chats: Chat[]): string[] {
     return `#${tg.id}`
   })
 }
+
+/** Whether the system keeps the label's people for a role or a residency status (#426). */
+export const keptLabel = (l: Pick<Label, 'statusId' | 'roleId'>) => (l.statusId ?? null) !== null || (l.roleId ?? null) !== null

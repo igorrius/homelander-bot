@@ -37,6 +37,8 @@ type backupTelegramDTO struct {
 	LabelID   int64  `json:"labelId"`
 	LabelName string `json:"labelName"`
 	Places    int    `json:"places"`
+	// Kept: the label is kept for a role or a residency status, so files do not go there (#426).
+	Kept bool `json:"kept"`
 }
 
 // backupS3DTO is the S3 storage set up in the environment; the keys are never
@@ -130,7 +132,8 @@ func (h handlerCtx) getBackup(w http.ResponseWriter, r *http.Request) {
 		out.S3 = &backupS3DTO{Endpoint: st.S3.Endpoint, Region: st.S3.Region, Bucket: st.S3.Bucket, Prefix: st.S3.Prefix, KeysSet: true}
 	}
 	if st.TelegramLabel != nil {
-		out.Telegram = &backupTelegramDTO{LabelID: st.TelegramLabel.ID, LabelName: st.TelegramLabel.Name, Places: st.TelegramPlaces}
+		out.Telegram = &backupTelegramDTO{LabelID: st.TelegramLabel.ID, LabelName: st.TelegramLabel.Name, Places: st.TelegramPlaces,
+			Kept: st.TelegramLabel.Managed()}
 	}
 	if st.LastOK != nil {
 		out.LastSuccessAt = &st.LastOK.StartedAt

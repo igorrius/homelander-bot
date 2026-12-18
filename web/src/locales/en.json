@@ -801,6 +801,7 @@
       "labelsRequired": "Choose at least one label.",
       "labelsInvalid": "This label is gone.",
       "noChat": "These labels lead to no accepted chat and no person with the bot yet, so the notices will go nowhere.",
+      "kept": "Labels of roles and residency statuses get no notices: whoever may give the role or change a residency changes their people. Choose an ordinary label; until there is one, notices go to every admin.",
       "accessNote": "Notices about new admin, operator or AI agent rights always go to every admin, so a hijacked account can't hand out access unseen."
     },
     "data": {
@@ -1173,6 +1174,7 @@
         "everyweek": "Once a week",
         "places": "Receivers now: {{count}}",
         "noPlaces": "The label reaches nobody yet. Add it to a group on the Chats page or to a person on their card.",
+        "kept": "This is a role's or a residency status's label, so backups are not sent here: whoever may give the role or change a residency changes its people. Choose an ordinary label.",
         "needsKey": "Only encrypted backups go to Telegram. Create an encryption key, or no files will be sent.",
         "limit": "Telegram takes files up to 50 MB; a bigger backup is not sent there, use S3 for it.",
         "lastFile": "Last file in Telegram"
@@ -3321,6 +3323,7 @@
     "miniapp_invalid": "Open this form again from the bot."
   },
   "validation": {
+    "kept_label": "A role's or status's label: choose an ordinary label",
     "required": "Required",
     "invalid": "Invalid value",
     "too_long": "Too long",

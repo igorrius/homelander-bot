@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useChats, useLabels } from '../api/chats'
 import type { Chat, Label } from '../api/types'
-import { reachesSomeone } from '../lib/chats'
+import { keptLabel, reachesSomeone } from '../lib/chats'
 
 /**
  * The one way to choose labels: LabelSelect for one, LabelMultiSelect for several. A message sent to a label reaches
@@ -12,7 +12,7 @@ import { reachesSomeone } from '../lib/chats'
  */
 
 /** A label to offer: the admin list's labels, or just id and name where the user is not an admin (projects). */
-export type LabelOption = Pick<Label, 'id' | 'name'> & Partial<Pick<Label, 'description' | 'targets' | 'users'>>
+export type LabelOption = Pick<Label, 'id' | 'name'> & Partial<Pick<Label, 'description' | 'targets' | 'users' | 'statusId' | 'roleId'>>
 
 interface PickerBase {
   label?: ReactNode
@@ -29,6 +29,12 @@ interface PickerBase {
   labels?: LabelOption[]
   /** Offer only labels that reach someone now (a chosen one stays, so it can be removed). Admin list only. */
   reaching?: boolean
+  /**
+   * Offer only labels whose people an admin hangs by hand, not those kept for a role or a residency status (a chosen
+   * one stays, so it can be removed): for backups and the system's notices, which whoever gives the role or changes
+   * the residency must not steer.
+   */
+  ordinary?: boolean
 }
 
 export interface LabelMultiSelectProps extends PickerBase {
@@ -59,14 +65,15 @@ function reachOf(l: LabelOption, chats: Chat[]): Reach | null {
 }
 
 /** The labels to offer and what each reaches; given labels are used as they are, without asking the admin API. */
-function useOptions(given: LabelOption[] | undefined, reaching: boolean, chosen: number[]) {
+function useOptions(given: LabelOption[] | undefined, reaching: boolean, chosen: number[], ordinary = false) {
   const admin = given === undefined
   const labels = useLabels(admin)
   const all: LabelOption[] = given ?? labels.data ?? []
   // Given admin labels (with targets) still get their reach; a non-admin's labels never ask for chats.
   const chats = useChats(admin || all.some((l) => l.targets !== undefined))
   const chatList = chats.data
-  const offered = reaching && chatList ? all.filter((l) => !l.targets || reachesSomeone(l as Label, chatList) || chosen.includes(l.id)) : all
+  const allowed = ordinary ? all.filter((l) => !keptLabel(l) || chosen.includes(l.id)) : all
+  const offered = reaching && chatList ? allowed.filter((l) => !l.targets || reachesSomeone(l as Label, chatList) || chosen.includes(l.id)) : allowed
   const reach = new Map<string, Reach | null>()
   for (const l of offered) reach.set(String(l.id), chatList ? reachOf(l, chatList) : null)
   const data: ComboboxItem[] = offered.map((l) => ({ value: String(l.id), label: l.name }))
@@ -107,7 +114,7 @@ function common(p: PickerBase) {
 /** Several labels. */
 export function LabelMultiSelect(p: LabelMultiSelectProps) {
   const { t } = useTranslation()
-  const o = useOptions(p.labels, !!p.reaching, p.value)
+  const o = useOptions(p.labels, !!p.reaching, p.value, p.ordinary)
   const renderOption = useRenderOption(o.reach, o.descriptions)
   return (
     <MultiSelect {...common(p)} clearable={!p.disabled} data={o.data} value={p.value.map(String)} renderOption={renderOption}
@@ -119,7 +126,7 @@ export function LabelMultiSelect(p: LabelMultiSelectProps) {
 /** One label, or none when clearable. */
 export function LabelSelect(p: LabelSelectProps) {
   const { t } = useTranslation()
-  const o = useOptions(p.labels, !!p.reaching, p.value === null ? [] : [p.value])
+  const o = useOptions(p.labels, !!p.reaching, p.value === null ? [] : [p.value], p.ordinary)
   const renderOption = useRenderOption(o.reach, o.descriptions)
   const clearable = p.clearable ?? true
   return (

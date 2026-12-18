@@ -143,6 +143,11 @@ accepted chat, topic and person with the bot carrying any of the chosen labels).
 | **Module problems** | a module was paused after errors, or one of its actions keeps failing | every admin |
 | **Data erase requests** | someone asked in their cabinet to have their data erased; a link to the person's card ([when someone moves out](people.md#moved-out)) | every admin |
 
+Only ordinary labels can be chosen, not the labels the system keeps for roles and residency
+statuses: whoever may give a role or change a residency changes those labels' people, and would so
+decide who reads the notices. A route saved earlier with such a label skips it, and if no other
+label is left the notices go to every admin; the page says so until you change it.
+
 The page warns when the chosen labels reach no accepted chat or person. Deleting a label takes it
 out of these settings; a kind left without labels goes to nobody. Notices that someone got or lost
 Administrator or AI agent rights always go to every admin and can't be routed elsewhere: a hijacked

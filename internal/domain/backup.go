@@ -260,7 +260,8 @@ func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
 		}
 		if err == nil {
 			st.TelegramLabel = &l
-			if s.Files != nil {
+			// A label kept for a role or a status (saved before #426) gets no files: it reaches nobody.
+			if s.Files != nil && !l.Managed() {
 				if st.TelegramPlaces, err = s.Files.Places(ctx, id); err != nil {
 					return st, err
 				}
@@ -336,10 +337,13 @@ func (s *BackupService) SaveSettings(ctx context.Context, in BackupSettings, a A
 		v.add("telegramEvery", "invalid")
 	}
 	if in.TelegramLabelID != 0 {
-		if _, err := s.R.Labels.Get(ctx, in.TelegramLabelID); errors.Is(err, ErrNotFound) {
+		if l, err := s.R.Labels.Get(ctx, in.TelegramLabelID); errors.Is(err, ErrNotFound) {
 			v.add("telegramLabelId", "not_found")
 		} else if err != nil {
 			return err
+		} else if l.Managed() {
+			// Whoever may give the role or change the residency would choose who gets the backups (#426).
+			v.add("telegramLabelId", "kept_label")
 		}
 	}
 	if err := v.err(); err != nil {

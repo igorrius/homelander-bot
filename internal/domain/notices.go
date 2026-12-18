@@ -130,7 +130,20 @@ func (n *Notifier) Notice(ctx context.Context, kind string, build func(locale st
 	if n.DefaultLocale != nil {
 		def = n.DefaultLocale(ctx)
 	}
-	switch r := st.Route(kind); r.To {
+	r := st.Route(kind)
+	if r.To == NoticeToLabels {
+		// A route saved before #426 may name labels kept for roles or statuses: those get nothing, and a route left
+		// with none goes to the admins, so the notice is not lost.
+		ids, err := ordinaryLabels(ctx, n.R, r.LabelIDs)
+		if err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			r.To = NoticeToAdmins
+		}
+		r.LabelIDs = ids
+	}
+	switch r.To {
 	case NoticeToAdmins:
 		active := StatusActive
 		admins, _, err := n.R.Users.List(ctx, UserFilter{RoleKey: RoleKeyAdmin, Status: &active})
@@ -174,7 +187,7 @@ func checkNotificationSettings(ctx context.Context, r Repos, n NotificationSetti
 		case NoticeToOff, NoticeToAdmins:
 			route.LabelIDs = []int64{}
 		case NoticeToLabels:
-			ids, err := checkLabelIDs(ctx, r, field, route.LabelIDs)
+			ids, err := checkTargetLabelIDs(ctx, r, field, route.LabelIDs)
 			if err != nil {
 				return out, err
 			}
