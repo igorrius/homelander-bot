@@ -109,12 +109,8 @@ github.com/igorrius/promtop v0.6.0 h1:nI4epQh/oTdb5/fXJxna1ZKHpCrVT58utC0ke8LuZ8
 github.com/igorrius/promtop v0.6.0/go.mod h1:Q5WL6llHDfgLyNwHMuM7U2hLt1nGSfx52Wc8z78ZOYU=
 github.com/igorrius/qjs v0.1.2 h1:YP9gWQAg2Xq+lYp4IqYQoZyqzg0rRo62Nir/CNpej8o=
 github.com/igorrius/qjs v0.1.2/go.mod h1:yf3xC3dZrBpFzWN3+6ZIQWKmqYoFZrgkmHsfyqp64zY=
-github.com/igorrius/uapki-go v0.2.0 h1:Of2Bp8TGljT3rj0Exji4ozUrWCGGrOT+63y01CYLwG8=
-github.com/igorrius/uapki-go v0.2.0/go.mod h1:OyB/zsU+miCPykp2naX0L5s8fIscETxSD129X24wJUM=
-github.com/igorrius/uapki-go v0.2.1-0.20261220131025-b2466dc0359d h1:8QmD4hUkX+CJ+J+oadUi1uLk1/7U1VxP1UP3ixETV5s=
-github.com/igorrius/uapki-go v0.2.1-0.20261220131025-b2466dc0359d/go.mod h1:OyB/zsU+miCPykp2naX0L5s8fIscETxSD129X24wJUM=
-github.com/igorrius/uapki-go v0.2.1-0.20261220160440-be728aba92a2 h1:LK6pI32PTIBDS4nmmlrGmY2yYpz+K24XpXjyLcvtXR0=
-github.com/igorrius/uapki-go v0.2.1-0.20261220160440-be728aba92a2/go.mod h1:OyB/zsU+miCPykp2naX0L5s8fIscETxSD129X24wJUM=
+github.com/igorrius/uapki-go v0.3.0 h1:Gm7DtE/69OEHlfKBo1dxSouU/j9UXtj38b6sSwI+dfY=
+github.com/igorrius/uapki-go v0.3.0/go.mod h1:OyB/zsU+miCPykp2naX0L5s8fIscETxSD129X24wJUM=
 github.com/jonboulle/clockwork v0.5.0 h1:Hyh9A8u51kptdkR+cqRpT1EebBwTn1oK9YfGYbdFz6I=
 github.com/jonboulle/clockwork v0.5.0/go.mod h1:3mZlmanh0g2NDKO5TWZVJAfofYk64M7XN3SzBPjZF60=
 github.com/klauspost/compress v1.21.0 h1:sGk6j2IOVftytfzKQhHFlCqk29knNsn5S4tp4k0vNGw=
