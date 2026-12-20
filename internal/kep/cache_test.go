@@ -11,6 +11,8 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -112,5 +114,36 @@ func TestLazySleepsWhenIdle(t *testing.T) {
 	}
 	if l.starts != 2 {
 		t.Fatalf("started %d times", l.starts)
+	}
+}
+
+func TestCachePrune(t *testing.T) {
+	dir := t.TempDir()
+	c := &diskCache{dir: dir, now: time.Now}
+	c.write("crl", "http://old", []byte("old"))
+	c.write("crl", "http://new", []byte("new"))
+	sub := filepath.Join(dir, "wasm", "wazero-v0")
+	if err := os.MkdirAll(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	stale := filepath.Join(sub, "code")
+	if err := os.WriteFile(stale, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-cacheMaxAge - time.Hour)
+	for _, p := range []string{c.path("crl", "http://old"), stale} {
+		if err := os.Chtimes(p, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.prune()
+	if _, _, ok := c.read("crl", "http://old"); ok {
+		t.Fatal("old list kept")
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Fatal("old compiled code kept")
+	}
+	if _, _, ok := c.read("crl", "http://new"); !ok {
+		t.Fatal("fresh list removed")
 	}
 }

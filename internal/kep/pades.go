@@ -456,6 +456,12 @@ func (v *Verifier) ReadSigner(ctx context.Context, signature, document []byte) (
 		}
 		signature, document = p.cms, p.signed
 	}
+	if d, content, ok := detach(signature); ok {
+		if !bytes.Equal(content, document) {
+			return domain.SignatureCheck{}, errors.New("kep: the signature holds another document")
+		}
+		signature = d
+	}
 	res, err := v.eng.Verify(ctx, uapki.VerifyRequest{Signature: signature, Content: document, Validation: uapki.Struct})
 	if err != nil {
 		return domain.SignatureCheck{}, fmt.Errorf("kep: %w", err)
