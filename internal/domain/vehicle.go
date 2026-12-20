@@ -10,6 +10,7 @@ import (
 
 	"github.com/igorrius/homelander-bot/internal/plate"
 	"github.com/igorrius/homelander-bot/internal/privacy"
+	"github.com/igorrius/homelander-bot/internal/ratelimit"
 )
 
 // VehiclesCode is the vehicles module: residents' cars and "call the owner" (epic #341).
@@ -103,6 +104,8 @@ type VehicleService struct {
 	// Events hands the core events about cars and calls (bus:vehicle.*) to the modules once the transaction is
 	// done; nil: none.
 	Events func(ctx context.Context, topic string, payload map[string]any)
+	// Limits bounds how many plates a person looks up (PlateLookupsPerHour); nil: no bound beyond the call limits.
+	Limits *ratelimit.Limiter
 	// dialogs are the bot's "call the owner" dialogs in progress, by messenger account.
 	dialogs dialogs
 }
