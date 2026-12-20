@@ -43,7 +43,8 @@ machine as small as a Raspberry Pi.
 - 🔐 **Personal data by consent.** Each purpose has its own consent text and a privacy policy made
   for you. When a text changes, the bot sends people the new one with an "I agree" button, and the
   admin overview shows who still has to agree. Residents see and download what the community keeps
-  about them.
+  about them, and can ask to have it erased. A resident who moves out is closed with their history
+  kept, and can come back with the same account.
 - 🏢 **Housing stock.** Every apartment, shop, parking place and storage room of every house, built
   from floor rules in minutes and corrected on a floor grid. Areas and rooms come from a spreadsheet
   with a preview before anything is saved; the site shows only counts and the total area.
@@ -51,7 +52,10 @@ machine as small as a Raspberry Pi.
   documents, each record checked by an admin against its papers, with the full history. Residents
   send their own papers from the cabinet and the bot tells them the result; they never see other
   owners. Scans are backed up one by one, encrypted. One click exports the register on any date with
-  its full history and every scan as a ZIP for an audit.
+  its full history and every scan as a ZIP for an audit. Owners and their records come in from a
+  spreadsheet or a register extract (a preview first; new records wait for a check against a scan).
+  Custom fields hold what your community tracks, such as a registry number; a tax number or a field
+  marked sensitive is stored encrypted and shown only on click, and every look is in the audit log.
 - 💬 **Chats and labels.** The bot tracks the groups, forums and topics it is in. Hang labels on
   them and on people, and send to a label, not to a chat ID: a message to a label reaches its chats,
   its topics and its people (privately). One label picker across the panel. New chats start muted.
@@ -89,13 +93,27 @@ machine as small as a Raspberry Pi.
   Owners answer **I'm coming** or send their phone, only to that caller; nobody answered, and the
   admins hear. Plates match however they are typed, in any country's format. A plate camera module can
   call owners too.
+- 🛠 **Requests.** A leak, a broken lift, a dark stairwell: residents file a request with photos in the
+  cabinet or with `/request` in the bot, and a dispatcher files the phone calls. Each category has its
+  team, which takes new requests with one tap or gets them assigned. The resident hears about every
+  step in the bot and can reply; receipts, estimates and notes stay in the team's closed part. Admins
+  draw each category's process as steps and moves, with conditions and approvals, in a visual editor.
+  Duplicates merge into one request, and requests fixed together go into a [project](docs/guide/projects.md)
+  that keeps their people posted.
+- ✍️ **Documents for signature.** Upload a PDF and choose who signs it, people or a label. Each
+  signer signs it with Diia.Signature or any qualified e-signature (КЕП) and uploads the file they get:
+  Diia's XAdES (`.asice`, `.xml`), CAdES (`.p7s`, `.asics`) or a signed PDF (PAdES). The server
+  checks every signature itself against Ukraine's trusted list with
+  [uapki-go](https://github.com/igorrius/uapki-go): the same PDF, a qualified certificate, not revoked,
+  the right person. Admins download the signed set and a copy with a stamp for each valid signature.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`. Your
   own site (from a zip or written by an AI agent) sits under Homelander's header or takes the whole
   window with a small sign-in widget; it loads in one response, switches pages without flashing,
   follows light and dark, and can put a signed-in resident's own entrance first.
 - 🧑‍💼 **Roles and access.** Rights come from roles: the built-in Administrator holds everything, and
-  menus show only what a person may use. Phones are masked for staff without the right to see
-  contacts, and every administrator is told in the bot when anyone gets access.
+  menus show only what a person may use. A person joins staff by a personal invitation link with
+  the roles already set. Phones are masked for staff without the right to see contacts, staff can keep
+  a private note on a person's card, and every administrator is told in the bot when anyone gets access.
 - 🧭 **Admin overview.** Where the panel opens: what waits for an admin (applications, chats,
   ownership checks, appeals, proposals, paused modules), setup warnings and the community at a glance.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data, set up the
@@ -176,10 +194,17 @@ in English and Ukrainian. Its source is the [`docs/`](docs) folder:
 
 - **Install and run:** [Docker](docs/deploy-docker.md), [Railway](docs/deploy-railway.md),
   [configuration](docs/configuration.md), [Telegram bot setup](docs/telegram-bot-setup.md)
-- **Admin guide:** [first steps](docs/guide/index.md), [people](docs/guide/people.md),
-  [chats](docs/guide/chats.md), [modules](docs/guide/modules.md),
-  [build a module with AI](docs/guide/build-a-module.md), [penalties](docs/guide/penalties.md),
-  [site](docs/guide/site.md), [cabinet](docs/guide/cabinet.md), [bot commands](docs/guide/bot-commands.md)
+- **Admin guide:** [first steps](docs/guide/index.md), [people and roles](docs/guide/people.md),
+  [housing stock](docs/guide/stock.md), [property](docs/guide/property.md), [chats](docs/guide/chats.md),
+  [from registration to the group](docs/guide/resident-group.md), [modules](docs/guide/modules.md),
+  [build a module with AI](docs/guide/build-a-module.md), [module playbook](docs/guide/module-playbook.md),
+  [penalties](docs/guide/penalties.md), [polls](docs/guide/polls.md),
+  [advanced polls](docs/guide/questionnaires.md), [reports](docs/guide/reports.md),
+  [projects](docs/guide/projects.md), [vehicles](docs/guide/vehicles.md), [requests](docs/guide/requests.md),
+  [documents for signature](docs/guide/signatures.md), [site](docs/guide/site.md),
+  [cabinet](docs/guide/cabinet.md), [bot commands](docs/guide/bot-commands.md),
+  [personal data](docs/guide/privacy.md)
+- **For residents:** [the cabinet and the bot](docs/residents.md)
 - **Operate:** [backups](docs/backups.md), [upgrading](docs/upgrading.md), [AI agents (MCP)](docs/mcp.md)
 
 ## Tech stack

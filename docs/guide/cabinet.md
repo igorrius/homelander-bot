@@ -21,8 +21,8 @@ again without being asked for the phone or getting a new code.
 ## What residents see
 
 On a wide screen the sections are in a sidebar, on a phone in a bottom bar: **Cabinet**, the
-sections of modules that are on (**News** from the feed, **Polls**, **Projects**) and **Site**. In
-the middle of the bottom bar sits a big round button. What goes on it and the order of the rest an
+sections of modules that are on (**News** from the feed, **Polls**, **Projects**, **Requests**,
+**My cars**, **Signatures**) and **Site**. In the middle of the bottom bar sits a big round button. What goes on it and the order of the rest an
 admin chooses for the community under **Site → Phone menu** (or over MCP, `site_save`): the
 **Cabinet** by default, or the **Site**, any section, or a module's action (say,
 "Open the barrier"). An action in the middle shows only to residents the module allows it; everyone
