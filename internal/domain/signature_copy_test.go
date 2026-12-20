@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -36,17 +37,34 @@ func TestSignPAdESIsKeptAsPDF(t *testing.T) {
 	}
 }
 
-func TestSignASiCIsRefusedWithAHint(t *testing.T) {
+func TestSignXAdESAndASiCAreChecked(t *testing.T) {
 	s := newSignEnv(t)
 	d := s.create([]int64{s.a.ID}, nil)
-	asice := append([]byte("PK\x03\x04\x0a\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x1f\x00\x00\x00\x1f\x00\x00\x00"+
-		"\x08\x00\x00\x00mimetypeapplication/vnd.etsi.asic-e+zip"), make([]byte, 100)...)
-	xml := []byte(`<?xml version="1.0" encoding="utf-8"?><asic:XAdESSignatures xmlns:ds="http://www.w3.org/2000/09/xmldsig#">`)
-	for _, b := range [][]byte{asice, xml} {
-		_, err := s.svc.Sign(ctx, s.a, d.ID, domain.UploadFile{Name: "act.pdf.asice", Data: b})
-		var ve *domain.ValidationError
-		if !errors.As(err, &ve) || ve.Fields["file"] != domain.SigReasonASiC {
-			t.Fatalf("%.20q: %v", b, err)
+	zip := func(mime string) []byte {
+		return append([]byte("PK\x03\x04\x0a\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x1f\x00\x00\x00\x1f\x00\x00\x00"+
+			"\x08\x00\x00\x00mimetype"+mime), make([]byte, 100)...)
+	}
+	xml := []byte(`<?xml version="1.0" encoding="utf-8"?><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">`)
+	for _, c := range []struct {
+		data        []byte
+		ctype, name string
+	}{
+		{zip(domain.ContentTypeASiCE), domain.ContentTypeASiCE, "act.pdf.asice"},
+		{zip(domain.ContentTypeASiCS), domain.ContentTypeASiCS, "act.pdf.asics"},
+		{xml, domain.ContentTypeXAdES, "act.pdf.xml"},
+	} {
+		calls := s.ver.calls
+		g, err := s.svc.Sign(ctx, s.a, d.ID, domain.UploadFile{Name: "act.pdf", Data: c.data})
+		if err != nil || s.ver.calls != calls+1 || g.Status != domain.SigRejected {
+			t.Fatalf("%s: %+v %v", c.ctype, g, err)
+		}
+		v, err := s.svc.View(ctx, d.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := v.Files[len(v.Files)-1]
+		if f.ContentType != c.ctype || f.FileName != c.name || !strings.HasSuffix(domain.StoredSignFileName(f), f.Ext()) {
+			t.Fatalf("file %+v", f)
 		}
 	}
 }

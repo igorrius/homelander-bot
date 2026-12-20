@@ -272,12 +272,16 @@ func uapkiTime(s string) *time.Time {
 	return &t
 }
 
-// VerifySignature checks a signature of document: a CAdES file (.p7s) or a PDF with the signature inside (PAdES, as
-// Вчасно and others give it). The engine checks the signature, the document and the chain to the trusted list (CHAIN
+// VerifySignature checks a signature of document: a CAdES file (.p7s), a PDF with the signature inside (PAdES, as
+// Вчасно and others give it), or an XML signature alone or in an ASiC container (XAdES, as Дія gives it by
+// default; see xades.go). The engine checks the signature, the document and the chain to the trusted list (CHAIN
 // validation); the certificates' revocation status is asked here (see revocation.go). It does not decide whose the
 // signature is: the caller matches the tax number.
 func (v *Verifier) VerifySignature(ctx context.Context, signature, document []byte) (domain.SignatureCheck, error) {
-	if IsPDF(signature) {
+	switch { // a container first: it may hold the PDF uncompressed near its start
+	case IsASiC(signature) || IsXAdES(signature):
+		return v.verifyXAdES(ctx, signature, document)
+	case IsPDF(signature):
 		return v.verifyPAdES(ctx, signature, document)
 	}
 	return v.verifyCAdES(ctx, signature, document)
