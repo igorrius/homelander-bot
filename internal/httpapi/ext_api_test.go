@@ -8,12 +8,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/bus"
 	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/httpapi"
 	"github.com/igorrius/homelander-bot/internal/modrt"
 )
 
@@ -145,6 +147,7 @@ func TestExternalReadAPI(t *testing.T) {
 
 func TestExternalEventsStream(t *testing.T) {
 	e, _ := adminEnv(t)
+	defer httpapi.SetExtPing(50 * time.Millisecond)()
 	clock := func() time.Time { return e.now }
 	eng, err := modrt.New()
 	if err != nil {
@@ -228,5 +231,17 @@ func TestExternalEventsStream(t *testing.T) {
 	ev, data := next()
 	if ev != "power.state" || !strings.Contains(data, `"payload":{"on":false}`) || !strings.Contains(data, `"module":"power"`) {
 		t.Fatalf("event = %s %s", ev, data)
+	}
+
+	// A revoked token's open stream ends at the next ping: it does not keep receiving residents' events.
+	if id, ok := created.json()["item"].(map[string]any)["id"].(float64); !ok {
+		t.Fatalf("create = %s", created.Body)
+	} else if r := e.do("DELETE", "/api/v1/me/tokens/"+strconv.FormatInt(int64(id), 10), nil, rTok, ""); r.Code != 204 {
+		t.Fatalf("revoke = %d %s", r.Code, r.Body)
+	}
+	for lines.Scan() {
+	}
+	if c.Err() != nil {
+		t.Fatal("the stream of a revoked token stayed open")
 	}
 }

@@ -197,6 +197,19 @@ func TestMCPModuleBuild(t *testing.T) {
 	if res := call(t, s, "module_kv", map[string]any{"code": "power", "key": "nope"}); !res.IsError {
 		t.Error("a missing key read")
 	}
+	// A module may keep residents' contacts in its state: without the personal scope they are masked, as in its log.
+	contact := json.RawMessage(`{"name":"Олена","phone":"+380501234567","mail":"olena@example.com","n":3}`)
+	if err := e.deps.Runtime.R.InstalledModules.KVSet(ctx, "power", "contact", contact, nil, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if v := ok(t, s, "module_kv", map[string]any{"code": "power", "key": "contact"})["value"].(map[string]any); v["phone"] != "[phone]" ||
+		v["mail"] != "[email]" || v["name"] != "Олена" || v["n"] != float64(3) {
+		t.Errorf("masked kv value = %v", v)
+	}
+	personal := e.session(e.tokenWith(e.admin, "read modules personal", nil))
+	if v := ok(t, personal, "module_kv", map[string]any{"code": "power", "key": "contact"})["value"].(map[string]any); v["phone"] != "+380501234567" {
+		t.Errorf("kv value with the personal scope = %v", v)
+	}
 
 	// An update needs a higher version; the old version stays until applied.
 	if res := call(t, s, "module_draft_save", map[string]any{"manifest": powerManifest("1.0.0"), "source": powerSource}); !res.IsError || !strings.Contains(text(res), "not_newer") {
