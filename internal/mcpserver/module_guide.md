@@ -15,7 +15,8 @@ Walk the admin through these steps. Do not skip the plan.
    the building's systems, member tags, letting residents into a closed group) are in the module playbook:
    https://igorrius.github.io/homelander-bot/guide/module-playbook
 2. **Plan.** Tell the admin, in plain words, the manifest: the code and name, the events it listens to,
-   the data it writes (`<code>.*` only) and reads, the topics it publishes, its settings. Add 2–3 test
+   the data it writes (`<code>.*` only) and reads, the topics it publishes, its settings, and what it keeps
+   in its own storage (kv): each kind of key and how long it is kept (see "Keeping state in kv"). Add 2–3 test
    scenarios. Wait for the admin's yes.
 3. **Code.** Write the module and save it with `module_draft_save` (manifest + source). It checks the
    manifest, the permissions, the syntax and that `on_event` is exported. Fix what it reports.
@@ -235,7 +236,7 @@ run a schedule at once with **Run now** on the module's page, to check it withou
 manual run too, so the admin sees the message.
 
 Delivery is at least once: an event can come twice, so make handlers idempotent (keep what you handled in
-`kv`). A failed run (an exception, a timeout) is retried after 5 s, 30 s and 2 min, then dropped. Ten failed
+`kv`, with a TTL: see "Keeping state in kv"). A failed run (an exception, a timeout) is retried after 5 s, 30 s and 2 min, then dropped. Ten failed
 runs in a row pause the module and tell the admins. A module never gets `data.changed` for its own items.
 Events passed from module to module more than 8 times are stopped as a loop.
 
@@ -251,7 +252,8 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `table.rows(key, filter?, limit?)` | rows `[{id, cells}]`, `filter` = `{column: value}` (equal), limit 1–1000 (default 100) |
 | `table.upsert(key, rows, {columns?, description?})` | adds rows (`{cells}`) or changes them (`{id, cells}`); `columns: [{name, label?, type}]` creates the table or changes its columns; returns the ids |
 | `table.delete(key, ids)` | removes rows |
-| `kv.get(key)` / `kv.set(key, value, ttlSeconds?)` | the module's private state, not in the data space; `null` deletes. Admins see it in the module's Data tab, `module_kv` reads it. Sizes and TTL: see Limits; keep one key per item or bucket, not one value for the whole community |
+| `kv.get(key)` / `kv.set(key, value, ttlSeconds?)` | the module's private state, not in the data space; `null` deletes. A key is 1–200 letters, digits and `_ . : -`. **Without `ttlSeconds` the key is kept forever**, and every `set` sets the TTL anew (a `set` without it makes a key that had one permanent). Admins see it in the module's Data tab, `module_kv` reads it. Sizes and TTL: see Limits; how to keep it: see "Keeping state in kv" |
+| `kv.list({prefix?, after?, limit?})` | the module's own keys that have not expired, in key order, without values: `{keys: [{key, size, expires_at?, updated_at?}], next}`; `size` is the bytes of the value's JSON, `expires_at` is missing for a key kept forever; `next` is the key to pass as `after` for the next page, `null` on the last one; `limit` 1–500 (default 100). Read a value with `kv.get` |
 | `settings.get()` | the settings |
 | `bus.publish(topic, payload)` | an event for the modules listening to it; checked against the topic's schema; returns `{delivered}` |
 | `msg.send(destination, text, {buttons?, silent?, pin?})` | posts `text` (≤ 4000 characters, plain) through the bot's outbox to a chat or forum topic, or to everyone carrying a label: its accepted chats and topics and the people an admin gave it (privately; the module never learns who); `destination` must be the value of one of the module's `destination` settings (`"chat:<id>"` or `"chat:<id>:<topic>"`), of its `label` settings (the label's id) or of its `labels` settings (a list of ids), which the admin chooses. A label that reaches nobody sends nothing, and the module's log says so. `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, or to whoever carries the labels the admin chose for the module's shadow mode, saying where it would have gone. `silent: true` sends it without a notification (people see it, their phones stay quiet), such as a schedule posted at night. `pin: true` pins it in the chats it goes to (not in people's private chats, not in shadow mode), silently; the bot needs the right to pin messages there, and the "… pinned a message" line the chat shows is deleted when the bot may delete messages. Deleting a pinned message takes its pin off too. Returns `{queued, shadow, ref}`: keep `ref` (in `kv`) to edit or delete the message later. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
@@ -293,6 +295,47 @@ are one transaction: when the run fails, none of them stays.
 
 There is no `fetch` other than `http.fetch`, no timers (`setTimeout`: use a `schedule:` event), no file
 system. Everything runs in a QuickJS sandbox.
+
+### Keeping state in kv
+
+`kv` is for the module's own working state: where it stopped, what it already handled, the `ref` of a
+message it sent, a cache. Data that admins, residents, the site or other modules should see goes in the data
+space (`<code>.*`, a table per kind of record), and what the core already keeps (premises, owners and shares,
+people, fields) is read from the core, never copied into kv.
+
+- **A key without a TTL is kept forever**: until the module deletes it (`kv.set(key, null)`) or the module
+  is removed. An upgrade keeps every key. Give a TTL (up to a year) to every key that is not a fixed piece
+  of state.
+- **Know the kind of every key** and say it in the plan:
+  - *state*, a fixed set of names (`cursor`, `last_sent`): no TTL, overwritten in place;
+  - *markers per event or item handled* (dedup, "already sent", "already imported"): always a TTL, longer
+    than redelivery (retries end within minutes; 7 days is plenty). A key per event without a TTL grows with
+    every event until `kv.set` is refused with `too_many`, and the module stops working;
+  - *caches*: a TTL as long as the data stays fresh;
+  - *one key per item* (a premise, a request, a person): under a prefix (`req.<id>`); delete it when the item
+    goes away, or give it a TTL and renew it while the item lives.
+- **Every `kv.set` sets the TTL anew.** A `set` without `ttlSeconds` makes the key permanent, even if it had a
+  TTL: write such a key with its TTL every time.
+- **Name keys by kind with a prefix** (`seen.<id>`, `ref.<poll>`), so `kv.list({prefix})` finds them and
+  the admin understands the Data tab. Do not put names, phones or other personal data in keys.
+- **Clean up after yourself.** In the `upgrade` event, delete the keys the new version no longer uses, and
+  give a TTL to per-event keys an earlier version wrote without one:
+
+  ```js
+  if (event.type === "upgrade") {
+    homelander.kv.set("init", null); // no longer used
+    for (let after = ""; after !== null; ) {
+      const page = homelander.kv.list({prefix: "seen.", after});
+      for (const k of page.keys) {
+        if (!k.expires_at) homelander.kv.set(k.key, homelander.kv.get(k.key), 7 * 24 * 3600);
+      }
+      after = page.next;
+    }
+  }
+  ```
+- **Size**: a value that holds the whole community (every premise, every person) grows with it until
+  `kv.set` is refused with `too_large`: split it per item or per bucket. Check `module_test`'s `kv` for
+  sizes and TTLs, and `module_kv` for an installed module.
 
 ## Pages and forms
 
