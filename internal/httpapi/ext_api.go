@@ -22,9 +22,12 @@ const ExtPath = "/api/v1/ext/"
 const (
 	extPerToken  = 60
 	extStreams   = 3
-	extPing      = 25 * time.Second
 	extMaxTopics = 20
 )
+
+// extPing is how often a stream is pinged; each ping checks the token again, so a token revoked or expired, or
+// whose resident lost access, ends its open streams within this time. A variable for the tests.
+var extPing = 25 * time.Second
 
 // registerExt adds the external read API and the cabinet's personal tokens.
 func registerExt(h handlerCtx) {
@@ -126,6 +129,8 @@ func (h handlerCtx) extEvents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	token = strings.TrimSpace(token)
 	var asked []string
 	for _, t := range strings.Split(r.URL.Query().Get("topics"), ",") {
 		if t = strings.TrimSpace(t); t != "" {
@@ -164,6 +169,9 @@ func (h handlerCtx) extEvents(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-ping.C:
+			if _, err := h.api.ServiceAccounts.Authenticate(r.Context(), token); err != nil {
+				return
+			}
 			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
 				return
 			}

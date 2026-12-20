@@ -227,6 +227,13 @@ func (s *VehicleService) place(ctx context.Context, by CallCaller, in CallInput,
 	if err != nil {
 		return VehicleCall{}, err
 	}
+	// Every plate a person tries counts, found or not, and the count is checked before the lookup: past it, a
+	// registered plate and an unknown one get the same refusal, so plates cannot be tried one after another to
+	// learn which cars belong to the community. A module (a plate camera) is bounded by its call limits alone.
+	if by.Module == "" && s.Limits != nil &&
+		!s.Limits.Allow("vehicle-plate:"+strconv.FormatInt(by.UserID, 10), PlateLookupsPerHour, time.Hour) {
+		return VehicleCall{}, ErrRateLimited
+	}
 	var out VehicleCall
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		cars, err := s.R.Vehicles.ByPlate(ctx, norm)
@@ -305,6 +312,9 @@ func (s *VehicleService) checkLimits(ctx context.Context, by CallCaller, norm st
 	}
 	return nil
 }
+
+// PlateLookupsPerHour is how many plates a person may try in an hour, whether anyone registered them or not.
+const PlateLookupsPerHour = 20
 
 // SpamBlockMarks is how many spam marks in a day stop a person calling for the rest of it.
 const SpamBlockMarks = 2

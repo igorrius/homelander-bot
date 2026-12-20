@@ -60,7 +60,8 @@ func extractPAdES(pdf []byte) (pades, error) {
 			n[i] = v
 		}
 		a, b, c, d := n[0], n[1], n[2], n[3]
-		if a != 0 || b <= 0 || c <= b || d < 0 || c+d > len(pdf) || pdf[b] != '<' || pdf[c-1] != '>' {
+		// c and d are checked against the file one at a time: their sum can overflow.
+		if a != 0 || b <= 0 || c <= b || c > len(pdf) || d < 0 || d > len(pdf)-c || pdf[b] != '<' || pdf[c-1] != '>' {
 			return pades{}, errNoPAdES
 		}
 		// The signature dictionary around the ByteRange says what it is.

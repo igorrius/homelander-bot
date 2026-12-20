@@ -9,6 +9,7 @@ import (
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/i18n"
+	"github.com/igorrius/homelander-bot/internal/ratelimit"
 	"github.com/igorrius/homelander-bot/locales"
 )
 
@@ -427,5 +428,26 @@ func TestEscalationsGoToVehicleManagers(t *testing.T) {
 	}
 	if !to[keeper.ID] || to[editor.ID] {
 		t.Fatalf("escalation to %v (keeper %d, editor %d)", to, keeper.ID, editor.ID)
+	}
+}
+
+// Plates a person tries count, found or not: past PlateLookupsPerHour every plate gets the same refusal, so trying
+// plates one after another does not tell which cars are the community's.
+func TestVehicleCallPlateLookups(t *testing.T) {
+	c := newCallEnv(t)
+	c.svc.Limits = ratelimit.New(c.clock.Now)
+	for i := range domain.PlateLookupsPerHour {
+		if _, err := c.call(domain.CallInput{Plate: "ZZ" + itoa(int64(1000+i)), Reason: "blocking"}); !field(err, "plate", domain.CallNotRegistered) {
+			t.Fatalf("lookup %d = %v", i+1, err)
+		}
+	}
+	for _, p := range []string{"ZZ9999", "AA1234BB"} {
+		if _, err := c.call(domain.CallInput{Plate: p, Reason: "blocking"}); !errors.Is(err, domain.ErrRateLimited) {
+			t.Fatalf("%s past the limit = %v", p, err)
+		}
+	}
+	c.clock.Advance(time.Hour + time.Minute)
+	if _, err := c.call(domain.CallInput{Plate: "AA1234BB", Reason: "blocking"}); err != nil {
+		t.Fatalf("an hour later = %v", err)
 	}
 }

@@ -83,6 +83,29 @@ func (r *ModuleRuntime) KVValue(ctx context.Context, code, key string) (ModuleKV
 	return r.R.InstalledModules.KVEntry(ctx, code, key, r.Now())
 }
 
+// KVValueMasked is KVValue with what the module's log hides hidden in every string of the value (and every key of
+// its objects): its secret settings, e-mail addresses, phone numbers and tokens. It is for an agent without the
+// personal scope: a module may keep residents' contacts in its state.
+func (r *ModuleRuntime) KVValueMasked(ctx context.Context, code, key string) (ModuleKVEntry, json.RawMessage, error) {
+	m, err := r.Get(ctx, code)
+	if err != nil {
+		return ModuleKVEntry{}, nil, err
+	}
+	e, raw, err := r.R.InstalledModules.KVEntry(ctx, code, key, r.Now())
+	if err != nil || len(raw) == 0 {
+		return e, raw, err
+	}
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return e, json.RawMessage(`"[not JSON]"`), nil //nolint:nilerr // an unreadable value is shown as such, not as is
+	}
+	out, err := json.Marshal(maskValue(v, m.Manifest.Settings.Secrets(m.Settings)))
+	if err != nil {
+		return ModuleKVEntry{}, nil, err
+	}
+	return e, out, nil
+}
+
 // kvNearLimit is the warning for a kv value or a key count at share or more of
 // its limit; "" below it.
 func kvNearLimit(key string, n, keys int, share float64) string {

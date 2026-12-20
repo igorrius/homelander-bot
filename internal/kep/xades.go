@@ -89,10 +89,14 @@ var (
 	errXAdESOther   = errors.New("kep: the signature is not of the document")
 )
 
-// Limits on a container: a signature file is small; the document is the size of the PDF.
+// Limits on a container: a signature file is small; the document is the size of the PDF (at most
+// domain.MaxDocumentSize). What a container unpacks is bounded per part (maxASiCMeta for the mimetype and META-INF,
+// maxASiCEntry for the document) and in all (maxASiCTotal), whatever the sizes it declares.
 const (
 	maxASiCEntries = 16
-	maxASiCEntry   = 64 << 20
+	maxASiCEntry   = domain.MaxDocumentSize
+	maxASiCMeta    = 4 << 20
+	maxASiCTotal   = maxASiCEntry + 2*maxASiCMeta
 )
 
 // IsASiC says whether an upload is an ASiC container (a ZIP whose first entry is "mimetype" naming ASiC).
@@ -130,14 +134,20 @@ func readASiC(b []byte) (asic, error) {
 	var out asic
 	var mime string
 	sigs := 0
+	budget := int64(maxASiCTotal)
 	for _, f := range zr.File {
 		if f.FileInfo().IsDir() {
 			continue
 		}
-		data, err := readEntry(f)
+		limit := int64(maxASiCMeta)
+		if f.Name != "mimetype" && !strings.HasPrefix(f.Name, "META-INF/") {
+			limit = maxASiCEntry
+		}
+		data, err := readEntry(f, min(limit, budget))
 		if err != nil {
 			return asic{}, err
 		}
+		budget -= int64(len(data))
 		name := f.Name
 		switch {
 		case name == "mimetype":
@@ -175,8 +185,9 @@ func readASiC(b []byte) (asic, error) {
 	return out, nil
 }
 
-func readEntry(f *zip.File) ([]byte, error) {
-	if f.UncompressedSize64 > maxASiCEntry {
+// readEntry unpacks one part of a container, at most limit bytes.
+func readEntry(f *zip.File, limit int64) ([]byte, error) {
+	if limit < 0 || f.UncompressedSize64 > uint64(limit) { //nolint:gosec // G115: limit is not negative here
 		return nil, fmt.Errorf("%w: %q is too large", errXAdES, f.Name)
 	}
 	rc, err := f.Open()
@@ -185,11 +196,11 @@ func readEntry(f *zip.File) ([]byte, error) {
 	}
 	defer rc.Close() //nolint:errcheck // read only
 	// The declared size can lie: read one byte more than allowed to see it.
-	data, err := io.ReadAll(io.LimitReader(rc, maxASiCEntry+1))
+	data, err := io.ReadAll(io.LimitReader(rc, limit+1))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errXAdES, err)
 	}
-	if len(data) > maxASiCEntry {
+	if int64(len(data)) > limit {
 		return nil, fmt.Errorf("%w: %q is too large", errXAdES, f.Name)
 	}
 	return data, nil
