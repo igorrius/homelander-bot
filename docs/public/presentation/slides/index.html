@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homelander — a bot and a website for your building</title>
+<meta name="description" content="An open-source Telegram bot, building website and resident cabinet. Verified residents, order in the house chats, news and rules. Installs on Railway in 10 minutes.">
+<link rel="canonical" href="https://igorrius.github.io/homelander-bot/presentation/slides/">
+<link rel="alternate" hreflang="en" href="https://igorrius.github.io/homelander-bot/presentation/slides/">
+<link rel="alternate" hreflang="uk" href="https://igorrius.github.io/homelander-bot/uk/presentation/slides/">
+<link rel="alternate" hreflang="x-default" href="https://igorrius.github.io/homelander-bot/presentation/slides/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Homelander — a bot and a website for your building">
+<meta property="og:description" content="An open-source Telegram bot, building website and resident cabinet.">
+<meta property="og:image" content="https://igorrius.github.io/homelander-bot/screenshots/en/admin-overview-dark.webp">
+<meta property="og:locale" content="en_US">
+<meta name="theme-color" content="#0e1726">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500..800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="deck.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-warning" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
+<symbol id="i-battery" viewBox="0 0 24 24"><rect width="16" height="10" x="2" y="7" rx="2"/><path d="M22 11v2"/><path d="M6 11v2"/><path d="M10 11v2"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r="1"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+</svg>
+
+<header class="bar">
+<a class="brand" href="../../"><img src="../../favicon.svg" alt="">Homelander</a>
+<span class="spacer"></span>
+<a class="lang" href="../../uk/presentation/slides/" hreflang="uk" lang="uk">Українська</a>
+<a class="lang docs" href="../../">Documentation</a>
+<button type="button" data-present>▶ Present</button>
+</header>
+
+<main class="deck">
+
+<div class="frame"><section class="slide dark cover" aria-label="Slide 1">
+<img class="cover-shot fade" style="--i:3" src="../../screenshots/en/admin-overview-dark.webp" alt="The Homelander admin panel: overview with new applications and the registration link">
+<div class="brand-row rise" style="--i:0"><img src="../../favicon.svg" alt=""><p class="name">Homelander</p></div>
+<h1 class="hero rise" style="--i:1">A bot and<br>a website for<br><span class="hl">your</span> building</h1>
+<p class="lead rise" style="--i:2">A Telegram bot, a building website and a resident cabinet. Open source, in your community’s languages.</p>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 2">
+<p class="eyebrow">Sound familiar?</p>
+<h2 class="title">The building chat lives a life of its own</h2>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><h3>Who’s a neighbour?</h3><p>Hundreds of people in the chat, and no one knows who really lives here.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-warning"/></svg><h3>Spam and fights</h3><p>Ads, flooding, insults. Moderating by hand is slow and awkward.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><h3>What matters sinks</h3><p>An announcement is buried under a hundred messages within an hour.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><h3>Rules nowhere</h3><p>Agreements are scattered across pinned and forwarded messages.</p></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 3">
+<p class="eyebrow">The answer</p>
+<h2 class="title">One system for the whole building</h2>
+<p class="lead">Four parts that know about each other: who the residents are, what the rules say, what’s new.</p>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><h3>Telegram bot</h3><p>Lets residents in, keeps the chats in order, sends sign-in codes.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><h3>Building website</h3><p>A home page, news, rules and useful data for everyone.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><h3>Resident cabinet</h3><p>A personal space on the phone, like an app.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Admin panel</h3><p>Applications, people, chats, the site — all for the building’s organisers.</p></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 4">
+<div class="split around">
+<div class="col wide">
+<p class="eyebrow">Residents only</p>
+<h2 class="title">Every resident is verified</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">Applies right in Telegram<br><span class="sub">phone confirmed, house, apartment</span></p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">An admin approves<br><span class="sub">one click in the panel</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">Signs in with a code in Telegram<br><span class="sub">no passwords</span></p></div>
+</div>
+</div>
+<div class="phones one fade" style="--i:2"><img class="phone" src="../../screenshots/en/register-dark.webp" alt="The resident registration form on a phone"></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 5">
+<div class="split">
+<div class="col">
+<p class="eyebrow">Order in the chats</p>
+<h2 class="title">Moderation that cites the rules</h2>
+<div class="pills rise" style="--i:0"><span class="pill">/warn</span><span class="pill">/mute 24h 3.1</span><span class="pill">/ban 7d</span></div>
+<ul class="checks">
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>A reply to the message, with the rule’s item</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>The person gets a private explanation</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>And can appeal the decision</li>
+</ul>
+</div>
+<img class="shot fade" style="--i:2" src="../../screenshots/en/admin-penalties-dark.webp" alt="The admin panel: penalties and appeals">
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 6">
+<div class="split pic-first">
+<img class="shot fade" style="--i:2" src="../../screenshots/en/home-dark.webp" alt="The building website’s home page with a map of the houses">
+<div class="col">
+<p class="eyebrow">Building website</p>
+<h2 class="title">Your own address on the web</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>A home page with a map of the houses</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>A news feed that also goes to the chats</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Rules with numbered items</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Or your own design, under our header or in the whole window</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Fast, light and dark, the resident’s own entrance first</li>
+</ul>
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 7">
+<div class="split around">
+<div class="col wide">
+<p class="eyebrow">Polls, simple and advanced</p>
+<h2 class="title">Decisions the whole building can see</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Only the residents you choose vote</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>One flat, one vote: nobody votes twice</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>One tap in Telegram, or in the cabinet</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>The chat sees the turnout, then the results</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Advanced polls: several questions, photos, conditions. Residents just see a poll</li>
+</ul>
+</div>
+<div class="phones one fade" style="--i:2"><img class="phone" src="../../screenshots/en/cabinet-polls-dark.webp" alt="Polls of both kinds in one list in the resident cabinet on a phone"></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 8">
+<div class="split between">
+<div class="col wide">
+<p class="eyebrow">Resident cabinet</p>
+<h2 class="title">The building in your pocket</h2>
+<p class="lead">Installs on the phone like an app, no app store needed.</p>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>News and what residents need</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Requests, my cars, documents to sign</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>My penalties and appeals</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>My home and ownership documents</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Building projects and their updates</li>
+</ul>
+</div>
+<div class="phones">
+<img class="phone fade" style="--i:2" src="../../screenshots/en/cabinet-home-dark.webp" alt="The resident cabinet: home">
+<img class="phone fade" style="--i:3" src="../../screenshots/en/cabinet-penalties-dark.webp" alt="The resident cabinet: my penalties and appeals">
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 9">
+<div class="split around">
+<div class="col wide">
+<p class="eyebrow">Cars · module</p>
+<h2 class="title">Whose car is blocking the way?</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Residents add their cars in the cabinet</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Type the plate in the bot or the cabinet, written any way</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Every owner of that car gets the call at once</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>I’m coming, send my phone, can’t come — or spam</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Limits per hour and day; unanswered calls go to admins</li>
+</ul>
+<p class="note rise" style="--i:4">Nobody is anonymous: the owner sees who calls. A phone number is shared only when its owner taps, for that one call.</p>
+</div>
+<div class="phones one fade" style="--i:2"><img class="phone" src="../../screenshots/en/cabinet-vehicles-dark.webp" alt="A call to the owner of a car in the resident cabinet on a phone"></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 10">
+<div class="split around">
+<div class="col wide">
+<p class="eyebrow">Requests · module</p>
+<h2 class="title">A leak doesn’t get lost in the chat</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Residents file a request with photos in the cabinet or with /request in the bot</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>A dispatcher files phone calls; the flat’s residents fill in by themselves</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Each category sets its team: the dispatcher assigns, or the plumbers take it with one tap</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>The resident hears every step in the bot and can reply</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>The team talks in a closed part: receipts, estimates, notes</li>
+</ul>
+<p class="note rise" style="--i:4">Categories, urgency levels and teams are yours to set; each category’s process is drawn in an editor. Requests fixed together go into a project.</p>
+</div>
+<div class="phones one fade" style="--i:2"><img class="phone" src="../../screenshots/en/cabinet-request-dark.webp" alt="A resident’s request with the team’s answers in the cabinet on a phone"></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 11">
+<p class="eyebrow">Documents for signature · module</p>
+<h2 class="title">Signed in Diia, checked by the server</h2>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Upload a PDF</h3><p>Choose who signs: people or a label. They hear about it in the bot.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><h3>Sign in Diia</h3><p>Diia.Signature or any qualified e-signature (КЕП). Any file Diia gives will do, a signed PDF too.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><h3>Checked here</h3><p>The same PDF, a qualified certificate, not revoked, the right person: against Ukraine’s trusted list.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><h3>The signed set</h3><p>All signatures in one download, and a copy of the document with a stamp for each valid one.</p></div>
+</div>
+<p class="note rise" style="--i:4">Only a keyed hash of a signer’s tax number is kept. A person’s first signature is confirmed once by another admin. Board protocols and general meetings will use the same checks.</p>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 12">
+<div class="split between">
+<div class="col wide">
+<p class="eyebrow">Closed house group · modules</p>
+<h2 class="title">Only neighbours in the group</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">A person asks to join<br><span class="sub">the bot lets in only active residents</span></p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">An approved resident gets an invite<br><span class="sub">a personal link, for one person</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">A tag by their name<br><span class="sub">entrance, apartment or status; follows a move</span></p></div>
+<div class="step rise" style="--i:3"><span class="num">4</span><p class="txt">“Joined” and “left” notices disappear<br><span class="sub">the chat stays clean</span></p></div>
+</div>
+</div>
+<div class="stack">
+<div class="mini rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg><div><p class="tag">In the module playbook</p><h3>Ready recipes</h3><p>Your AI agent builds each of them from a recipe in the docs, in minutes.</p></div></div>
+<div class="mini rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><div><p class="tag">Privacy</p><h3>Modules don’t see people</h3><p>Homelander finds the person and their premise itself; the module gets no names or phones.</p></div></div>
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 13">
+<div class="split">
+<div class="col">
+<p class="eyebrow">Admin panel · roles</p>
+<h2 class="title">A control desk for the organisers</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Overview: what waits for you, in one place</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Roles made of permissions: Administrator and your own, such as “News editor” or “Caretaker”</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>A person joins by a personal invitation link, roles already set</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Everyone sees only the menus they may use, in the panel and in the bot</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Chats, topics and labels, a QR code to register, a log of every action</li>
+</ul>
+</div>
+<img class="shot fade" style="--i:2" src="../../screenshots/en/admin-invite-dark.webp" alt="The admin panel: inviting a person with a role">
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 14">
+<div class="split pic-first">
+<img class="shot fade" style="--i:2" src="../../screenshots/en/admin-site-dark.webp" alt="The admin panel: site pages and drafts from an AI agent">
+<div class="col">
+<p class="eyebrow">AI assistant</p>
+<h2 class="title">AI designs the website</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">Connect Claude or ChatGPT</p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">Say in words what you need<br><span class="sub">the agent writes a draft</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">An admin reviews and publishes<br><span class="sub">the agent never publishes</span></p></div>
+</div>
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 15">
+<div class="split">
+<div class="col">
+<p class="eyebrow">Premises register</p>
+<h2 class="title">Every flat, its owners, their papers</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Houses, entrances and floors from a few rules</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Areas, and owners from a spreadsheet, with a preview</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Owners with shares, powers of attorney, documents checked by an admin</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Residents send their documents from the cabinet</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>An export with history and scans for an audit</li>
+</ul>
+</div>
+<img class="shot fade" style="--i:2" src="../../screenshots/en/admin-stock-entrances-dark.webp" alt="The admin panel: the housing stock with entrances side by side">
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 16">
+<div class="split around">
+<div class="col wide">
+<p class="eyebrow">Projects</p>
+<h2 class="title">Common work, out in the open</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Stages and progress every resident sees</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>A money collection only when the project needs one</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Expenses with receipts, stages closed with photos</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>A live status message in the building’s chats</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>All of it from the bot too: I contributed, receipts, photos</li>
+</ul>
+</div>
+<div class="phones one fade" style="--i:2"><img class="phone" src="../../screenshots/en/cabinet-project-nomoney-dark.webp" alt="A building project with its progress in the resident cabinet on a phone"></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 17">
+<div class="split">
+<div class="col">
+<p class="eyebrow">Reports</p>
+<h2 class="title">See how it is going</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Polls, projects, the register and who is in Homelander: PDF, a chat card, CSV</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Entrances compete: a ranking of sections</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>The grid of flats by state, where the rules allow</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>A card to the chats and to the people on a label, in one tap</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Custom reports and decks: your AI model builds them through MCP</li>
+</ul>
+</div>
+<img class="shot square fade" style="--i:2" src="../../screenshots/en/report-poll-card.webp" alt="A poll report card: turnout, the grid of flats by answer and the results">
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 18">
+<div class="split between">
+<div class="col wide">
+<p class="eyebrow">Modules · built by AI</p>
+<h2 class="title">Describe the task — AI builds the module</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">Tell your AI agent what the building needs<br><span class="sub">in your own words</span></p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">Check its plan like a permission request<br><span class="sub">events, data, chats, sites</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">It tests the module in a sandbox<br><span class="sub">nothing is written or sent</span></p></div>
+<div class="step rise" style="--i:3"><span class="num">4</span><p class="txt">An admin applies it<br><span class="sub">shadow mode first: messages go to admins</span></p></div>
+</div>
+</div>
+<div class="stack">
+<div class="mini rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg><div><p class="tag">Step by step in the docs</p><h3>Weather</h3><p>The forecast in the chat every morning, and a warning the day before frost or a storm.</p></div></div>
+<div class="mini rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-battery"/></svg><div><p class="tag">In the playbook</p><h3>Building systems</h3><p>Power inputs send their state through a webhook; residents see which lifts and pumps work.</p></div></div>
+<div class="mini rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><div><p class="tag">In the playbook</p><h3>A schedule from a public site</h3><p>Planned outages or water shutoffs, read from a public page and posted to the chat.</p></div></div>
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 19">
+<p class="eyebrow">How a module works</p>
+<h2 class="title">Each module in its own sandbox</h2>
+<div class="flow">
+<div class="flow-col rise" style="--i:0"><p class="flow-h">What wakes it</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>A schedule</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>A message in a group</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>A data change</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg>A device’s webhook</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg>A button or another module</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>A request to join a group</p>
+</div>
+<div class="flow-arrow fade" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+<div class="flow-core rise" style="--i:2"><p class="flow-h">Sandbox · QuickJS in WebAssembly</p>
+<div class="core-box"><code>module.js</code><span>2 s and 32 MiB per event</span></div>
+<div class="core-box hl"><code>homelander.*</code><span>the only way out, every call checked against the manifest</span></div>
+<p class="core-foot">queue in the database · retries · log and metrics</p>
+</div>
+<div class="flow-arrow fade" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+<div class="flow-col rise" style="--i:4"><p class="flow-h">What it may do</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>Its own data</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Chats and labels you chose</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Listed sites and webhooks</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Events for others</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Topics for residents</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg>Group admission and tags</p>
+</div>
+</div>
+<p class="note rise" style="--i:5">Anything else is refused. A module never sees people: no names, no phones, no flats. It may bring its own permissions, such as who may reset the boiler, for you to put into roles.</p>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 20">
+<p class="eyebrow">Devices and residents’ systems</p>
+<h2 class="title">The building talks to its systems</h2>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><h3>Webhooks in</h3><p>A meter or an inverter sends data to a module with its own service account token, and reads exactly what it may send.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg><h3>Data API</h3><p>Residents read the building’s open data, such as meter readings, with their own API token.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Live events</h3><p>Home Assistant follows module events as they happen, over one open connection.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><h3>Webhooks out</h3><p>A module tells another system what happened: signed, retried, only to addresses an admin approved.</p></div>
+</div>
+<p class="note rise" style="--i:4">Devices in the building’s own network are reached only at addresses an admin lists. Service accounts live under People and show what each one sends and reads. Every token can be revoked, and creating or revoking one is in the audit log.</p>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 21">
+<p class="eyebrow">Trust</p>
+<h2 class="title">Your building, your data</h2>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg><h3>Daily backups</h3><p>Encrypted, to disk, S3 or a private Telegram group. Only you hold the key.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><h3>Data stays yours</h3><p>It runs on your Railway account or your own server. No third-party service in between.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg><h3>Open source</h3><p>Apache 2.0: check it, change it, use it for free.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><h3>Data by consent</h3><p>Residents agree to each use and can withdraw. When a text changes, the bot asks again. The policy is written for you.</p></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 22">
+<p class="eyebrow">AI assistant · through MCP</p>
+<h2 class="title">Your AI agent sets the system up</h2>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><h3>Housing stock</h3><p>Houses, entrances and floors from photos, floor plans or a table.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><h3>Languages</h3><p>Turns off the one you don’t need, or adds a new language and translates the interface.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Labels and chats</h3><p>Who gets what: chats, topics and people, and the notifications.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Site settings</h3><p>A page it makes says what can be switched, such as a holiday theme by dates, and the admin flips it in the panel.</p></div>
+</div>
+<p class="note rise" style="--i:4">Safe changes apply at once. Deleting, opening data wider or giving more rights becomes a proposal an admin applies. The agent may set up roles but never sees people, nor phone numbers unless you allow it.</p>
+</section></div>
+
+<div class="frame"><section class="slide blue center" aria-label="Slide 23">
+<h2 class="statement rise" style="--i:0">Everything you just saw<br>works today</h2>
+<p class="lead rise" style="--i:1">A ready, open-source release. Every 1.x update installs itself, at night.</p>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 24">
+<p class="eyebrow">Next · roadmap</p>
+<h2 class="title">What comes next</h2>
+<p class="lead">Planned in the open, as issues on GitHub: follow them and say what your building needs.</p>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><h3>General meetings</h3><p>Votes by area, each ballot signed with a personal e-signature (Diia in Ukraine).</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><h3>Visual automations</h3><p>Draw “when this happens, do that” as a flow, without code.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><h3>Sign in with Homelander</h3><p>Other systems of the community let residents in with their Homelander account.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><h3>Project estimates</h3><p>Planned costs for each stage, and plan against fact as the work goes.</p></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 25">
+<div class="split between">
+<div class="col xwide">
+<p class="eyebrow">How to start</p>
+<h2 class="title">Your own bot in 10 minutes</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">Create a bot in @BotFather<br><span class="sub">and turn privacy mode off: /setprivacy → Disable</span></p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">Press “Deploy on Railway”<br><span class="sub">paste the bot token and your phone</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">Share your number with the bot<br><span class="sub">you are the first admin</span></p></div>
+</div>
+<div class="price rise" style="--i:3">
+<p><b>The first 30 days are free</b>, then $5 a month (Railway’s Hobby plan), which covers it with room to spare.</p>
+<p class="ps">Prices are Railway’s; see <a href="https://railway.com/pricing">railway.com/pricing</a> for current ones</p>
+</div>
+</div>
+<a class="qr-box fade" style="--i:2" href="https://railway.com/deploy/homelander?referralCode=6mpzOK&amp;utm_medium=integration&amp;utm_source=presentation&amp;utm_campaign=homelander"><img src="railway-qr.png" alt="QR code: install Homelander on Railway"><span>Deploy on Railway</span></a>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark center" aria-label="Slide 26">
+<div class="brand-row rise" style="--i:0"><img src="../../favicon.svg" alt=""><p class="name">Homelander</p></div>
+<h2 class="statement rise" style="--i:1; margin-top:48px">Try it for your building</h2>
+<div class="links rise" style="--i:2">
+<p><a href="../../">igorrius.github.io/homelander-bot</a> — documentation</p>
+<p><a href="https://github.com/igorrius/homelander-bot">github.com/igorrius/homelander-bot</a> — code and releases</p>
+</div>
+</section></div>
+
+
+</main>
+<p class="foot">Screenshots come from a made-up demo community. <a href="../../deploy-railway#one-click">One-click install</a> · <a href="../../">Documentation</a></p>
+<p class="hint" aria-live="polite"></p>
+<script src="deck.js"></script>
+</body>
+</html>

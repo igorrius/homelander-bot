@@ -51,8 +51,11 @@ function languageLinks(relativePath: string): HeadConfig[] {
   return links
 }
 
-// The presentation is a static page in public/, outside the Markdown pages the sitemap lists.
-const presentations = { en: 'presentation/', uk: 'uk/presentation/' }
+// The landing page and its slides are static pages in public/, outside the Markdown pages the sitemap lists.
+const staticPages = [
+  { en: 'presentation/', uk: 'uk/presentation/' },
+  { en: 'presentation/slides/', uk: 'uk/presentation/slides/' },
+]
 
 function sidebarEn(): DefaultTheme.SidebarItem[] {
   return [
@@ -215,10 +218,12 @@ export default defineConfig({
     hostname: siteUrl,
     transformItems: (items) => [
       ...items,
-      ...Object.entries(presentations).map(([, url]) => ({
-        url,
-        links: Object.entries(presentations).map(([lang, href]) => ({ lang, url: href })),
-      })),
+      ...staticPages.flatMap((page) =>
+        Object.values(page).map((url) => ({
+          url,
+          links: Object.entries(page).map(([lang, href]) => ({ lang, url: href })),
+        })),
+      ),
     ],
   },
   themeConfig: {
