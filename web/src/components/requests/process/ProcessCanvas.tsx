@@ -1,8 +1,8 @@
 import { ActionIcon, Badge, Button, Group, Text, Tooltip, useComputedColorScheme } from '@mantine/core'
 import { IconArrowBackUp, IconArrowForwardUp, IconLayoutDistributeVertical, IconPlus } from '@tabler/icons-react'
 import {
-  Background, Controls, Handle, MarkerType, Panel, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow,
-  type Connection, type Edge, type Node, type NodeChange, type NodeProps, type OnConnectEnd,
+  Background, Controls, Handle, MarkerType, NodeChangeset, Panel, Position, ReactFlow, ReactFlowProvider, useReactFlow,
+  type Connection, type Edge, type Node, type NodeProps, type OnConnectEnd, type OnNodesChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -121,8 +121,8 @@ function Canvas({ g, problems, selected, onSelect, onMove, onDragStart, onConnec
       labelStyle: { fontSize: 12, fontWeight: 500 }, labelBgPadding: [6, 3] as [number, number], labelBgBorderRadius: 4,
     }
   })
-  const onNodesChange = (changes: NodeChange<Node<StepData>>[]) => {
-    const sizes = changes.flatMap((c) => (c.type === 'dimensions' && c.dimensions ? [[c.id, c.dimensions] as const] : []))
+  const onNodesChange: OnNodesChange<Node<StepData>> = (changes) => {
+    const sizes = changes.getByType('dimensions').flatMap((c) => (c.dimensions ? [[c.id, c.dimensions] as const] : []))
     if (sizes.length > 0) {
       setMeasured((m) => {
         const next = { ...m }
@@ -130,8 +130,9 @@ function Canvas({ g, problems, selected, onSelect, onMove, onDragStart, onConnec
         return next
       })
     }
-    if (!changes.some((c) => c.type === 'position')) return
-    const moved = applyNodeChanges(changes.filter((c) => c.type === 'position'), nodes)
+    const positions = changes.getByType('position')
+    if (positions.length === 0) return
+    const moved = new NodeChangeset<Node<StepData>>(positions).applyTo(nodes)
     onMove({ ...g, nodes: g.nodes.map((n) => {
       const m = moved.find((x) => x.id === n.id)
       return m ? { ...n, x: Math.round(m.position.x), y: Math.round(m.position.y) } : n
@@ -154,7 +155,7 @@ function Canvas({ g, problems, selected, onSelect, onMove, onDragStart, onConnec
     <div ref={wrap} style={{ height: '100%', width: '100%' }} data-testid="process-canvas">
       <style>{handleCss}</style>
       <ReactFlow className="process-flow" nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} fitView
-        fitViewOptions={{ padding: 0.08, maxZoom: 1 }} colorMode={scheme} minZoom={0.2}
+        fitViewOptions={{ padding: 0.08, maxZoom: 1 }} forceColorMode={scheme} minZoom={0.2}
         onNodeDragStart={onDragStart}
         onNodeClick={(_, n) => n.id !== anyNode && onSelect({ node: n.id })} onEdgeClick={(_, e) => onSelect({ edge: e.id })}
         onPaneClick={() => onSelect(null)} deleteKeyCode={null} onConnectEnd={onConnectEnd}
