@@ -113,6 +113,8 @@ github.com/igorrius/uapki-go v0.2.0 h1:Of2Bp8TGljT3rj0Exji4ozUrWCGGrOT+63y01CYLw
 github.com/igorrius/uapki-go v0.2.0/go.mod h1:OyB/zsU+miCPykp2naX0L5s8fIscETxSD129X24wJUM=
 github.com/igorrius/uapki-go v0.2.1-0.20261220131025-b2466dc0359d h1:8QmD4hUkX+CJ+J+oadUi1uLk1/7U1VxP1UP3ixETV5s=
 github.com/igorrius/uapki-go v0.2.1-0.20261220131025-b2466dc0359d/go.mod h1:OyB/zsU+miCPykp2naX0L5s8fIscETxSD129X24wJUM=
+github.com/igorrius/uapki-go v0.2.1-0.20261220160440-be728aba92a2 h1:LK6pI32PTIBDS4nmmlrGmY2yYpz+K24XpXjyLcvtXR0=
+github.com/igorrius/uapki-go v0.2.1-0.20261220160440-be728aba92a2/go.mod h1:OyB/zsU+miCPykp2naX0L5s8fIscETxSD129X24wJUM=
 github.com/jonboulle/clockwork v0.5.0 h1:Hyh9A8u51kptdkR+cqRpT1EebBwTn1oK9YfGYbdFz6I=
 github.com/jonboulle/clockwork v0.5.0/go.mod h1:3mZlmanh0g2NDKO5TWZVJAfofYk64M7XN3SzBPjZF60=
 github.com/klauspost/compress v1.21.0 h1:sGk6j2IOVftytfzKQhHFlCqk29knNsn5S4tp4k0vNGw=
