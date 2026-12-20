@@ -211,8 +211,8 @@ func (d Document) Deleted() bool { return d.DeletedAt != nil }
 
 // Ext is the file extension of the document's type.
 func (d Document) Ext() string {
-	if d.ContentType == ContentTypeSignature {
-		return "p7s"
+	if e, ok := signatureExt[d.ContentType]; ok {
+		return e
 	}
 	return documentExt[d.ContentType]
 }

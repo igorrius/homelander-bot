@@ -40,7 +40,6 @@ const (
 // Why a signature is rejected (SignSignature.Reason).
 const (
 	SigReasonUnreadable    = "unreadable"      // not a CAdES signature the engine can read
-	SigReasonASiC          = "asic"            // XAdES (Дія's default .xml) or an ASiC container: not read yet
 	SigReasonOtherDocument = "other_document"  // it does not cover this PDF
 	SigReasonSeveral       = "several_signers" // more than one signature in the file
 	SigReasonInvalid       = "invalid"         // the signature itself is broken
@@ -107,16 +106,24 @@ const (
 	SignFileSignature = "signature"
 )
 
-// ContentTypeSignature is a CAdES signature file's type; a signed PDF (PAdES) is stored as ContentTypePDF.
+// Signature files' content types: a CAdES .p7s, a signed PDF (PAdES), an XML signature (XAdES, Дія's default .xml)
+// and the two ASiC containers (a ZIP with the signed file and its XAdES or CAdES signature, ETSI EN 319 162).
 const (
 	ContentTypeSignature = "application/pkcs7-signature"
 	ContentTypePDF       = "application/pdf"
+	ContentTypeXAdES     = "application/xml"
+	ContentTypeASiCE     = "application/vnd.etsi.asic-e+zip"
+	ContentTypeASiCS     = "application/vnd.etsi.asic-s+zip"
 )
+
+// signatureExt maps the signature files' own content types to file extensions.
+var signatureExt = map[string]string{ContentTypeSignature: "p7s", ContentTypeXAdES: "xml",
+	ContentTypeASiCE: "asice", ContentTypeASiCS: "asics"}
 
 // Ext is the stored file's extension.
 func (f SignFile) Ext() string {
-	if f.ContentType == ContentTypeSignature {
-		return "p7s"
+	if e, ok := signatureExt[f.ContentType]; ok {
+		return e
 	}
 	return documentExt[f.ContentType]
 }
@@ -267,16 +274,24 @@ const (
 // SignDocTarget is the audit target of a document.
 func SignDocTarget(id int64) string { return "sign_document:" + strconv.FormatInt(id, 10) }
 
-// isXAdES says whether an upload is a format the engine does not read yet, as Дія gives it unless PAdES or CAdES
-// is chosen: an XML signature (XAdES, Дія's default) or an ASiC container (ETSI EN 319 162: a ZIP whose first
-// entry is "mimetype" naming application/vnd.etsi.asic-e+zip or -s+zip).
-func isXAdES(b []byte) bool {
+// signatureType says what kind of signature file an upload is, by its first bytes: an ASiC container (a ZIP whose
+// first entry "mimetype" names application/vnd.etsi.asic-e+zip or -s+zip), an XML signature (XAdES), a PDF with
+// the signature inside (PAdES) or, otherwise, a CAdES .p7s. It gives the content type and the extension.
+func signatureType(b []byte) (ctype, ext string) {
 	head := b[:min(len(b), 512)]
-	if bytes.HasPrefix(head, []byte("PK\x03\x04")) {
-		return bytes.Contains(head, []byte("mimetype")) && bytes.Contains(head, []byte("application/vnd.etsi.asic-"))
+	switch {
+	case bytes.HasPrefix(head, []byte("PK\x03\x04")) && bytes.Contains(head, []byte("mimetype"+ContentTypeASiCE)):
+		return ContentTypeASiCE, ".asice"
+	case bytes.HasPrefix(head, []byte("PK\x03\x04")) && bytes.Contains(head, []byte("mimetype"+ContentTypeASiCS)):
+		return ContentTypeASiCS, ".asics"
+	case isPDF(b):
+		return ContentTypePDF, ".pdf"
 	}
 	head = bytes.TrimLeft(bytes.TrimPrefix(head, []byte("\xef\xbb\xbf")), " \t\r\n")
-	return bytes.HasPrefix(head, []byte("<")) && bytes.Contains(b[:min(len(b), 4096)], []byte("xmldsig#"))
+	if bytes.HasPrefix(head, []byte("<")) && bytes.Contains(b[:min(len(b), 4096)], []byte("xmldsig#")) {
+		return ContentTypeXAdES, ".xml"
+	}
+	return ContentTypeSignature, ".p7s"
 }
 
 // isPDF says whether an uploaded signature is a PDF with the signature inside (PAdES) rather than a .p7s.

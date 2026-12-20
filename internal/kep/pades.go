@@ -446,6 +446,9 @@ func (v *Verifier) verifyPAdES(ctx context.Context, signedPDF, document []byte) 
 // ReadSigner reads whose a signature is from the file alone: the structure is checked, nothing is fetched. A copy
 // with stamps uses it for the tax number, which is never stored.
 func (v *Verifier) ReadSigner(ctx context.Context, signature, document []byte) (domain.SignatureCheck, error) {
+	if IsASiC(signature) || IsXAdES(signature) {
+		return v.readXAdESSigner(ctx, signature, document)
+	}
 	if IsPDF(signature) {
 		p, err := extractPAdES(signature)
 		if err != nil {

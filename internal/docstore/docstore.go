@@ -38,8 +38,8 @@ const QuarantineDir = "quarantine"
 // Path is the folder.
 func (d *Dir) Path() string { return d.path }
 
-// Property's documents are "<id>-<sha>.<ext>", the projects' files "p<id>-<sha>.<ext>", the questionnaires' "q<id>-<sha>.<ext>", the requests' "r…" and the signatures module's "s…" (with .p7s signatures).
-var validName = regexp.MustCompile(`^[pqrs]?[0-9]+-[0-9a-f]{16}\.(pdf|jpg|png|webp|p7s)$`)
+// Property's documents are "<id>-<sha>.<ext>", the projects' files "p<id>-<sha>.<ext>", the questionnaires' "q<id>-<sha>.<ext>", the requests' "r…" and the signatures module's "s…" (with .p7s, .xml, .asice and .asics signatures).
+var validName = regexp.MustCompile(`^[pqrs]?[0-9]+-[0-9a-f]{16}\.(pdf|jpg|png|webp|p7s|xml|asice|asics)$`)
 
 func (d *Dir) file(name string) (string, error) {
 	if !validName.MatchString(name) {

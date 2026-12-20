@@ -723,16 +723,11 @@ func (s *SignatureService) Sign(ctx context.Context, u User, id int64, in Upload
 		return SignSignature{}, &ValidationError{Fields: map[string]string{"file": "required"}}
 	case len(in.Data) > MaxSignatureSize:
 		return SignSignature{}, &ValidationError{Fields: map[string]string{"file": "size"}}
-	case isXAdES(in.Data):
-		return SignSignature{}, &ValidationError{Fields: map[string]string{"file": SigReasonASiC}}
 	case s.Verifier == nil || s.Store == nil:
 		return SignSignature{}, ErrTryLater
 	}
 	_, name := checkDocumentFile(validation{}, "file", in.Data, in.Name)
-	ctype, ext := ContentTypeSignature, ".p7s"
-	if isPDF(in.Data) { // a PDF with the signature inside (PAdES)
-		ctype, ext = ContentTypePDF, ".pdf"
-	}
+	ctype, ext := signatureType(in.Data)
 	if !strings.HasSuffix(strings.ToLower(name), ext) {
 		name += ext
 	}

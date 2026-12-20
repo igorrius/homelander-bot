@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	filippo.io/age v1.4.0
 	github.com/PaulSonOfLars/gotgbot/v2 v2.0.0-rc.37
+	github.com/beevik/etree v1.8.1
 	github.com/igorrius/go-vein v0.1.2
 	github.com/igorrius/promtop v0.6.0
 	github.com/igorrius/qjs v0.1.2
@@ -16,6 +17,7 @@ require (
 	github.com/nyaruka/phonenumbers v1.8.1
 	github.com/pdfcpu/pdfcpu v0.16.4
 	github.com/prometheus/client_golang v1.25.0
+	github.com/russellhaering/goxmldsig v1.6.1
 	github.com/tdewolff/canvas v0.0.0-20261118111642-891200a8cf2b
 	github.com/tdewolff/minify/v2 v2.25.0
 	github.com/yuin/goldmark v1.8.7
@@ -65,6 +67,7 @@ require (
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/hhrutter/tiff v1.0.7 // indirect
+	github.com/jonboulle/clockwork v0.5.0 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.0 // indirect
 	github.com/klauspost/crc32 v1.3.0 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect

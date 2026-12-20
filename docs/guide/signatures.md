@@ -32,11 +32,12 @@ In the cabinet, **Signatures** lists the person's documents. The document's page
 
 1. Download the PDF.
 2. Sign it with Diia.Signature or any КЕП, for example in the
-   [Diia signing service](https://diia.gov.ua/services/pidpisannya-dokumentiv). Keep the signature as a separate
-   `.p7s` file, or one file with the document inside. In Diia choose **PAdES** (PDF) or **CAdES** (`.p7s`): Diia's
-   default XAdES (XML) and ASiC archives are not checked yet, and the upload form says so.
-3. Upload the `.p7s` file, or the signed PDF if the service gives one (a PDF with the signature inside, PAdES, as
-   Vchasno and others do).
+   [Diia signing service](https://diia.gov.ua/services/pidpisannya-dokumentiv). Any format Diia offers works: its
+   default XAdES gives an `.asice` archive (the document with its signature) or a separate `.xml`; CAdES gives a
+   `.p7s` (alone or in an `.asics` archive); PAdES gives a signed PDF.
+3. Upload the file the service gave: `.asice`, `.asics`, `.xml`, `.p7s`, or the signed PDF (a PDF with the signature
+   inside, PAdES, as Vchasno and others do). An archive must hold this very PDF and nothing else to sign; a separate
+   `.xml` must name the file it signs, and the system checks it against this PDF.
 
 A signed PDF is taken only if it is **this** PDF with nothing but a signature added: the signing service writes the
 signature as an update at the end of the file, and the system checks that the update changes no page's text,
@@ -79,8 +80,8 @@ is matched automatically; a certificate bound to someone else is rejected. Nobod
 ## The signed set {#bundle}
 
 When everyone has signed, the document is **Signed** and its creator and signers hear about it. **Download set**
-gives a ZIP with the PDF, every signature (`document.pdf.N.p7s`, or `signed.N.pdf` for a signed PDF) and the
-verification report. A document may be **Cancelled** at any time before that; checks still waiting are then rejected.
+gives a ZIP with the PDF, every signature as it was uploaded (`document.pdf.N.p7s` or `.xml`, `signed.N.pdf` for a
+signed PDF, `signed.N.asice` or `.asics` for an archive) and the verification report. A document may be **Cancelled** at any time before that; checks still waiting are then rejected.
 
 ## Copy with stamps {#copy}
 

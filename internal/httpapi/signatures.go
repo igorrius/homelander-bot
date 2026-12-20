@@ -480,8 +480,15 @@ func (h handlerCtx) signBundle(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		name := fmt.Sprintf("%s.%d.p7s", pdfName, i+1)
-		if f, ok := files[g.FileID]; ok && f.ContentType == domain.ContentTypePDF {
-			name = fmt.Sprintf("signed.%d.pdf", i+1) // a PDF with the signature inside (PAdES)
+		if f, ok := files[g.FileID]; ok {
+			switch f.ContentType {
+			case domain.ContentTypePDF: // a PDF with the signature inside (PAdES)
+				name = fmt.Sprintf("signed.%d.pdf", i+1)
+			case domain.ContentTypeASiCE, domain.ContentTypeASiCS: // the container holds the PDF and the signature
+				name = fmt.Sprintf("signed.%d.%s", i+1, f.Ext())
+			case domain.ContentTypeXAdES:
+				name = fmt.Sprintf("%s.%d.xml", pdfName, i+1)
+			}
 		}
 		if err := add(name, g.FileID); err != nil {
 			return
