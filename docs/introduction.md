@@ -27,6 +27,7 @@ It answers three questions every house chat runs into sooner or later:
 | Role | What they do |
 |---|---|
 | **Admins** | A few trusted people. They run the [admin panel](guide/index.md): approve residents, manage houses and chats, moderate, write the feed and pages, set up backups. |
+| **Staff** | Board members, a dispatcher, a caretaker, a news editor: people with [roles](guide/people.md#roles) that give them only the parts of the panel and the bot they need, such as requests, projects or the feed. |
 | **Residents** | Apply once, then use the bot and the [resident cabinet](guide/cabinet.md) at `/my`. |
 | **Guests** | See the public home page and public pages. |
 | **AI agents** | Optional. An admin can connect Claude or ChatGPT through [MCP](mcp.md) to design the site, fill in data, set up the housing stock, run labels, chats, languages and settings, and [build modules](guide/build-a-module.md). Safe changes apply at once; risky ones (deleting, widening visibility) become proposals an admin applies, and news, pages and modules are drafts an admin publishes or installs. |
@@ -46,7 +47,8 @@ It answers three questions every house chat runs into sooner or later:
   [Languages](guide/site.md#languages).
 - **Labels, not chat IDs.** Everything the system sends goes to a [label](guide/chats.md): the chats,
   forum topics and people carrying it get the message, people privately.
-- **Modules.** Features beyond the core (the feed, pages, penalties, polls, projects) are built-in
+- **Modules.** Features beyond the core (the feed, pages, penalties, polls, projects, property, vehicles,
+  requests, documents for signature) are built-in
   modules that an admin turns on in **Modules and integrations → Modules**. An AI agent can also
   [build a module](guide/build-a-module.md): JavaScript that runs in a sandbox with only the
   permissions an admin approved. What a module does is in the audit log as `module:<code>`. The
