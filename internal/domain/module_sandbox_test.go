@@ -96,3 +96,52 @@ export function on_event(e) {
 		t.Errorf("no warning at 56 KB: %+v", res.Log)
 	}
 }
+
+// TestModuleDraftTestKVList: kv.list gives the module its own keys that have
+// not expired, in key order, by prefix and page by page, without values.
+func TestModuleDraftTestKVList(t *testing.T) {
+	t.Parallel()
+	_, rt := moduleEnv(t)
+	m := manifest("lister", []string{"install", "settings.changed"}, nil, nil)
+	if _, err := rt.SaveDraft(ctx, m, `
+export function on_event(e) {
+  const kv = homelander.kv;
+  if (e.type === "install") {
+    kv.set("seen.3", true, 60);
+    kv.set("seen.1", true);
+    kv.set("seen.2", true, 3600);
+    kv.set("state", {n: 1});
+    return;
+  }
+  const first = kv.list({prefix: "seen.", limit: 1});
+  const rest = kv.list({prefix: "seen.", after: first.next});
+  const bad = [];
+  for (const o of [{limit: 0.5}, {limit: 501}, {limit: -1}, {prefix: "x".repeat(201)}]) {
+    try { kv.list(o); } catch (err) { bad.push(err.code); }
+  }
+  kv.set("got", {
+    first: first.keys.map((k) => k.key + ":" + (k.expires_at ? "ttl" : "none")),
+    next: first.next, rest: rest.keys.map((k) => k.key), restNext: rest.next,
+    all: kv.list().keys.length, size: first.keys[0].size, bad,
+  });
+}`, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := rt.TestDraft(ctx, "lister", domain.ModuleTestScenario{Events: []domain.ModuleTestEvent{
+		{Type: "install"}, {Type: "settings.changed", After: "5m"}}})
+	if err != nil || !res.Passed {
+		t.Fatalf("test = %+v, %v", res, err)
+	}
+	var got string
+	for _, a := range res.Actions {
+		var args []json.RawMessage
+		if a.Call == "kv.set" && json.Unmarshal(a.Args, &args) == nil && string(args[0]) == `"got"` {
+			got = string(args[1])
+		}
+	}
+	// seen.3 expired after 60 s; seen.1 has no TTL.
+	want := `{"all":3,"bad":["invalid","invalid","invalid","invalid"],"first":["seen.1:none"],"next":"seen.1","rest":["seen.2"],"restNext":null,"size":4}`
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}

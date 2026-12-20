@@ -116,7 +116,8 @@ export function on_event(event) {
   metric("outages_total", 1, {kind: "planned"});
   metric("voltage", 228);
   kv.set("seen", {type: event.type, version: event.data.version, addr: addr && addr.value, refused, notOwn,
-    rows: table.rows("power.outages", {note: "late evening"}).length, settings: settings.get(), random: random()});
+    rows: table.rows("power.outages", {note: "late evening"}).length, settings: settings.get(), random: random(),
+    keys: kv.list().keys.map((k) => k.key + ":" + (k.expires_at ? "ttl" : "none")), next: kv.list({limit: 1}).next});
 }`
 
 func TestModuleInstallRunsWithHostAPI(t *testing.T) {
@@ -155,6 +156,9 @@ func TestModuleInstallRunsWithHostAPI(t *testing.T) {
 	if seen["type"] != "install" || seen["version"] != "1.0.0" || seen["addr"] != "Kyiv, Khreshchatyk 1" || seen["refused"] != "forbidden" ||
 		seen["notOwn"] != "forbidden" || seen["rows"] != 1.0 || seen["random"] != 0.25 {
 		t.Errorf("seen = %v", seen)
+	}
+	if keys, _ := json.Marshal(seen["keys"]); string(keys) != `["count:none","short:ttl"]` || seen["next"] != "count" {
+		t.Errorf("kv.list = %s, next %v", keys, seen["next"])
 	}
 	if s, _ := seen["settings"].(map[string]any); s["min"] != 5.0 {
 		t.Errorf("settings = %v", seen["settings"])

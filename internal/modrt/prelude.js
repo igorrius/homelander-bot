@@ -52,6 +52,7 @@
     kv: {
       get: (key) => host("kv.get", [key]),
       set: (key, value, ttlSeconds) => host("kv.set", [key, opt(value), opt(ttlSeconds)]),
+      list: (options) => host("kv.list", [opt(options)]),
     },
     settings: {
       get: () => host("settings.get", []),

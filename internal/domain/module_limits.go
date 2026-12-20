@@ -50,6 +50,7 @@ func ModuleLimits() []ModuleLimit {
 		{"Event chains", fmt.Sprintf("an event passes from module to module at most %d times", ModuleMaxHops)},
 		{"kv (private state)", fmt.Sprintf("≤ %s a value (its JSON), ≤ %d keys, TTL ≤ %s. A value that holds one entry per premise, person or row grows with the community: keep one key per item or per bucket, not one key for everything",
 			size(moduleKVMaxValue), moduleKVMaxKeys, dur(moduleKVMaxTTL*time.Second))},
+		{"kv.list", fmt.Sprintf("≤ %d keys a call (default %d); page with after", moduleKVListMax, moduleKVListDefault)},
 		{"Data space value", fmt.Sprintf("a json value ≤ %s, a text ≤ %d characters", size(maxDataJSON), maxDataText)},
 		{"Data space table", fmt.Sprintf("≤ %d rows in all, ≤ %d columns, a text cell ≤ %d characters; table.upsert ≤ %d rows at once, table.rows limit 1–%d (default %d)",
 			maxDataRows, maxDataColumns, maxDataText, maxDataRows, maxDataRows, moduleRowsDefault)},
