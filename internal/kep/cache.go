@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -59,6 +60,31 @@ func (c *diskCache) write(kind, key string, b []byte) {
 	if err != nil || os.Rename(tmp.Name(), c.path(kind, key)) != nil {
 		_ = os.Remove(tmp.Name())
 	}
+}
+
+// cacheMaxAge: a cached file older than this is removed when the engine starts. A revocation list in use is
+// rewritten every few days at most and the trusted list twice a day; what is left behind is a list no certificate
+// points to any more, or the compiled engine of an older version (a few megabytes each). The current engine's code,
+// if removed, is compiled and written again at the next start.
+const cacheMaxAge = 30 * 24 * time.Hour
+
+// prune removes the cached files older than cacheMaxAge, the compiled engine's included.
+func (c *diskCache) prune() {
+	root, err := os.OpenRoot(c.dir) // nothing outside the cache folder is touched, even through a link
+	if err != nil {
+		return
+	}
+	defer func() { _ = root.Close() }()
+	cutoff := c.now().Add(-cacheMaxAge)
+	_ = fs.WalkDir(root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil //nolint:nilerr // a file that cannot be read is skipped
+		}
+		if info, err := d.Info(); err == nil && info.ModTime().Before(cutoff) {
+			_ = root.Remove(p)
+		}
+		return nil
+	})
 }
 
 // crlTransport answers a revocation list's download from the disk while the cached list is not past its next

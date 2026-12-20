@@ -14,6 +14,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -92,6 +94,7 @@ func New(ctx context.Context, opt Options) (*Verifier, error) {
 	var cache *diskCache
 	if opt.CacheDir != "" {
 		cache = &diskCache{dir: opt.CacheDir, now: time.Now}
+		cache.prune()
 		c := *opt.HTTP
 		next := c.Transport
 		if next == nil {
@@ -114,7 +117,12 @@ func New(ctx context.Context, opt Options) (*Verifier, error) {
 		// provider again and again.
 		"ocsp": map[string]any{"cacheTime": 30},
 	}
-	eng, err := uapki.New(ctx, uapki.Options{Offline: opt.Offline, HTTP: opt.HTTP, Init: init})
+	uo := uapki.Options{Offline: opt.Offline, HTTP: opt.HTTP, Init: init}
+	if opt.CacheDir != "" {
+		// The engine's compiled code: a restart after sleeping loads it instead of compiling (about a second of CPU).
+		uo.CompilationCacheDir = filepath.Join(opt.CacheDir, "wasm")
+	}
+	eng, err := uapki.New(ctx, uo)
 	if err != nil {
 		return nil, fmt.Errorf("kep: start the engine: %w", err)
 	}
@@ -288,6 +296,13 @@ func (v *Verifier) VerifySignature(ctx context.Context, signature, document []by
 }
 
 func (v *Verifier) verifyCAdES(ctx context.Context, signature, document []byte) (domain.SignatureCheck, error) {
+	if d, content, ok := detach(signature); ok {
+		// The document inside must be this document; the engine then gets it once, by pointer.
+		if !bytes.Equal(content, document) {
+			return domain.SignatureCheck{Outcome: domain.CheckFailed, Reason: domain.SigReasonOtherDocument}, nil
+		}
+		signature = d
+	}
 	res, err := v.eng.Verify(ctx, uapki.VerifyRequest{Signature: signature, Content: document, Validation: uapki.Chain})
 	if ue := (*uapki.Error)(nil); errors.As(err, &ue) && ue.Name == "CERT_ISSUER_NOT_FOUND" {
 		// No chain can be built (an issuer the trusted list does not hold): read the signature alone, so the
@@ -525,6 +540,8 @@ func (l *Lazy) sleepWhenIdle(ctx context.Context, v *Verifier) {
 			_ = v.Close(context.Background())
 			l.v, l.stop = nil, nil
 			l.mu.Unlock()
+			// The engine's tens of megabytes go back to the system now, not over the next minutes.
+			debug.FreeOSMemory()
 			l.opt.Log.Info("kep: the signature engine stopped while idle")
 			return
 		}

@@ -454,13 +454,11 @@ func canonical(el *etree.Element, alg string) ([]byte, error) {
 
 // digest hashes b with the algorithm oid in the engine.
 func (v *Verifier) digest(ctx context.Context, oid string, b []byte) ([]byte, error) {
-	var out struct {
-		Bytes []byte `json:"bytes"`
-	}
-	if err := v.eng.Call(ctx, "DIGEST", map[string]any{"hashAlgo": oid, "bytes": b}, &out); err != nil {
+	d, err := v.eng.Digest(ctx, oid, b) // by pointer: a large document is not copied through the JSON request
+	if err != nil {
 		return nil, fmt.Errorf("kep: digest: %w", err)
 	}
-	return out.Bytes, nil
+	return d, nil
 }
 
 // ecdsaDER turns an XML ECDSA value (r||s) into the DER the engine reads.
