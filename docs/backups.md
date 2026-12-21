@@ -142,25 +142,27 @@ To restore from Telegram, download the file from the chat and use it with `homel
 
 ## Ownership documents
 
-The [Property](guide/property.md) module keeps scans of extracts, contracts and powers of attorney.
+Private files live in one file store: the [Property](guide/property.md) module's scans of extracts,
+contracts and powers of attorney, the [Projects](guide/projects.md#files) module's receipts and stage
+closing photos, the files of questionnaire answers, requests and signatures, and modules' own files.
 They are not in the database, so the database backup stays small.
 
 - **Where:** files on the server's volume, in `DOCUMENTS_DIR`. By default that is `documents/` next
   to the database (`/data/documents` on Docker and Railway, the same volume).
-- **How they are backed up:** each new document is backed up **once**, on its own, encrypted with
+- **How they are backed up:** each new file is backed up **once**, on its own, encrypted with
   the backup key:
   - to S3 when [S3 storage](#s3-storage) is set up and on, as
-    `<BACKUP_S3_PREFIX>documents/homelander-doc-<id>-<hash>.<ext>.age`, next to the database backups
+    `<BACKUP_S3_PREFIX>documents/homelander-file-<id>-<hash>.<ext>.age`, next to the database backups
     but not mixed with them; the history rules never remove them;
   - otherwise as a file of its own to the [Telegram](#telegram) backup label.
 - **Nothing leaves the server unencrypted.** Without an encryption key, or with neither S3 nor a
   Telegram label, documents wait. When that is fixed, they go out by themselves.
 - A failed copy is tried again: after 1 minute, then twice as long each time, at most every 6 hours.
 - The module works without S3.
-- The [Projects](guide/projects.md#files) module's receipts and stage closing photos live in the same
-  folder (as `p<id>-…`) and are backed up the same way, as
-  `homelander-pfile-<id>-<hash>.<ext>.age`. The block below counts them with the documents, and
-  `homelander restore documents` brings both back.
+- Files from before the one file store keep the names they had (`p<id>-…`, `q<id>-…` and so on) and
+  their copies keep theirs (`homelander-doc-…`, `homelander-pfile-…`, `homelander-qfile-…`,
+  `homelander-rfile-…`, `homelander-sfile-…`): nothing is copied again. The block below counts every
+  file, and `homelander restore documents` brings all of them back.
 
 The **Backups** page shows a block **Ownership documents** once there is any: "N of M backed up",
 and when some wait, how many and why ("set an encryption key above", "set up S3 storage or a

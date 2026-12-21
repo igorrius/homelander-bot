@@ -92,10 +92,10 @@ func (r DocumentRestore) Run(ctx context.Context, docs []domain.Document) (Resto
 			say("moved    %s (document %d, %s) to the quarantine folder: encrypted with a documents key the server does not have",
 				d.StoredName, d.ID, d.FileName)
 		}
-		// A file's copy has the name it was backed up under (documents and project files differ).
+		// A file's copy has the name it was backed up under (files from before the one store keep their kind's names).
 		name := d.BackupName
 		if name == "" {
-			name = DocumentBackupName(d)
+			name = domain.FileBackupName(d)
 		}
 		var src string
 		if r.Folder != "" {

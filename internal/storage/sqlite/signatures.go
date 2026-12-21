@@ -133,36 +133,30 @@ func (r Signatures) Signers(ctx context.Context, documentID int64) ([]domain.Sig
 
 // ---- files ----
 
-const signFileCols = `id, document_id, kind, file_name, content_type, size, sha256, stored_name, uploaded_by, uploaded_at,
-	backup_name, backup_dest, backed_up_at, backup_attempts`
+// signFileCols are a module file: sign_files ties a file of the file store (#499) to a document.
+const signFileCols = `k.id, k.file_id, k.document_id, k.kind, f.file_name, f.content_type, f.size, f.sha256, f.stored_name,
+	f.uploaded_by, f.uploaded_at`
 
-func scanSignFile(s scanner) (domain.SignFile, domain.Document, error) {
+const signFileFrom = ` FROM sign_files k JOIN files f ON f.id = k.file_id `
+
+func scanSignFile(s scanner) (domain.SignFile, error) {
 	var (
-		f            domain.SignFile
-		d            domain.Document
-		by           sql.NullInt64
-		uploaded     string
-		backedUp     sql.NullString
-		bName, bDest string
-		attempts     int
+		f        domain.SignFile
+		by       sql.NullInt64
+		uploaded string
 	)
-	err := s.Scan(&f.ID, &f.DocumentID, &f.Kind, &f.FileName, &f.ContentType, &f.Size, &f.SHA256, &f.StoredName, &by,
-		&uploaded, &bName, &bDest, &backedUp, &attempts)
-	if err != nil {
-		return f, d, mapErr(err)
+	if err := s.Scan(&f.ID, &f.FileID, &f.DocumentID, &f.Kind, &f.FileName, &f.ContentType, &f.Size, &f.SHA256, &f.StoredName,
+		&by, &uploaded); err != nil {
+		return f, mapErr(err)
 	}
 	f.UploadedBy, f.UploadedAt = intPtr(by), parseTime(uploaded)
-	d = domain.Document{ID: f.ID, FileName: f.FileName, ContentType: f.ContentType, Size: f.Size, SHA256: f.SHA256,
-		StoredName: f.StoredName, UploadedBy: f.UploadedBy, UploadedAt: f.UploadedAt, BackupName: bName, BackupDest: bDest,
-		BackedUpAt: parseTimePtr(backedUp), BackupAttempts: attempts}
-	return f, d, nil
+	return f, nil
 }
 
-// CreateFile inserts a file.
+// CreateFile ties f.FileID to its document and sets f.ID.
 func (r Signatures) CreateFile(ctx context.Context, f *domain.SignFile) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO sign_files (document_id, kind, file_name, content_type, size, sha256,
-		stored_name, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, f.DocumentID, f.Kind, f.FileName,
-		f.ContentType, f.Size, f.SHA256, f.StoredName, nullInt(f.UploadedBy), fmtTime(f.UploadedAt))
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO sign_files (document_id, kind, file_id) VALUES (?, ?, ?)`,
+		f.DocumentID, f.Kind, f.FileID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -170,75 +164,27 @@ func (r Signatures) CreateFile(ctx context.Context, f *domain.SignFile) error {
 	return err
 }
 
-// SetFileStoredName records a file's name in the store.
-func (r Signatures) SetFileStoredName(ctx context.Context, id int64, name string) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE sign_files SET stored_name = ? WHERE id = ?`, name, id))
-}
-
 // File returns a file.
 func (r Signatures) File(ctx context.Context, id int64) (domain.SignFile, error) {
-	f, _, err := scanSignFile(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+signFileCols+` FROM sign_files WHERE id = ?`, id))
-	return f, err
-}
-
-func (r Signatures) files(ctx context.Context, q string, args ...any) ([]domain.SignFile, []domain.Document, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+signFileCols+` FROM sign_files `+q, args...)
-	if err != nil {
-		return nil, nil, mapErr(err)
-	}
-	defer func() { _ = rows.Close() }()
-	fs, ds := []domain.SignFile{}, []domain.Document{}
-	for rows.Next() {
-		f, d, err := scanSignFile(rows)
-		if err != nil {
-			return nil, nil, err
-		}
-		fs, ds = append(fs, f), append(ds, d)
-	}
-	return fs, ds, rows.Err()
+	return scanSignFile(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+signFileCols+signFileFrom+`WHERE k.id = ?`, id))
 }
 
 // Files lists a document's files, oldest first.
 func (r Signatures) Files(ctx context.Context, documentID int64) ([]domain.SignFile, error) {
-	fs, _, err := r.files(ctx, `WHERE document_id = ? ORDER BY id`, documentID)
-	return fs, err
-}
-
-// AllFiles returns every stored file, as documents.
-func (r Signatures) AllFiles(ctx context.Context) ([]domain.Document, error) {
-	_, ds, err := r.files(ctx, `WHERE stored_name <> '' ORDER BY id`)
-	return ds, err
-}
-
-// PendingBackups returns stored files waiting for their backup whose next try is due.
-func (r Signatures) PendingBackups(ctx context.Context, at time.Time, limit int) ([]domain.Document, error) {
-	_, ds, err := r.files(ctx, `WHERE backed_up_at IS NULL AND stored_name <> '' AND (next_backup_at IS NULL OR next_backup_at <= ?)
-		ORDER BY id LIMIT ?`, fmtTime(at), limit)
-	return ds, err
-}
-
-// BackupDone records a file's backup copy.
-func (r Signatures) BackupDone(ctx context.Context, id int64, dest, name string, at time.Time) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE sign_files SET backup_dest = ?, backup_name = ?, backed_up_at = ?,
-		backup_error = '', next_backup_at = NULL WHERE id = ?`, dest, name, fmtTime(at), id))
-}
-
-// BackupFailed records why a file is not backed up yet and when to try again.
-func (r Signatures) BackupFailed(ctx context.Context, id int64, msg string, next time.Time, counts bool) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE sign_files SET backup_error = ?, next_backup_at = ?,
-		backup_attempts = backup_attempts + ? WHERE id = ?`, msg, fmtTime(next), boolInt(counts), id))
-}
-
-// BackupStats counts the stored files and their backups.
-func (r Signatures) BackupStats(ctx context.Context) (domain.DocumentBackupStats, error) {
-	var s domain.DocumentBackupStats
-	var last sql.NullString
-	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*), count(backed_up_at), count(*) - count(backed_up_at),
-		(SELECT backup_error FROM sign_files WHERE stored_name <> '' AND backed_up_at IS NULL AND backup_error <> ''
-			ORDER BY id DESC LIMIT 1)
-		FROM sign_files WHERE stored_name <> ''`).Scan(&s.Total, &s.BackedUp, &s.Waiting, &last)
-	s.LastError = last.String
-	return s, mapErr(err)
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+signFileCols+signFileFrom+`WHERE k.document_id = ? ORDER BY k.id`, documentID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []domain.SignFile{}
+	for rows.Next() {
+		f, err := scanSignFile(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
 }
 
 // ---- signatures ----

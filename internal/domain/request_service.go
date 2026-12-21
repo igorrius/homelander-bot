@@ -567,10 +567,14 @@ func (s *RequestService) addEntry(ctx context.Context, u User, r Request, e Requ
 		if err != nil || f.RequestID != nil || f.DeletedAt != nil || f.UploadedBy == nil || *f.UploadedBy != u.ID {
 			return e, &ValidationError{Fields: map[string]string{"files": "invalid"}}
 		}
-		if err := s.R.Requests.AttachFile(ctx, id, r.ID, e.ID); err != nil {
+		if err := s.R.Requests.AttachFile(ctx, id, r.ID, e.ID, s.Now()); err != nil {
 			return e, err
 		}
 		e.Files = append(e.Files, f)
+	}
+	if len(e.Files) > 0 && s.FileAdded != nil {
+		wake := s.FileAdded
+		s.afterCommit(ctx, func(context.Context) { wake() })
 	}
 	return e, nil
 }

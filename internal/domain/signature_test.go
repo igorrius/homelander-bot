@@ -302,7 +302,7 @@ func TestSignFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = body.Close()
-	docs, err := s.r.Signatures.PendingBackups(ctx, s.clock.Now(), 10)
+	docs, err := s.r.Files.PendingBackups(ctx, s.clock.Now(), 10)
 	if err != nil || len(docs) != 2 || docs[1].Ext() != "p7s" {
 		t.Fatalf("backups %+v %v", docs, err)
 	}

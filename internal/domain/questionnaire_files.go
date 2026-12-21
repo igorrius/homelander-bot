@@ -2,12 +2,9 @@ package domain
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -15,11 +12,12 @@ import (
 // maxQUnitFiles caps the files one unit keeps in one questionnaire (live ones).
 const maxQUnitFiles = 60
 
-// QFile is a photo or PDF a respondent attached to a files question. Its bytes are in the document store
-// (DOCUMENTS_DIR) as q<id>-<sha256[:16]>.<ext>; like Property's documents and the projects' files it is backed up
-// once, encrypted. A file no answer refers to any more is deleted when the response is saved.
+// QFile is a photo or PDF a respondent attached to a files question: a file of the file store (owner
+// "questionnaire") tied to a unit's answers. Answers name it by its stored name (q<id>-… for files from before the
+// one store, f<file id>-… since). A file no answer refers to any more is deleted when the response is saved.
 type QFile struct {
 	ID              int64
+	FileID          int64
 	QuestionnaireID int64
 	Unit            PollUnit
 	FileName        string
@@ -40,35 +38,20 @@ func (f QFile) Ext() string { return documentExt[f.ContentType] }
 
 // Document is the file as the document backup and restore see it.
 func (f QFile) Document() Document {
-	return Document{ID: f.ID, FileName: f.FileName, ContentType: f.ContentType, Size: f.Size, SHA256: f.SHA256, StoredName: f.StoredName,
+	return Document{ID: f.FileID, FileName: f.FileName, ContentType: f.ContentType, Size: f.Size, SHA256: f.SHA256, StoredName: f.StoredName,
 		BackupName: f.BackupName, BackupDest: f.BackupDest, BackedUpAt: f.BackedUpAt}
 }
 
-// StoredQuestionnaireFileName is a questionnaire file's name in the document store: "q<id>-<sha256[:16]>.<ext>".
-func StoredQuestionnaireFileName(f QFile) string {
-	return "q" + strconv.FormatInt(f.ID, 10) + "-" + f.SHA256[:16] + "." + f.Ext()
-}
-
-// QuestionnaireFileBackupName is the name of a questionnaire file's encrypted copy:
-// "homelander-qfile-<id>-<sha256[:16]>.<ext>.age".
-func QuestionnaireFileBackupName(d Document) string {
-	return "homelander-qfile-" + strconv.FormatInt(d.ID, 10) + "-" + d.SHA256[:16] + "." + d.Ext() + ".age"
-}
-
-// QFileRepo stores the files of questionnaire responses.
+// QFileRepo ties file store files to questionnaire responses.
 type QFileRepo interface {
-	FileBackupQueue
+	// CreateFile ties f.FileID to a unit's answers and sets f.ID.
 	CreateFile(ctx context.Context, f *QFile) error
-	SetFileStoredName(ctx context.Context, id int64, name string) error
 	// FileByName returns a live file by its stored name.
 	FileByName(ctx context.Context, name string) (QFile, error)
 	// UnitFiles returns a unit's live files in a questionnaire, oldest first.
 	UnitFiles(ctx context.Context, qid int64, unit PollUnit) ([]QFile, error)
 	// QuestionnaireFiles returns a questionnaire's live files, oldest first.
 	QuestionnaireFiles(ctx context.Context, qid int64) ([]QFile, error)
-	MarkFileDeleted(ctx context.Context, id int64, at time.Time) error
-	// AllFiles returns every live file, as documents.
-	AllFiles(ctx context.Context) ([]Document, error)
 }
 
 // Upload stores a photo or PDF for a files question of one of the user's units, before the answer refers to it.
@@ -113,17 +96,14 @@ func (s *QuestionnaireService) Upload(ctx context.Context, qid, userID int64, un
 		if len(have) >= maxQUnitFiles {
 			return &ValidationError{Fields: map[string]string{"file": "too_many"}}
 		}
-		sum := sha256.Sum256(in.Data)
-		f = QFile{QuestionnaireID: qid, Unit: unit, FileName: name, ContentType: contentType, Size: int64(len(in.Data)),
-			SHA256: hex.EncodeToString(sum[:]), UploadedBy: &userID, UploadedAt: s.Now()}
-		if err := s.R.QuestionnaireFiles.CreateFile(ctx, &f); err != nil {
+		sf := newFile(FileOwnerQuestionnaire, userID, name, contentType, in.Data, s.Now(), true)
+		err = putFile(ctx, s.R.Files, s.Store, &sf, in.Data)
+		f = QFile{FileID: sf.ID, QuestionnaireID: qid, Unit: unit, FileName: sf.FileName, ContentType: sf.ContentType,
+			Size: sf.Size, SHA256: sf.SHA256, StoredName: sf.StoredName, UploadedBy: sf.UploadedBy, UploadedAt: sf.UploadedAt}
+		if err != nil {
 			return err
 		}
-		f.StoredName = StoredQuestionnaireFileName(f)
-		if err := s.R.QuestionnaireFiles.SetFileStoredName(ctx, f.ID, f.StoredName); err != nil {
-			return err
-		}
-		return s.Store.Put(f.StoredName, in.Data)
+		return s.R.QuestionnaireFiles.CreateFile(ctx, &f)
 	})
 	if err != nil {
 		if f.StoredName != "" {
@@ -143,7 +123,7 @@ func (s *QuestionnaireService) OpenFile(ctx context.Context, qid int64, name str
 	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return QFile{}, nil, err
 	}
-	if s.Store == nil || !strings.HasPrefix(name, "q") {
+	if s.Store == nil || (!strings.HasPrefix(name, "q") && !strings.HasPrefix(name, "f")) {
 		return QFile{}, nil, ErrNotFound
 	}
 	f, err := s.R.QuestionnaireFiles.FileByName(ctx, name)
@@ -199,7 +179,7 @@ func (s *QuestionnaireService) dropUnused(ctx context.Context, files []QFile, an
 		if used[f.StoredName] {
 			continue
 		}
-		if err := s.R.QuestionnaireFiles.MarkFileDeleted(ctx, f.ID, s.Now()); err != nil {
+		if err := s.R.Files.MarkFileDeleted(ctx, f.FileID, s.Now()); err != nil {
 			return nil, err
 		}
 		if f.BackedUpAt != nil && s.RemoveBackup != nil {

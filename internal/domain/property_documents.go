@@ -182,9 +182,11 @@ func (s *PropertyService) upload(ctx context.Context, in UploadInput, a Actor) (
 	if err := v.err(); err != nil {
 		return Document{}, err
 	}
-	sum := sha256.Sum256(in.Data)
-	d := Document{PremiseID: in.PremiseID, Kind: in.Kind, FileName: name, ContentType: contentType, Size: int64(len(in.Data)),
-		SHA256: hex.EncodeToString(sum[:]), UploadedBy: a.UserID, UploadedAt: s.Now()}
+	var by int64
+	if a.UserID != nil {
+		by = *a.UserID
+	}
+	d := Document{PremiseID: in.PremiseID, Kind: in.Kind}
 	written := ""
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if _, err := s.R.Premises.Get(ctx, in.PremiseID); errors.Is(err, ErrNotFound) {
@@ -195,17 +197,17 @@ func (s *PropertyService) upload(ctx context.Context, in UploadInput, a Actor) (
 		if err := s.checkRecordsOf(ctx, in.PremiseID, in.OwnershipIDs, in.POAIDs); err != nil {
 			return err
 		}
+		f := newFile(FileOwnerProperty, by, name, contentType, in.Data, s.Now(), true)
+		err := putFile(ctx, s.R.Files, s.Store, &f, in.Data)
+		written = f.StoredName
+		if err != nil {
+			return err
+		}
+		d.FileID, d.FileName, d.ContentType, d.Size, d.SHA256 = f.ID, f.FileName, f.ContentType, f.Size, f.SHA256
+		d.StoredName, d.UploadedBy, d.UploadedAt = f.StoredName, f.UploadedBy, f.UploadedAt
 		if err := s.R.Property.CreateDocument(ctx, &d); err != nil {
 			return err
 		}
-		d.StoredName = StoredDocumentName(d)
-		if err := s.R.Property.SetStoredName(ctx, d.ID, d.StoredName); err != nil {
-			return err
-		}
-		if err := s.Store.Put(d.StoredName, in.Data); err != nil {
-			return err
-		}
-		written = d.StoredName
 		for _, id := range in.OwnershipIDs {
 			if err := s.R.Property.Link(ctx, d.ID, &id, nil); err != nil {
 				return err
@@ -221,7 +223,6 @@ func (s *PropertyService) upload(ctx context.Context, in UploadInput, a Actor) (
 		if err := s.audit(ctx, a, ActDocumentUploaded, DocumentTarget(d.ID), details); err != nil {
 			return err
 		}
-		var err error
 		d, err = s.R.Property.Document(ctx, d.ID)
 		return err
 	})

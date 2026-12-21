@@ -62,23 +62,39 @@ func (e *docEnv) settings(mod func(*domain.BackupSettings)) {
 	}
 }
 
-// doc stores a document's row and file, as an upload does.
-func (e *docEnv) doc(body string) domain.Document {
+// storeFile puts a PDF in the file store, as an upload does.
+func (e *docEnv) storeFile(owner, body string) domain.StoredFile {
 	e.t.Helper()
 	sum := sha256.Sum256([]byte(body))
-	d := domain.Document{PremiseID: e.prem, Kind: domain.DocExtract, FileName: "a.pdf", ContentType: "application/pdf",
-		Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:])}
+	f := domain.StoredFile{Owner: owner, FileName: "a.pdf", ContentType: "application/pdf", Size: int64(len(body)),
+		SHA256: hex.EncodeToString(sum[:]), UploadedAt: at, AttachedAt: &at}
+	if err := e.r.Files.CreateFile(ctx, &f); err != nil {
+		e.t.Fatal(err)
+	}
+	f.StoredName = domain.StoredFileName(f)
+	if err := e.r.Files.SetFileStoredName(ctx, f.ID, f.StoredName); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.store.Put(f.StoredName, []byte(body)); err != nil {
+		e.t.Fatal(err)
+	}
+	return f
+}
+
+// doc stores a document's file and row, as an upload does.
+func (e *docEnv) doc(body string) domain.Document {
+	e.t.Helper()
+	f := e.storeFile(domain.FileOwnerProperty, body)
+	d := domain.Document{PremiseID: e.prem, Kind: domain.DocExtract, FileID: f.ID}
 	if err := e.r.Property.CreateDocument(ctx, &d); err != nil {
 		e.t.Fatal(err)
 	}
-	d.StoredName = domain.StoredDocumentName(d)
-	if err := e.r.Property.SetStoredName(ctx, d.ID, d.StoredName); err != nil {
-		e.t.Fatal(err)
-	}
-	if err := e.store.Put(d.StoredName, []byte(body)); err != nil {
-		e.t.Fatal(err)
-	}
-	return d
+	return e.get(d.ID)
+}
+
+// copyName is the name of a document's backup copy.
+func copyName(d domain.Document) string {
+	return domain.FileBackupName(domain.Document{ID: d.FileID, SHA256: d.SHA256, ContentType: d.ContentType})
 }
 
 func (e *docEnv) get(id int64) domain.Document {
@@ -113,8 +129,8 @@ func TestDocumentBackupToS3(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("RunOnce = %d, %v", n, err)
 	}
-	name := backup.DocumentBackupName(d)
-	if !strings.HasPrefix(name, "homelander-doc-") || !strings.HasSuffix(name, ".pdf.age") {
+	name := copyName(d)
+	if !strings.HasPrefix(name, "homelander-file-") || !strings.HasSuffix(name, ".pdf.age") {
 		t.Errorf("name = %s", name)
 	}
 	obj, ok := srv.Object("community/documents/" + name)
@@ -148,7 +164,7 @@ func TestDocumentBackupToTelegram(t *testing.T) {
 	if n, err := e.b.RunOnce(ctx); err != nil || n != 1 {
 		t.Fatalf("RunOnce = %d, %v", n, err)
 	}
-	if len(files.sent) != 1 || files.sent[0] != backup.DocumentBackupName(d) || e.get(d.ID).BackupDest != "telegram" {
+	if len(files.sent) != 1 || files.sent[0] != copyName(d) || e.get(d.ID).BackupDest != "telegram" {
 		t.Errorf("sent = %v, row = %+v", files.sent, e.get(d.ID))
 	}
 }
@@ -165,7 +181,7 @@ func TestDocumentBackupWaitsWithoutKey(t *testing.T) {
 	if got.BackedUpAt != nil || got.BackupError != backup.DocWaitNoKey || got.BackupAttempts != 0 {
 		t.Errorf("row = %+v", got)
 	}
-	st, _ := e.r.Property.BackupStats(ctx)
+	st, _ := e.r.Files.BackupStats(ctx)
 	if st.Waiting != 1 || st.LastError != backup.DocWaitNoKey {
 		t.Errorf("stats = %+v", st)
 	}
@@ -246,10 +262,10 @@ func TestRestoreDocumentsFromFolder(t *testing.T) {
 		}
 	}
 	export := t.TempDir()
-	encryptTo(t, e.pub, filepath.Join(export, "ChatExport_2026-12-01", "files", backup.DocumentBackupName(ok)), "%PDF-1.4 ok")
-	encryptTo(t, e.pub, filepath.Join(export, backup.DocumentBackupName(bad)), "%PDF-1.4 tampered")
+	encryptTo(t, e.pub, filepath.Join(export, "ChatExport_2026-12-01", "files", copyName(ok)), "%PDF-1.4 ok")
+	encryptTo(t, e.pub, filepath.Join(export, copyName(bad)), "%PDF-1.4 tampered")
 	var out bytes.Buffer
-	docs, _ := e.r.Property.AllDocuments(ctx)
+	docs, _ := e.r.Files.AllFiles(ctx)
 	rep, err := backup.DocumentRestore{Store: e.store, Folder: export, Identity: e.priv, Out: &out}.Run(ctx, docs)
 	if err != nil || rep != (backup.RestoreReport{Restored: 1, Present: 1, Missing: 1, Failed: 1}) {
 		t.Fatalf("report = %+v, %v", rep, err)
@@ -257,7 +273,7 @@ func TestRestoreDocumentsFromFolder(t *testing.T) {
 	if !e.store.Exists(ok.StoredName) || e.store.Exists(bad.StoredName) || !e.store.Exists(there.StoredName) {
 		t.Error("wrong files restored")
 	}
-	if !strings.Contains(out.String(), "missing  "+backup.DocumentBackupName(absent)) || !strings.Contains(out.String(), "checksum") {
+	if !strings.Contains(out.String(), "missing  "+copyName(absent)) || !strings.Contains(out.String(), "checksum") {
 		t.Errorf("output = %s", out.String())
 	}
 }
@@ -273,7 +289,7 @@ func TestRestoreDocumentsFromS3(t *testing.T) {
 	if err := e.store.Remove(d.StoredName); err != nil {
 		t.Fatal(err)
 	}
-	docs, _ := e.r.Property.AllDocuments(ctx)
+	docs, _ := e.r.Files.AllFiles(ctx)
 	rep, err := backup.DocumentRestore{Store: e.store, S3: s3, Identity: e.priv}.Run(ctx, docs)
 	if err != nil || rep.Restored != 1 || rep.Problems() != 0 {
 		t.Fatalf("report = %+v, %v", rep, err)
@@ -305,7 +321,7 @@ func TestRestoreDocumentsAfterLostKey(t *testing.T) {
 	if e.store.Readable(d.StoredName) {
 		t.Fatal("readable with another key")
 	}
-	docs, _ := e.r.Property.AllDocuments(ctx)
+	docs, _ := e.r.Files.AllFiles(ctx)
 	rep, err := backup.DocumentRestore{Store: e.store, S3: s3, Identity: e.priv}.Run(ctx, docs)
 	if err != nil || rep.Restored != 1 || rep.Quarantined != 1 || rep.Problems() != 0 {
 		t.Fatalf("report = %+v, %v", rep, err)
@@ -327,7 +343,7 @@ func TestRestoreDocumentsAfterLostKey(t *testing.T) {
 	}
 }
 
-// projectFile stores a project receipt's row and file, as an upload does.
+// projectFile stores a project receipt's file and row, as an upload does.
 func (e *docEnv) projectFile(body string) domain.ProjectFile {
 	e.t.Helper()
 	p := domain.Project{Title: "Cameras", Status: domain.ProjectIdea, Scope: domain.ScopeCommunity, CreatedAt: at, UpdatedAt: at}
@@ -342,53 +358,49 @@ func (e *docEnv) projectFile(body string) domain.ProjectFile {
 	if err := e.r.Expenses.Create(ctx, &x); err != nil {
 		e.t.Fatal(err)
 	}
-	sum := sha256.Sum256([]byte(body))
-	f := domain.ProjectFile{ProjectID: p.ID, ExpenseID: &x.ID, FileName: "r.pdf", ContentType: "application/pdf", Size: int64(len(body)),
-		SHA256: hex.EncodeToString(sum[:]), UploadedAt: at}
+	sf := e.storeFile(domain.FileOwnerProject, body)
+	f := domain.ProjectFile{ProjectID: p.ID, ExpenseID: &x.ID, FileID: sf.ID}
 	if err := e.r.Expenses.CreateFile(ctx, &f); err != nil {
 		e.t.Fatal(err)
 	}
-	f.StoredName = domain.StoredProjectFileName(f)
-	if err := e.r.Expenses.SetFileStoredName(ctx, f.ID, f.StoredName); err != nil {
-		e.t.Fatal(err)
-	}
-	if err := e.store.Put(f.StoredName, []byte(body)); err != nil {
+	f, err := e.r.Expenses.File(ctx, f.ID)
+	if err != nil {
 		e.t.Fatal(err)
 	}
 	return f
 }
 
-func TestProjectFileBackupAndRestore(t *testing.T) {
+// Every kind of private file is in the one file store: one queue backs them up and one list restores them.
+func TestFilesOfEveryKindShareOneBackup(t *testing.T) {
 	e := newDocEnv(t, true)
 	srv, s3 := newS3(t)
 	e.b.S3 = s3
 	d := e.doc("%PDF-1.4 a document")
 	f := e.projectFile("%PDF-1.4 a receipt")
-	if !strings.HasPrefix(f.StoredName, "p") || f.ID != d.ID {
-		t.Fatalf("names: %s (document %d, file %d)", f.StoredName, d.ID, f.ID)
+	if !strings.HasPrefix(f.StoredName, "f") || f.FileID == d.FileID {
+		t.Fatalf("names: %s (document file %d, receipt file %d)", f.StoredName, d.FileID, f.FileID)
 	}
 	if n, err := e.b.RunOnce(ctx); err != nil || n != 2 {
 		t.Fatalf("RunOnce = %d, %v", n, err)
 	}
-	name := domain.ProjectFileBackupName(f.Document())
+	name := domain.FileBackupName(f.Document())
 	obj, ok := srv.Object("community/documents/" + name)
-	if !strings.HasPrefix(name, "homelander-pfile-") || !ok || decrypt(t, e.priv, obj) != "%PDF-1.4 a receipt" {
+	if !strings.HasPrefix(name, "homelander-file-") || !ok || decrypt(t, e.priv, obj) != "%PDF-1.4 a receipt" {
 		t.Fatalf("object %s = %v", name, ok)
 	}
-	st, _ := e.r.Expenses.BackupStats(ctx)
-	if st.Total != 1 || st.BackedUp != 1 {
+	st, _ := e.r.Files.BackupStats(ctx)
+	if st.Total != 2 || st.BackedUp != 2 {
 		t.Errorf("stats = %+v", st)
 	}
-	// A restore brings both kinds back from their own copies.
 	if err := e.store.Remove(f.StoredName); err != nil {
 		t.Fatal(err)
 	}
-	files, err := e.r.Expenses.AllFiles(ctx)
-	if err != nil || len(files) != 1 || files[0].BackupName != name {
+	files, err := e.r.Files.AllFiles(ctx)
+	if err != nil || len(files) != 2 || files[1].BackupName != name {
 		t.Fatalf("all files = %+v, %v", files, err)
 	}
 	rep, err := backup.DocumentRestore{Store: e.store, S3: s3, Identity: e.priv}.Run(ctx, files)
-	if err != nil || rep.Restored != 1 || rep.Problems() != 0 || !e.store.Exists(f.StoredName) {
+	if err != nil || rep.Restored != 1 || rep.Present != 1 || rep.Problems() != 0 || !e.store.Exists(f.StoredName) {
 		t.Fatalf("report = %+v, %v", rep, err)
 	}
 }

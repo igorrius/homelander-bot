@@ -365,13 +365,14 @@ func TestRequestFiles(t *testing.T) {
 	if err := open(r.b, f.StoredName); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("neighbour opens the photo: %v", err)
 	}
-	// An upload nobody takes goes after a day.
+	// An upload nobody takes goes after a day: the file store cleans it like any other.
 	stray, err := r.svc.Upload(ctx, r.b, domain.UploadFile{Name: "x.png", Data: pngBytes})
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.clock.Advance(25 * 60 * 60 * 1e9)
-	if n, err := r.svc.CleanUploads(ctx); err != nil || n != 1 {
+	files := &domain.FileService{R: r.r, Now: r.clock.Now, Store: r.svc.Store}
+	if n, err := files.CleanUploads(ctx); err != nil || n != 1 {
 		t.Fatalf("cleaned %d, %v", n, err)
 	}
 	if _, err := r.r.Requests.FileByName(ctx, stray.StoredName); !errors.Is(err, domain.ErrNotFound) {

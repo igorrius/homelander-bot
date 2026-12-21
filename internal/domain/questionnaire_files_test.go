@@ -40,7 +40,7 @@ func TestQuestionnaireFiles(t *testing.T) {
 	q.must(err)
 	two, err := q.qs.Upload(ctx, x.ID, u.ID, flat, "photos", domain.UploadFile{Name: "door.png", Data: append(append([]byte{}, pngBytes...), 1)})
 	q.must(err)
-	if added != 2 || one.StoredName == "" || one.StoredName[0] != 'q' {
+	if added != 2 || one.StoredName == "" || one.StoredName[0] != 'f' {
 		t.Fatalf("added %d, name %q", added, one.StoredName)
 	}
 

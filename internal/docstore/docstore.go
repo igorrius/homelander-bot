@@ -16,9 +16,9 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-// Dir is a folder of document files. Names are made by domain.StoredDocumentName and domain.StoredProjectFileName;
-// any other is refused, so
-// nothing outside the folder can be reached. With Crypt, files may be sealed (see crypt.go): a file's own first bytes
+// Dir is a folder of document files. Names are made by domain.StoredFileName (f<id>-…); files from before the one
+// file store keep their kinds' names (<id>-…, p…, q…, r…, s…). Any other name is refused, so nothing outside the
+// folder can be reached. With Crypt, files may be sealed (see crypt.go): a file's own first bytes
 // say whether it is, so a folder half way through turning encryption on or off is read correctly.
 type Dir struct {
 	path  string

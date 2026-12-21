@@ -3,7 +3,6 @@ package domain
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"time"
 )
 
@@ -68,10 +67,10 @@ type ExpenseEvent struct {
 }
 
 // ProjectFile is a file of the projects module: a receipt of an expense or a photo / act of a stage's closing
-// (exactly one of ExpenseID and StageID). Its bytes are in the document store; it is backed up once, encrypted,
-// like Property's documents (design §7).
+// (exactly one of ExpenseID and StageID): a file of the file store (owner "project") tied to it (design §7).
 type ProjectFile struct {
 	ID           int64
+	FileID       int64
 	ProjectID    int64
 	ExpenseID    *int64
 	StageID      *int64
@@ -98,22 +97,12 @@ func (f ProjectFile) Ext() string { return documentExt[f.ContentType] }
 
 // Document is the file as the document backup and restore see it.
 func (f ProjectFile) Document() Document {
-	return Document{ID: f.ID, FileName: f.FileName, ContentType: f.ContentType, Size: f.Size, SHA256: f.SHA256, StoredName: f.StoredName,
+	return Document{ID: f.FileID, FileName: f.FileName, ContentType: f.ContentType, Size: f.Size, SHA256: f.SHA256, StoredName: f.StoredName,
 		BackupName: f.BackupName, BackupDest: f.BackupDest, BackedUpAt: f.BackedUpAt}
 }
 
-// StoredProjectFileName is a project file's name in the document store: "p<id>-<sha256[:16]>.<ext>".
-func StoredProjectFileName(f ProjectFile) string {
-	return "p" + strconv.FormatInt(f.ID, 10) + "-" + f.SHA256[:16] + "." + f.Ext()
-}
-
-// ProjectFileBackupName is the name of a project file's encrypted copy: "homelander-pfile-<id>-<sha256[:16]>.<ext>.age".
-func ProjectFileBackupName(d Document) string {
-	return "homelander-pfile-" + strconv.FormatInt(d.ID, 10) + "-" + d.SHA256[:16] + "." + d.Ext() + ".age"
-}
-
-// FileBackupQueue is a kind of stored file that is backed up once, encrypted: Property's documents and the
-// projects' files. The backup sees each file as a Document.
+// FileBackupQueue is a queue of stored files that are backed up once, encrypted: the file store's. The backup sees
+// each file as a Document.
 type FileBackupQueue interface {
 	// PendingBackups returns live files without a backup whose next try is due, oldest first.
 	PendingBackups(ctx context.Context, now time.Time, limit int) ([]Document, error)
@@ -139,16 +128,13 @@ type ExpenseRepo interface {
 	// StageInUse reports whether a stage has live expenses.
 	StageInUse(ctx context.Context, stageID int64) (bool, error)
 
-	// CreateFile inserts f and sets its ID.
+	// CreateFile ties f.FileID to its expense or stage and sets f.ID.
 	CreateFile(ctx context.Context, f *ProjectFile) error
-	SetFileStoredName(ctx context.Context, id int64, name string) error
 	File(ctx context.Context, id int64) (ProjectFile, error)
 	// Files returns a project's live files, oldest first.
 	Files(ctx context.Context, projectID int64) ([]ProjectFile, error)
+	// MarkFileDeleted marks a file deleted in the file store, keeping who deleted it and why.
 	MarkFileDeleted(ctx context.Context, id int64, by *int64, at time.Time, reason string) error
-	// AllFiles returns every live file of every project, as documents, for a restore.
-	AllFiles(ctx context.Context) ([]Document, error)
-	FileBackupQueue
 }
 
 // Expense, closing, file and export audit actions (§12).

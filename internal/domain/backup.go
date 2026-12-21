@@ -268,21 +268,13 @@ func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
 			}
 		}
 	}
-	// Property's documents, the projects' and the questionnaires' files are backed up the same way: one count.
-	for _, q := range []FileBackupQueue{s.R.Property, s.R.Expenses, s.R.QuestionnaireFiles, s.R.Requests, s.R.Files} {
-		if q == nil {
-			continue
-		}
-		fs, err := q.BackupStats(ctx)
+	// Every private file is in the one file store (#499): one count.
+	if s.R.Files != nil {
+		fs, err := s.R.Files.BackupStats(ctx)
 		if err != nil {
 			return st, err
 		}
-		st.Documents.Total += fs.Total
-		st.Documents.BackedUp += fs.BackedUp
-		st.Documents.Waiting += fs.Waiting
-		if fs.LastError != "" {
-			st.Documents.LastError = fs.LastError
-		}
+		st.Documents = fs
 	}
 	if s.Encryption != nil && s.Encryption.Cipher != nil {
 		enc, err := s.Encryption.Status(ctx)

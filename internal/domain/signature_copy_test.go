@@ -63,7 +63,7 @@ func TestSignXAdESAndASiCAreChecked(t *testing.T) {
 			t.Fatal(err)
 		}
 		f := v.Files[len(v.Files)-1]
-		if f.ContentType != c.ctype || f.FileName != c.name || !strings.HasSuffix(domain.StoredSignFileName(f), f.Ext()) {
+		if f.ContentType != c.ctype || f.FileName != c.name || !strings.HasPrefix(f.StoredName, "f") || !strings.HasSuffix(f.StoredName, "."+f.Ext()) {
 			t.Fatalf("file %+v", f)
 		}
 	}

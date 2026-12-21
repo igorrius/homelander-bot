@@ -86,9 +86,11 @@ type SignSigner struct {
 	AddedAt    time.Time
 }
 
-// SignFile is a stored file of the module: a document's PDF (kind "document") or an uploaded signature.
+// SignFile is a stored file of the module: a document's PDF (kind "document") or an uploaded signature, a file of
+// the file store (owner "sign") tied to its document.
 type SignFile struct {
 	ID          int64
+	FileID      int64
 	DocumentID  int64
 	Kind        string
 	FileName    string
@@ -126,16 +128,6 @@ func (f SignFile) Ext() string {
 		return e
 	}
 	return documentExt[f.ContentType]
-}
-
-// StoredSignFileName is a file's name in the document store: "s<id>-<sha256[:16]>.<ext>".
-func StoredSignFileName(f SignFile) string {
-	return "s" + strconv.FormatInt(f.ID, 10) + "-" + f.SHA256[:16] + "." + f.Ext()
-}
-
-// SignFileBackupName is the name of a file's encrypted copy: "homelander-sfile-<id>-<sha256[:16]>.<ext>.age".
-func SignFileBackupName(d Document) string {
-	return "homelander-sfile-" + strconv.FormatInt(d.ID, 10) + "-" + d.SHA256[:16] + "." + d.Ext() + ".age"
 }
 
 // SignSignature is an uploaded signature and what its check found.
@@ -199,14 +191,11 @@ type SignRepo interface {
 	RemoveSigner(ctx context.Context, id int64) error
 	Signers(ctx context.Context, documentID int64) ([]SignSigner, error)
 
+	// CreateFile ties f.FileID to its document and sets f.ID.
 	CreateFile(ctx context.Context, f *SignFile) error
-	SetFileStoredName(ctx context.Context, id int64, name string) error
 	File(ctx context.Context, id int64) (SignFile, error)
 	// Files lists a document's files, oldest first.
 	Files(ctx context.Context, documentID int64) ([]SignFile, error)
-	// AllFiles returns every stored file, as documents (the documents check).
-	AllFiles(ctx context.Context) ([]Document, error)
-	FileBackupQueue
 
 	CreateSignature(ctx context.Context, s *SignSignature) error
 	UpdateSignature(ctx context.Context, s SignSignature) error

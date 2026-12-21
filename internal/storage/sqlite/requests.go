@@ -577,7 +577,7 @@ func (r Requests) Entries(ctx context.Context, requestID int64) ([]domain.Reques
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	files, err := r.files(ctx, `WHERE request_id = ? AND entry_id IS NOT NULL AND deleted_at IS NULL ORDER BY id`, requestID)
+	files, err := r.files(ctx, `WHERE k.request_id = ? AND k.entry_id IS NOT NULL AND f.deleted_at IS NULL ORDER BY k.id`, requestID)
 	if err != nil {
 		return nil, err
 	}
@@ -592,7 +592,7 @@ func (r Requests) Entries(ctx context.Context, requestID int64) ([]domain.Reques
 // EraseAuthor blanks a person's entries and deletes their files; it returns the files' stored names.
 func (r Requests) EraseAuthor(ctx context.Context, userID int64, at time.Time) ([]string, error) {
 	q := r.DB.Q(ctx)
-	files, err := r.files(ctx, `WHERE uploaded_by = ? AND deleted_at IS NULL`, userID)
+	files, err := r.files(ctx, `WHERE f.uploaded_by = ? AND f.deleted_at IS NULL`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -600,8 +600,8 @@ func (r Requests) EraseAuthor(ctx context.Context, userID int64, at time.Time) (
 	for _, f := range files {
 		names = append(names, f.StoredName)
 	}
-	if _, err := q.ExecContext(ctx, `UPDATE request_files SET deleted_at = ?, next_backup_at = NULL
-		WHERE uploaded_by = ? AND deleted_at IS NULL`, fmtTime(at), userID); err != nil {
+	if _, err := q.ExecContext(ctx, `UPDATE files SET deleted_at = ?, next_backup_at = NULL
+		WHERE uploaded_by = ? AND deleted_at IS NULL AND id IN (SELECT file_id FROM request_files)`, fmtTime(at), userID); err != nil {
 		return nil, mapErr(err)
 	}
 	if _, err := q.ExecContext(ctx, `UPDATE request_entries SET text = '', erased_at = ? WHERE author_user_id = ?
@@ -649,67 +649,49 @@ func (r Requests) Followers(ctx context.Context, requestID int64) ([]int64, erro
 
 // ---- files ----
 
-const rFileCols = `id, request_id, entry_id, file_name, content_type, size, sha256, stored_name, uploaded_by, uploaded_at,
-	deleted_at, backup_name, backup_dest, backed_up_at, backup_attempts`
+// rFileCols are a request's file: request_files ties a file of the file store (#499) to an entry.
+const rFileCols = `k.id, k.file_id, k.request_id, k.entry_id, f.file_name, f.content_type, f.size, f.sha256, f.stored_name,
+	f.uploaded_by, f.uploaded_at, f.deleted_at, f.backup_name, f.backup_dest, f.backed_up_at`
 
-func scanRFile(s scanner) (domain.RequestFile, int, error) {
+const rFileFrom = ` FROM request_files k JOIN files f ON f.id = k.file_id `
+
+func scanRFile(s scanner) (domain.RequestFile, error) {
 	var (
 		f                     domain.RequestFile
 		req, entry, by        sql.NullInt64
 		up                    string
 		deletedAt, backedUpAt sql.NullString
-		attempts              int
 	)
-	if err := s.Scan(&f.ID, &req, &entry, &f.FileName, &f.ContentType, &f.Size, &f.SHA256, &f.StoredName, &by, &up,
-		&deletedAt, &f.BackupName, &f.BackupDest, &backedUpAt, &attempts); err != nil {
-		return f, 0, mapErr(err)
+	if err := s.Scan(&f.ID, &f.FileID, &req, &entry, &f.FileName, &f.ContentType, &f.Size, &f.SHA256, &f.StoredName, &by, &up,
+		&deletedAt, &f.BackupName, &f.BackupDest, &backedUpAt); err != nil {
+		return f, mapErr(err)
 	}
 	f.RequestID, f.EntryID, f.UploadedBy, f.UploadedAt = intPtr(req), intPtr(entry), intPtr(by), parseTime(up)
 	f.DeletedAt, f.BackedUpAt = parseTimePtr(deletedAt), parseTimePtr(backedUpAt)
-	return f, attempts, nil
-}
-
-func (r Requests) filesWithAttempts(ctx context.Context, q string, args ...any) ([]domain.RequestFile, []int, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+rFileCols+` FROM request_files `+q, args...)
-	if err != nil {
-		return nil, nil, mapErr(err)
-	}
-	defer func() { _ = rows.Close() }()
-	out, attempts := []domain.RequestFile{}, []int{}
-	for rows.Next() {
-		f, n, err := scanRFile(rows)
-		if err != nil {
-			return nil, nil, err
-		}
-		out, attempts = append(out, f), append(attempts, n)
-	}
-	return out, attempts, rows.Err()
+	return f, nil
 }
 
 func (r Requests) files(ctx context.Context, q string, args ...any) ([]domain.RequestFile, error) {
-	f, _, err := r.filesWithAttempts(ctx, q, args...)
-	return f, err
-}
-
-func (r Requests) documents(ctx context.Context, q string, args ...any) ([]domain.Document, error) {
-	files, attempts, err := r.filesWithAttempts(ctx, q, args...)
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+rFileCols+rFileFrom+q, args...)
 	if err != nil {
-		return nil, err
+		return nil, mapErr(err)
 	}
-	out := make([]domain.Document, 0, len(files))
-	for i, f := range files {
-		d := f.Document()
-		d.BackupAttempts = attempts[i]
-		out = append(out, d)
+	defer func() { _ = rows.Close() }()
+	out := []domain.RequestFile{}
+	for rows.Next() {
+		f, err := scanRFile(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, f)
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
-// CreateFile inserts an upload.
+// CreateFile ties f.FileID, an upload of the file store, to requests until an entry takes it, and sets f.ID.
 func (r Requests) CreateFile(ctx context.Context, f *domain.RequestFile) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO request_files (request_id, entry_id, file_name, content_type, size,
-		sha256, stored_name, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, nullInt(f.RequestID), nullInt(f.EntryID),
-		f.FileName, f.ContentType, f.Size, f.SHA256, f.StoredName, nullInt(f.UploadedBy), fmtTime(f.UploadedAt))
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO request_files (request_id, entry_id, file_id) VALUES (?, ?, ?)`,
+		nullInt(f.RequestID), nullInt(f.EntryID), f.FileID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -717,74 +699,24 @@ func (r Requests) CreateFile(ctx context.Context, f *domain.RequestFile) error {
 	return err
 }
 
-// SetFileStoredName records a file's name in the store.
-func (r Requests) SetFileStoredName(ctx context.Context, id int64, name string) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE request_files SET stored_name = ? WHERE id = ?`, name, id))
-}
-
-// File returns a file by id.
+// File returns one file, deleted or not.
 func (r Requests) File(ctx context.Context, id int64) (domain.RequestFile, error) {
-	f, _, err := scanRFile(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+rFileCols+` FROM request_files WHERE id = ?`, id))
-	return f, err
+	return scanRFile(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+rFileCols+rFileFrom+`WHERE k.id = ?`, id))
 }
 
 // FileByName returns a live file by its stored name.
 func (r Requests) FileByName(ctx context.Context, name string) (domain.RequestFile, error) {
-	f, _, err := scanRFile(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+rFileCols+` FROM request_files
-		WHERE stored_name = ? AND deleted_at IS NULL`, name))
-	return f, err
+	return scanRFile(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+rFileCols+rFileFrom+`WHERE f.stored_name = ? AND f.deleted_at IS NULL`, name))
 }
 
-// AttachFile ties an upload to an entry.
-func (r Requests) AttachFile(ctx context.Context, fileID, requestID, entryID int64) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE request_files SET request_id = ?, entry_id = ?
-		WHERE id = ? AND request_id IS NULL AND deleted_at IS NULL`, requestID, entryID, fileID))
-}
-
-// OrphanFiles returns the live uploads no entry took, uploaded before t.
-func (r Requests) OrphanFiles(ctx context.Context, before time.Time) ([]domain.RequestFile, error) {
-	return r.files(ctx, `WHERE request_id IS NULL AND deleted_at IS NULL AND uploaded_at < ? ORDER BY id`, fmtTime(before))
-}
-
-// MarkFileDeleted marks a file deleted; its row stays.
-func (r Requests) MarkFileDeleted(ctx context.Context, id int64, at time.Time) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE request_files SET deleted_at = ?, next_backup_at = NULL
-		WHERE id = ? AND deleted_at IS NULL`, fmtTime(at), id))
-}
-
-// AllFiles returns every live attached file, as documents.
-func (r Requests) AllFiles(ctx context.Context) ([]domain.Document, error) {
-	return r.documents(ctx, `WHERE deleted_at IS NULL AND request_id IS NOT NULL AND stored_name <> '' ORDER BY id`)
-}
-
-// PendingBackups returns live attached files waiting for their backup whose next try is due.
-func (r Requests) PendingBackups(ctx context.Context, at time.Time, limit int) ([]domain.Document, error) {
-	return r.documents(ctx, `WHERE backed_up_at IS NULL AND deleted_at IS NULL AND request_id IS NOT NULL AND stored_name <> ''
-		AND (next_backup_at IS NULL OR next_backup_at <= ?) ORDER BY id LIMIT ?`, fmtTime(at), limit)
-}
-
-// BackupDone records a file's backup copy.
-func (r Requests) BackupDone(ctx context.Context, id int64, dest, name string, at time.Time) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE request_files SET backup_dest = ?, backup_name = ?, backed_up_at = ?,
-		backup_error = '', next_backup_at = NULL WHERE id = ?`, dest, name, fmtTime(at), id))
-}
-
-// BackupFailed records why a file is not backed up yet and when to try again.
-func (r Requests) BackupFailed(ctx context.Context, id int64, msg string, next time.Time, counts bool) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE request_files SET backup_error = ?, next_backup_at = ?,
-		backup_attempts = backup_attempts + ? WHERE id = ?`, msg, fmtTime(next), boolInt(counts), id))
-}
-
-// BackupStats counts the live attached files and their backups.
-func (r Requests) BackupStats(ctx context.Context) (domain.DocumentBackupStats, error) {
-	var s domain.DocumentBackupStats
-	var last sql.NullString
-	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*), count(backed_up_at), count(*) - count(backed_up_at),
-		(SELECT backup_error FROM request_files WHERE deleted_at IS NULL AND request_id IS NOT NULL AND backed_up_at IS NULL
-			AND backup_error <> '' ORDER BY id DESC LIMIT 1)
-		FROM request_files WHERE deleted_at IS NULL AND request_id IS NOT NULL`).Scan(&s.Total, &s.BackedUp, &s.Waiting, &last)
-	s.LastError = last.String
-	return s, err
+// AttachFile ties an upload to a request's entry; the file store keeps it from then on.
+func (r Requests) AttachFile(ctx context.Context, fileID, requestID, entryID int64, at time.Time) error {
+	if err := affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE request_files SET request_id = ?, entry_id = ?
+		WHERE id = ? AND request_id IS NULL`, requestID, entryID, fileID)); err != nil {
+		return err
+	}
+	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE files SET attached_at = ?
+		WHERE id = (SELECT file_id FROM request_files WHERE id = ?) AND attached_at IS NULL`, fmtTime(at), fileID))
 }
 
 // ---- processes ----
