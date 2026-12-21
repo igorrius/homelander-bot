@@ -253,6 +253,22 @@ What an admin should check after it:
 
 Going back to an older version means restoring the backup made before the upgrade.
 
+### One file store and files in S3 {#file-store}
+
+The release with the one file store (1.51) moves the records of every private file (ownership
+scans, project receipts, questionnaire, request and signature files) into one table. **Back up
+before upgrading** (step 2 above): the upgrade rebuilds those tables. The files themselves are not
+touched or copied again, and their backup copies keep their names.
+
+- **With `BACKUP_S3_*` set** and S3 on in **Settings → Backups** (on by default), the files start
+  moving from the server to the bucket, under `files/`, right after the upgrade. Each is copied,
+  read back and compared before it leaves the server. The **Storage** tab shows the progress.
+- The files and their backup copies are then in the same S3 storage, one place of loss. Keep a
+  Telegram backup label as well, or use a bucket with versioning. To keep the files on the server,
+  turn S3 off before or after the upgrade: they move back. See
+  [backups.md → Files in S3](backups.md#files-in-s3).
+- Without S3 nothing changes: the files stay in `DOCUMENTS_DIR`.
+
 
 ## Checking that an image is genuine (optional)
 
