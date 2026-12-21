@@ -286,5 +286,28 @@ describe('Agents’ proposals', () => {
       await user.click(await screen.findByRole('button', { name: uk.admin.proposals.apply }))
       expect(await screen.findByText(uk.admin.proposals.role.nobody)).toBeInTheDocument()
     })
+
+    const moves = { residencies: 1, residenciesKept: 0, roles: 0, rolesKept: 0, labels: 0, owners: 0, poas: 0, vehicles: 0, vehiclesKept: 0,
+      requests: 0, requestFollows: 0, requestAssigned: 0, projectTeam: 0, fieldValues: 0, fieldValuesKept: 0, signIdentity: false,
+      ballots: 0, ballotsDropped: 0, responses: 0, responsesDropped: 0 }
+    const merge = (report: unknown) => roleProposal('person.merge', { fromPhone: '+38•••••0202', intoPhone: '+38•••••0201', report }, 'об\'єднання')
+
+    it('shows an agent\'s merge of duplicate accounts with both people and what moves', async () => {
+      const report = { from: { id: 5, name: 'Петро Дубль', phone: '+38•••••0202', status: 'active' },
+        into: { id: 7, name: 'Петро Основний', phone: '+38•••••0201', status: 'active' }, moves, channels: {}, note: false, noteKept: false }
+      mockApi({ ...adminRoutes, 'GET /admin/proposals/9': { body: { proposal: merge(report) } } })
+      renderApp('/admin/proposals/9')
+      expect(await screen.findByRole('link', { name: 'Петро Дубль' })).toHaveAttribute('href', '/admin/users/5')
+      expect(screen.getByRole('link', { name: 'Петро Основний' })).toHaveAttribute('href', '/admin/users/7')
+      expect(screen.getByText(uk.admin.user.merge.move.residencies.replace('{{count}}', '1'))).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: uk.admin.proposals.apply })).toBeEnabled()
+    })
+
+    it('says the phones name no two accounts and cannot be applied', async () => {
+      mockApi({ ...adminRoutes, 'GET /admin/proposals/9': { body: { proposal: merge(null) } } })
+      renderApp('/admin/proposals/9')
+      expect(await screen.findByText(uk.admin.proposals.merge.nobody)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: uk.admin.proposals.apply })).toBeDisabled()
+    })
   })
 })

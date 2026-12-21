@@ -2,6 +2,8 @@ import { Alert, Anchor, Badge, Button, Card, Code, Group, List, Loader, Spoiler,
 import { IconArrowRight, IconRobot } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { MergeReport } from '../../api/admin'
+import { MergeReportView } from './UserMerge'
 import { Link, useParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
 import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type RoleAssignPreview, type RoleDeletePreview, type RoleSavePreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
@@ -376,6 +378,26 @@ function RoleAssign({ p }: { p: Proposal }) {
   )
 }
 
+/** A person.merge preview (#497): the phones masked, and the merge report while both name accounts that can merge. */
+interface PersonMergePreview {
+  fromPhone: string
+  intoPhone: string
+  report: MergeReport | null
+}
+
+/** A merge an agent asked for by two phones: the merge as it would be now, or that the phones name no two accounts. */
+function PersonMerge({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const v = p.preview as PersonMergePreview | null
+  if (!v) return null
+  return (
+    <Stack gap="xs">
+      <Text size="sm">{t('admin.proposals.merge.phones', { from: v.fromPhone, into: v.intoPhone })}</Text>
+      {v.report ? <MergeReportView r={v.report} /> : <Alert color="yellow" variant="light">{t('admin.proposals.merge.nobody')}</Alert>}
+    </Stack>
+  )
+}
+
 function Decide({ p }: { p: Proposal }) {
   const { t } = useTranslation()
   const apply = useApplyProposal(p.id)
@@ -387,7 +409,8 @@ function Decide({ p }: { p: Proposal }) {
   const nobody = p.kind === 'role.assign' && apply.error?.code === 'proposal_pending'
   // Nobody to give the role to: no person has the phone, or the person is disabled (Apply would be refused).
   const assignTo = p.kind === 'role.assign' ? (p.preview as RoleAssignPreview | null)?.person : undefined
-  const noPerson = p.kind === 'role.assign' && (!assignTo || assignTo.status === 'disabled')
+  const noPerson = (p.kind === 'role.assign' && (!assignTo || assignTo.status === 'disabled')) ||
+    (p.kind === 'person.merge' && !(p.preview as PersonMergePreview | null)?.report)
   return (
     <Stack gap="sm">
       {changed ? (
@@ -471,6 +494,7 @@ export function ProposalPage() {
           {p.kind === 'role.save' && <RoleSave p={p} />}
           {p.kind === 'role.delete' && <RoleDelete p={p} />}
           {p.kind === 'role.assign' && <RoleAssign p={p} />}
+          {p.kind === 'person.merge' && <PersonMerge p={p} />}
           {p.kind.startsWith('questionnaire.') && <QuestionnairePreview p={p} />}
         </Stack>
       </Card>

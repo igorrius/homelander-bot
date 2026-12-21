@@ -161,7 +161,8 @@ Nothing is deleted outright, so votes, contributions and the audit log keep addi
 - **Erase data** takes the person's data out: name, phone, premises, labels, cars, document scans, the values of
   fields about them, personal tokens and connected agents; their contributions stay without their name. The account
   stays as an empty record **#id** for the history, and their ownership records stay in the register, no longer
-  linked to the account. It cannot be undone. Administrators only, and never on the account of someone who holds a role: take
+  linked to the account. The list of people and its search hide such records; turn on **Show erased and merged**
+  to see and find them (marked **Erased**). It cannot be undone. Administrators only, and never on the account of someone who holds a role: take
   the role away first.
 
 A person can ask for it themselves under **My data and consents → Delete my data** in the cabinet. The admins hear
@@ -179,6 +180,30 @@ registration form as to anyone new; the application reuses their account, so the
 premises from the application. To stop a person who moved out from applying again, press **Disable** on their card.
 Someone blocked with **Disable** cannot apply again: only **Enable** opens the account. An erased person registers as
 someone new.
+
+### Merging duplicate accounts {#merge}
+
+Someone who registered twice (two phones, two Telegram accounts) has two accounts, with their premises, ownership
+records and roles split between them. On the duplicate's card, **Merge with…** (Administrators, or anyone with
+`people.erase`) asks for the account to keep and shows what would happen before anything changes:
+
+- moved to the kept account: the premises the person lives in, roles, labels, owner cards and powers of attorney,
+  cars, requests (theirs, on their behalf, followed, assigned), project teams, the values of fields about the person,
+  a confirmed qualified signature, and the staff note (added to the kept one's);
+- what the kept account already has stays with the duplicate: the same premise, role, car plate or field value;
+- in **open** polls counted per person and open questionnaires, a vote or answer moves over; when both accounts voted,
+  the duplicate's second vote is taken out (the poll's history records it). Closed polls stay as they were;
+- the kept account keeps its own phone and Telegram. The duplicate's Telegram moves over only when the kept account
+  has none; otherwise it is unlinked. A person has one phone: the duplicate's number goes to the action log;
+- who did what (approved, created, signed) stays with the duplicate: it is history.
+
+The duplicate is closed for good and its card links to the kept account. Like erased accounts, it is hidden from the
+list of people and its search until **Show erased and merged** is on (marked **Merged**). It can't be
+enabled again, and there is no undo. Two accounts with different confirmed qualified signatures are two people and
+are not merged; an Administrator's duplicate is merged only into an account that is Administrator too. Modules hear
+`bus:user.merged` `{from, into}` and move what they keep; a merge is not "deactivated", so the person is not taken out
+of the groups. An AI agent with the personal permission proposes a merge by the two phones (`person_merge`); an admin
+applies it under **Proposals**.
 
 ## Users
 

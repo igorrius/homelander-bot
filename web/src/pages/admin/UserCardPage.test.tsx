@@ -4,7 +4,7 @@ import type { UserCard } from '../../api/types'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi, type Route } from '../../test/api'
-import { admin as meAdmin, adminPremiseSearch, adminRole, adminRoutes, feedModule, houses, labels, penaltiesModule, penalty, residentsRole, roles, site, statuses, userCard } from '../../test/fixtures'
+import { admin as meAdmin, adminPremiseSearch, adminUser, adminRole, adminRoutes, feedModule, houses, labels, penaltiesModule, penalty, residentsRole, roles, site, statuses, userCard } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 import { choose, pickPremise } from '../../test/select'
 
@@ -663,6 +663,39 @@ describe('UserCardPage', () => {
     expect(callsTo(calls, 'POST /admin/users/5/erase')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: uk.admin.user.enable })).toBeNull()
     expect(screen.queryByRole('button', { name: uk.admin.user.leave.moveOut })).toBeNull()
+  })
+
+  it('merges a duplicate into the account to keep, after a preview', async () => {
+    const report = {
+      from: { id: 5, name: 'Olena Test', phone: '+380500000005', status: 'active' },
+      into: { id: 7, name: 'Olena Kept', phone: '+380500000007', status: 'active' },
+      moves: { residencies: 1, residenciesKept: 0, roles: 0, rolesKept: 0, labels: 0, owners: 2, poas: 0, vehicles: 0, vehiclesKept: 0,
+        requests: 0, requestFollows: 0, requestAssigned: 0, projectTeam: 0, fieldValues: 0, fieldValuesKept: 0, signIdentity: false,
+        ballots: 0, ballotsDropped: 1, responses: 0, responsesDropped: 0 },
+      channels: { telegram: 'unlinked' }, note: false, noteKept: false,
+    }
+    const merged = userCard({ status: 'disabled', phone: '#5', mergedInto: 7, mergedAt: '2026-12-21T10:00:00Z' })
+    let card = userCard()
+    const { calls } = mockApi({
+      ...routes(card),
+      'GET /admin/users/5': () => ({ body: card }),
+      'GET /admin/users': { body: { items: [adminUser({ id: 7, firstName: 'Olena', lastName: 'Kept', phone: '+380500000007' })], total: 1 } },
+      'GET /admin/users/5/merge': { body: report },
+      'POST /admin/users/5/merge': () => { card = merged; return { body: report } },
+    })
+    const { user } = renderApp('/admin/users/5')
+    await user.click(await screen.findByRole('button', { name: uk.admin.user.merge.button }))
+    const dialog = await screen.findByRole('dialog')
+    await choose(user, uk.admin.user.merge.pick, /Olena Kept/)
+    const shown = await within(dialog).findByTestId('merge-report')
+    expect(within(shown).getByText(uk.admin.user.merge.move.owners.replace('{{count}}', '2'))).toBeInTheDocument()
+    expect(within(shown).getByText(uk.admin.user.merge.move.ballotsDropped.replace('{{count}}', '1'))).toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/users/5/merge')[0]?.query.get('into')).toBe('7')
+    await user.click(within(dialog).getByRole('button', { name: uk.admin.user.merge.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/users/5/merge')[0]?.body).toEqual({ into: 7 }))
+    expect(await screen.findByTestId('merged')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: uk.admin.user.enable })).toBeNull()
+    expect(screen.queryByRole('button', { name: uk.admin.user.merge.button })).toBeNull()
   })
 
   it('lets an admin stop someone who moved out from coming back', async () => {

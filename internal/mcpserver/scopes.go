@@ -67,6 +67,8 @@ var toolScopes = map[string]string{
 	// Requests carry residents' own words: moving them into projects (#459) needs the personal scope.
 	"requests_project_list": domain.ScopePersonal, "requests_project_link": domain.ScopePersonal,
 	"requests_project_unlink": domain.ScopePersonal, "requests_project_create": domain.ScopePersonal,
+	// Merging duplicate accounts (#497) names people by phone: personal.
+	"person_merge": domain.ScopePersonal,
 
 	"module_guide": domain.ScopeRead, "module_get": domain.ScopeRead, "module_logs": domain.ScopeRead, "module_kv": domain.ScopeRead, "module_metrics": domain.ScopeRead,
 	"module_draft_save": domain.ScopeModules, "module_test": domain.ScopeModules, "module_propose": domain.ScopeModules,

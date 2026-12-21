@@ -110,8 +110,11 @@ func (s *RoleService) AssignTarget(roleID int64, phone string) (string, error) {
 	return RoleTarget(roleID) + "/assign:" + hex.EncodeToString(HashSecret(s.Secret, "role-assign:"+phone))[:16], nil
 }
 
-// ProposalHidesPreview reports whether the agent may not read a proposal's preview: role.assign's names a person.
-func ProposalHidesPreview(kind string) bool { return kind == ProposalRoleAssign }
+// ProposalHidesPreview reports whether the agent may not read a proposal's preview: role.assign's and person.merge's
+// name people.
+func ProposalHidesPreview(kind string) bool {
+	return kind == ProposalRoleAssign || kind == ProposalPersonMerge
+}
 
 // proposedRole loads the role a proposal names. Administrator is never proposed (ErrForbidden): NeedsApproval and the
 // coverage checks would not stop it, since Administrator's PermAll covers everything. Residents is proposed only for

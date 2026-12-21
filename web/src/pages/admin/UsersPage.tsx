@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Card, CloseButton, Group, Loader, Pagination, Select, Stack, Table, Tabs, TextInput, Tooltip } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, CloseButton, Group, Loader, Pagination, Select, Stack, Switch, Table, Tabs, TextInput, Tooltip } from '@mantine/core'
 import { useDebouncedCallback, useDisclosure } from '@mantine/hooks'
 import { useState } from 'react'
 import { IconBrandTelegram, IconUserPlus, IconUserSearch, IconUsers } from '@tabler/icons-react'
@@ -41,6 +41,7 @@ export function UsersPage() {
     status: (userStatuses as string[]).includes(params.get('status') ?? '') ? (params.get('status') as UserStatus) : undefined,
     role: params.get('role') || undefined,
     resident: boolParam(params.get('resident')),
+    erased: params.get('erased') === 'include' ? 'include' : undefined,
     page: numParam(params.get('page')) ?? 1,
     pageSize,
   }
@@ -131,6 +132,8 @@ export function UsersPage() {
               onChange={(v) => setParam('role', v)} w={160} />
             <Select label={t('admin.users.resident')} placeholder={t('common.any')} clearable value={params.get('resident')}
               data={yesNo} onChange={(v) => setParam('resident', v)} w={130} />
+            <Switch label={t('admin.users.showErased')} checked={q.erased === 'include'} mb={8}
+              onChange={(e) => setParam('erased', e.currentTarget.checked ? 'include' : null)} />
           </Group>
           {users.isPending ? (
             <Loader />
@@ -164,7 +167,11 @@ export function UsersPage() {
                       </Table.Td>
                       <Table.Td>{u.phone}</Table.Td>
                       <Table.Td>
-                        <StatusBadge status={u.status} />
+                        <Group gap={4}>
+                          <StatusBadge status={u.status} />
+                          {u.erasedAt && <Badge variant="light" color="gray">{t('admin.users.erased')}</Badge>}
+                          {u.mergedInto && <Badge variant="light" color="gray">{t('admin.users.merged')}</Badge>}
+                        </Group>
                       </Table.Td>
                       <Table.Td>
                         <Group gap={4}>

@@ -28,6 +28,8 @@ export interface UserQuery {
   role?: string
   /** true: residents (active, with a residency); false: everyone else. */
   resident?: boolean
+  /** The people whose data was erased are hidden by default: "include" shows them too, "only" just them. */
+  erased?: 'include' | 'only'
   /** "newest" orders by application time, newest first; the default is by name. */
   sort?: 'newest'
   page?: number
@@ -390,5 +392,72 @@ export function useDeleteLanguage() {
   return useMutation<void, ApiError, string>({
     mutationFn: (code) => api<void>(`/admin/languages/${code}`, json('DELETE')),
     onSuccess: () => languagesChanged(qc),
+  })
+}
+
+/** One side of a merge of duplicate accounts (#497). */
+export interface MergePerson {
+  id: number
+  name: string
+  phone: string
+  status: UserStatus
+}
+
+/** What a merge moves to the kept account, and what stays with the duplicate because the kept one already has it (…Kept). */
+export interface MergeMoves {
+  residencies: number
+  residenciesKept: number
+  roles: number
+  rolesKept: number
+  labels: number
+  owners: number
+  poas: number
+  vehicles: number
+  vehiclesKept: number
+  requests: number
+  requestFollows: number
+  requestAssigned: number
+  projectTeam: number
+  fieldValues: number
+  fieldValuesKept: number
+  signIdentity: boolean
+  ballots: number
+  ballotsDropped: number
+  responses: number
+  responsesDropped: number
+}
+
+/** What merging the duplicate (from) into the kept account (into) does, or would do. */
+export interface MergeReport {
+  from: MergePerson
+  into: MergePerson
+  moves: MergeMoves
+  /** Each of the duplicate's messenger accounts, by kind: moved to the kept account, or unlinked (it has its own). */
+  channels: Record<string, 'moved' | 'unlinked'>
+  note: boolean
+  noteKept: boolean
+}
+
+/** What merging user id into `into` would do; nothing while into is not chosen. */
+export function useMergePreview(id: number, into: number | null) {
+  return useQuery<MergeReport, ApiError>({
+    enabled: into !== null,
+    queryKey: ['admin', 'merge', id, into],
+    queryFn: () => api<MergeReport>(`/admin/users/${id}/merge?into=${into}`),
+    retry: false,
+  })
+}
+
+/** Merges user id into `into`, for good. */
+export function useMergeUser(id: number) {
+  const qc = useQueryClient()
+  return useMutation<MergeReport, ApiError, number>({
+    mutationFn: (into) => api<MergeReport>(`/admin/users/${id}/merge`, json('POST', { into })),
+    onSuccess: (rep) => {
+      void qc.invalidateQueries({ queryKey: qka.user(rep.from.id) })
+      void qc.invalidateQueries({ queryKey: qka.user(rep.into.id) })
+      void qc.invalidateQueries({ queryKey: qka.users() })
+      void qc.invalidateQueries({ queryKey: qka.summary })
+    },
   })
 }

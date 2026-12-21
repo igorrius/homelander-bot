@@ -148,6 +148,9 @@ export interface AdminUser extends User {
   erasedAt?: string
   /** When an admin marked the person as moved out; on a pending application it means they are coming back. */
   movedOutAt?: string
+  /** This duplicate account was merged into that one (#497): closed for good, kept for the history. */
+  mergedInto?: number
+  mergedAt?: string
   /** The last application was rejected; on a pending application, the person was turned down before. */
   rejectedAt?: string
   /** What the person wrote in the form's "additional information". */

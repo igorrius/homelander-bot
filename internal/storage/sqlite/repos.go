@@ -40,6 +40,7 @@ func NewRepos(db DB) domain.Repos {
 		Menus:              Menus{DB: db},
 		PageKeys:           PageKeys{DB: db},
 		PersonNotes:        PersonNotes{DB: db},
+		Merger:             Users{DB: db},
 		OwnerTaxIDs:        OwnerTaxIDs{DB: db},
 	}
 }
