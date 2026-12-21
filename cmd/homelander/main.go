@@ -467,7 +467,13 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 			return err
 		}
 		backups.S3, backupSvc.S3Tester, backupSvc.S3, docBackup.S3 = s3, s3, s3Info(cfg.BackupS3), s3
+		documents.SetRemote(s3)
 	}
+	place := &domain.FilePlaceService{R: repos, Placer: documents, HasS3: cfg.BackupS3.Configured(), Log: log}
+	if err := place.Apply(ctx); err != nil {
+		return fmt.Errorf("file place: %w", err)
+	}
+	backupSvc.Place = place
 	property.WakeBackup, property.RemoveBackup = docBackup.Wake, docBackup.Remove
 	projects.WakeBackup, projects.RemoveBackup = docBackup.Wake, docBackup.Remove
 	questionnaires.FileAdded, questionnaires.RemoveBackup = docBackup.Wake, docBackup.Remove
@@ -579,6 +585,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go backups.Run(ctx)
 	go docBackup.Run(ctx)
 	go encryption.Run(ctx)
+	go place.Run(ctx)
 	go property.RunExportSweeper(ctx, log)
 	go privacySvc.RunSweeper(ctx, log)
 	if updates != nil {

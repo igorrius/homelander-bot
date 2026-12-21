@@ -85,6 +85,18 @@ type backupStatusDTO struct {
 	Documents documentBackupDTO `json:"documents"`
 	// DocumentEncryption is how the stored files are kept on the volume; null when not available.
 	DocumentEncryption *documentEncryptionDTO `json:"documentEncryption"`
+	// Files is where the stored files are when S3 storage is set up; null otherwise.
+	Files *filePlaceDTO `json:"files"`
+}
+
+// filePlaceDTO: with inS3 the files live in S3 next to their backup copies (one place of loss).
+type filePlaceDTO struct {
+	InS3      bool   `json:"inS3"`
+	Server    int    `json:"server"`
+	S3        int    `json:"s3"`
+	Pending   int    `json:"pending"`
+	Moving    bool   `json:"moving"`
+	LastError string `json:"lastError"`
 }
 
 type documentEncryptionDTO struct {
@@ -142,6 +154,10 @@ func (h handlerCtx) getBackup(w http.ResponseWriter, r *http.Request) {
 		out.DocumentEncryption = &documentEncryptionDTO{Enabled: e.Enabled, KeyID: e.KeyID, Plain: e.Stats.Plain,
 			Sealed: e.Stats.Sealed, OldKey: e.Stats.OldKey, UnknownKey: e.Stats.UnknownKey, Pending: e.Pending(),
 			Converting: e.Converting, LastError: e.LastError, Problem: e.Problem()}
+	}
+	if f := st.Files; f != nil {
+		out.Files = &filePlaceDTO{InS3: f.InS3, Server: f.Stats.Server, S3: f.Stats.S3, Pending: f.Pending(), Moving: f.Moving,
+			LastError: f.LastError}
 	}
 	WriteJSON(w, http.StatusOK, out)
 }

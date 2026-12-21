@@ -379,5 +379,18 @@ func documentStore(ctx context.Context, dbPath string, getenv func(string) strin
 	crypt.SetEncrypt(set.Enabled)
 	store := docstore.New(config.DocumentsDir(getenv, dbPath))
 	store.Crypt = crypt
+	// The files live in S3 when it is set up and on (#441): read them in either place, restore them where new ones go.
+	backups, err := sqlite.Backups{DB: sqlite.DB{DB: db}}.Settings(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("backup settings: %w", err)
+	}
+	s3, err := s3From(getenv)
+	if err != nil {
+		return nil, err
+	}
+	if s3 != nil {
+		store.SetRemote(s3)
+		store.UseRemote(backups.S3Enabled)
+	}
 	return store, nil
 }

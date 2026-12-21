@@ -131,6 +131,20 @@ describe('BackupsPage', () => {
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/backup/settings')[0]?.body).toEqual({ ...ok.settings, s3Enabled: false }))
   })
 
+  it('shows where the stored files are and warns that they share S3 with their copies', async () => {
+    const s3 = { endpoint: 'https://s3.example.com', region: '', bucket: 'test-bucket', prefix: '', keysSet: true }
+    const files = { inS3: true, server: 3, s3: 9, pending: 3, moving: true, lastError: '' }
+    mockApi({ ...adminRoutes, 'GET /admin/backup': { body: { ...ok, s3, files } } })
+    renderApp('/admin/backups?tab=storage')
+    expect(await screen.findByText(uk.admin.backups.s3.files.title)).toBeInTheDocument()
+    const box = screen.getByTestId('files-place')
+    expect(within(box).getByText(uk.admin.backups.s3.files.inS3)).toBeInTheDocument()
+    expect(within(box).getByText('9 в S3, 3 на сервері')).toBeInTheDocument()
+    expect(within(box).getByText(uk.admin.backups.s3.files.movingToS3.replace('{{count}}', '3'))).toBeInTheDocument()
+    expect(within(box).getByText(uk.admin.backups.s3.files.onePlace)).toBeInTheDocument()
+    expect(within(box).getByText(uk.admin.backups.s3.files.plain)).toBeInTheDocument()
+  })
+
   it('says S3 needs an encryption key', async () => {
     const s3 = { endpoint: 'https://s3.example.com', region: 'auto', bucket: 'test-bucket', prefix: '', keysSet: true }
     const partial = run({ status: 'partial', encrypted: false, error: 's3: not sent: backups are not encrypted',

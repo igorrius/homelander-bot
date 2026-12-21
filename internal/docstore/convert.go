@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -16,8 +17,26 @@ import (
 
 var _ domain.DocumentCipher = (*Dir)(nil)
 
-// names lists the folder's document files.
-func (d *Dir) names() ([]string, error) {
+// names lists the files in the folder and in S3.
+func (d *Dir) names(ctx context.Context) ([]string, error) {
+	local, err := d.localNames()
+	if err != nil {
+		return nil, err
+	}
+	remote, err := d.remoteNames(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range remote {
+		if !slices.Contains(local, n) {
+			local = append(local, n)
+		}
+	}
+	return local, nil
+}
+
+// localNames lists the folder's document files.
+func (d *Dir) localNames() ([]string, error) {
 	entries, err := os.ReadDir(d.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -34,9 +53,16 @@ func (d *Dir) names() ([]string, error) {
 	return out, nil
 }
 
-// state reads a file's first bytes.
+// state reads a file's first bytes (all of a file in S3).
 func (d *Dir) state(name string) (fileState, error) {
 	f, err := os.Open(filepath.Clean(filepath.Join(d.path, name)))
+	if errors.Is(err, fs.ErrNotExist) && d.remote != nil {
+		data, rerr := d.remoteRead(name)
+		if rerr != nil {
+			return 0, rerr
+		}
+		return d.Crypt.stateOf(data[:min(len(data), headerLen)]), nil
+	}
 	if err != nil {
 		return 0, err
 	}
@@ -58,7 +84,7 @@ func (d *Dir) SetEncrypt(on bool) { d.Crypt.SetEncrypt(on) }
 // EncryptionStats counts the files by state, reading only their first bytes.
 func (d *Dir) EncryptionStats(ctx context.Context) (domain.DocumentCryptStats, error) {
 	var st domain.DocumentCryptStats
-	names, err := d.names()
+	names, err := d.names(ctx)
 	if err != nil {
 		return st, err
 	}
@@ -95,7 +121,7 @@ func (d *Dir) Convert(ctx context.Context, encrypt bool, done func()) error {
 	if encrypt && d.Crypt.KeyID() == "" {
 		return errors.New("no documents key is set")
 	}
-	names, err := d.names()
+	names, err := d.names(ctx)
 	if err != nil {
 		return err
 	}
@@ -126,17 +152,23 @@ func (d *Dir) Convert(ctx context.Context, encrypt bool, done func()) error {
 func (d *Dir) rewrite(name string, encrypt bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	data, err := d.read(name)
-	if errors.Is(err, domain.ErrNotFound) {
+	_, inS3, err := d.raw(name)
+	if err == nil {
+		var data []byte
+		if data, err = d.read(name); err == nil {
+			if encrypt {
+				data = d.Crypt.seal(name, data)
+			}
+			if inS3 {
+				return d.remotePut(name, data)
+			}
+			return d.write(filepath.Join(d.path, name), data)
+		}
+	}
+	if errors.Is(err, domain.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
 		return nil // removed meanwhile
 	}
-	if err != nil {
-		return err
-	}
-	if encrypt {
-		data = d.Crypt.seal(name, data)
-	}
-	return d.write(filepath.Join(d.path, name), data)
+	return err
 }
 
 // Readable says whether a file is there and opens with the keys set: plain, or sealed with a known key.
@@ -161,5 +193,17 @@ func (d *Dir) Quarantine(name string, now time.Time) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return os.Rename(path, filepath.Join(dir, name+"."+strconv.FormatInt(now.Unix(), 10)))
+	to := filepath.Join(dir, name+"."+strconv.FormatInt(now.Unix(), 10))
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) && d.remote != nil {
+		// A file in S3 is kept in the quarantine folder on the server, then removed from S3.
+		data, err := d.remoteRead(name)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(to, data, 0o600); err != nil {
+			return err
+		}
+		return d.remoteRemove(name)
+	}
+	return os.Rename(path, to)
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -138,6 +139,53 @@ func (s *S3) PutObject(ctx context.Context, key string, data []byte) error {
 
 // GetObject downloads the object at key (below the prefix) to dst, which must not exist.
 func (s *S3) GetObject(ctx context.Context, key, dst string) error { return s.Get(ctx, key, dst) }
+
+// ReadObject returns the bytes of the object at key (below the prefix); a missing object is fs.ErrNotExist.
+func (s *S3) ReadObject(ctx context.Context, key string) ([]byte, error) {
+	obj, err := s.c.GetObject(ctx, s.bucket, s.prefix+key, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, s3ReadErr(err)
+	}
+	defer func() { _ = obj.Close() }()
+	data, err := io.ReadAll(obj)
+	if err != nil {
+		return nil, s3ReadErr(err)
+	}
+	return data, nil
+}
+
+// ObjectExists says whether there is an object at key (below the prefix).
+func (s *S3) ObjectExists(ctx context.Context, key string) (bool, error) {
+	_, err := s.c.StatObject(ctx, s.bucket, s.prefix+key, minio.StatObjectOptions{})
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(s3ReadErr(err), fs.ErrNotExist) {
+		return false, nil
+	}
+	return false, s3Err("check", err)
+}
+
+// ListObjects returns the keys below prefix (itself below the storage's prefix), without it, at any depth.
+func (s *S3) ListObjects(ctx context.Context, prefix string) ([]string, error) {
+	full := s.prefix + prefix
+	var out []string
+	for o := range s.c.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: full, Recursive: true}) {
+		if o.Err != nil {
+			return nil, s3Err("list", o.Err)
+		}
+		out = append(out, strings.TrimPrefix(o.Key, full))
+	}
+	return out, nil
+}
+
+// s3ReadErr turns a missing object into fs.ErrNotExist.
+func s3ReadErr(err error) error {
+	if r := minio.ToErrorResponse(err); r.Code == "NoSuchKey" {
+		return fmt.Errorf("S3 download: %w", fs.ErrNotExist)
+	}
+	return s3Err("download", err)
+}
 
 // RemoveObject deletes the object at key (below the prefix).
 func (s *S3) RemoveObject(ctx context.Context, key string) error {

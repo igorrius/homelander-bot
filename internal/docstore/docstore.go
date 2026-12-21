@@ -1,5 +1,5 @@
-// Package docstore keeps the property module's document files and the projects module's files in a folder on the server's volume
-// (DOCUMENTS_DIR), next to the database but outside it, so the database backup stays small.
+// Package docstore keeps the file store's bytes (#499): in a folder on the server's volume (DOCUMENTS_DIR), next to the
+// database but outside it, so the database backup stays small, or in S3 when it is connected (#441).
 package docstore
 
 import (
@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sync"
+	"sync/atomic"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
@@ -20,11 +21,18 @@ import (
 // file store keep their kinds' names (<id>-…, p…, q…, r…, s…). Any other name is refused, so nothing outside the
 // folder can be reached. With Crypt, files may be sealed (see crypt.go): a file's own first bytes
 // say whether it is, so a folder half way through turning encryption on or off is read correctly.
+//
+// With a Remote (S3) in use, new files go there instead of the folder (sealed the same way) and Move takes the
+// folder's files over; without it, Move brings them back. A file is read from wherever it is, so the store works
+// while files move.
 type Dir struct {
 	path  string
 	Crypt *Crypt
-	// mu keeps a conversion from writing back a file that was removed or replaced meanwhile.
+	// mu keeps a conversion or a move from writing back a file that was removed or replaced meanwhile.
 	mu sync.Mutex
+
+	remote    Remote
+	useRemote atomic.Bool
 }
 
 var _ domain.DocumentStore = (*Dir)(nil)
@@ -49,8 +57,8 @@ func (d *Dir) file(name string) (string, error) {
 	return filepath.Join(d.path, name), nil
 }
 
-// Put writes a file atomically: a temporary file in the folder, synced, then renamed. It is sealed while encryption
-// is on.
+// Put writes a file atomically (in the folder: a temporary file, synced, then renamed), in S3 while it is in use. It is
+// sealed while encryption is on.
 func (d *Dir) Put(name string, data []byte) error {
 	path, err := d.file(name)
 	if err != nil {
@@ -61,6 +69,9 @@ func (d *Dir) Put(name string, data []byte) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.inRemote() {
+		return d.remotePut(name, data)
+	}
 	return d.write(path, data)
 }
 
@@ -102,13 +113,23 @@ func (d *Dir) Open(name string) (io.ReadCloser, error) {
 	return io.NopCloser(bytes.NewReader(data)), nil
 }
 
-// read returns a file's plain bytes.
-func (d *Dir) read(name string) ([]byte, error) {
+// raw returns a file's bytes as kept, from the folder or else from S3, and whether they came from S3.
+func (d *Dir) raw(name string) ([]byte, bool, error) {
 	path, err := d.file(name)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	raw, err := os.ReadFile(filepath.Clean(path))
+	data, err := os.ReadFile(filepath.Clean(path))
+	if errors.Is(err, fs.ErrNotExist) && d.remote != nil {
+		data, err = d.remoteRead(name)
+		return data, true, err
+	}
+	return data, false, err
+}
+
+// read returns a file's plain bytes.
+func (d *Dir) read(name string) ([]byte, error) {
+	raw, _, err := d.raw(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("document file %s is missing (restore the documents): %w", name, domain.ErrNotFound)
 	}
@@ -124,7 +145,7 @@ func (d *Dir) read(name string) ([]byte, error) {
 	return d.Crypt.unseal(name, raw)
 }
 
-// Remove deletes a file; a missing one is not an error.
+// Remove deletes a file, wherever it is; a missing one is not an error.
 func (d *Dir) Remove(name string) error {
 	path, err := d.file(name)
 	if err != nil {
@@ -135,15 +156,24 @@ func (d *Dir) Remove(name string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+	if d.remote != nil {
+		return d.remoteRemove(name)
+	}
 	return nil
 }
 
-// Exists reports whether the file is there.
+// Exists reports whether the file is there, in the folder or in S3.
 func (d *Dir) Exists(name string) bool {
 	path, err := d.file(name)
 	if err != nil {
 		return false
 	}
-	_, err = os.Stat(path)
-	return err == nil
+	if _, err = os.Stat(path); err == nil {
+		return true
+	}
+	if d.remote == nil {
+		return false
+	}
+	ok, err := d.remoteExists(name)
+	return err == nil && ok
 }

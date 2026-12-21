@@ -220,6 +220,8 @@ type BackupStatus struct {
 	Documents DocumentBackupStats
 	// DocumentEncryption is how the stored files are kept on the volume; nil when the server cannot encrypt them.
 	DocumentEncryption *DocumentEncryptionStatus
+	// Files is where the stored files are (the server or S3); nil without S3 storage.
+	Files *FilePlaceStatus
 }
 
 // BackupService manages the backup settings and reports their health.
@@ -236,6 +238,8 @@ type BackupService struct {
 	Files *BackupFiles
 	// Encryption keeps the stored files encrypted on the volume; nil: not available.
 	Encryption *DocumentEncryptionService
+	// Place keeps the stored files on the server or in S3, as S3Enabled says; nil: always on the server.
+	Place *FilePlaceService
 }
 
 const backupRunsShown = 20
@@ -275,6 +279,9 @@ func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
 			return st, err
 		}
 		st.Documents = fs
+	}
+	if st.Files, err = s.Place.Status(ctx); err != nil {
+		return st, err
 	}
 	if s.Encryption != nil && s.Encryption.Cipher != nil {
 		enc, err := s.Encryption.Status(ctx)
@@ -341,7 +348,7 @@ func (s *BackupService) SaveSettings(ctx context.Context, in BackupSettings, a A
 	if err := v.err(); err != nil {
 		return err
 	}
-	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		old, err := s.R.Backups.Settings(ctx)
 		if err != nil {
 			return err
@@ -359,6 +366,11 @@ func (s *BackupService) SaveSettings(ctx context.Context, in BackupSettings, a A
 		return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: ActBackupSettingsSaved,
 			Target: BackupTarget, Details: a.AuditDetails(d), IP: a.IP})
 	})
+	if err != nil {
+		return err
+	}
+	// S3 on or off also says where the stored files are kept: they follow in the background.
+	return s.Place.Apply(ctx)
 }
 
 // RunNow asks for a backup right away. ErrConflict: one is already queued.

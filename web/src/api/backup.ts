@@ -60,6 +60,19 @@ export type BackupStatus = {
   documents?: { total: number; backedUp: number; waiting: number; lastError: string }
   /** How the stored documents are kept on the server's volume; null: not available. */
   documentEncryption?: DocumentEncryption | null
+  /** Where the stored files are; null: no S3 storage is set up, so they are on the server. */
+  files?: FilePlace | null
+}
+
+/** Where the stored files are kept: S3 (with inS3) or the server. */
+export type FilePlace = {
+  inS3: boolean
+  server: number
+  s3: number
+  /** Files not yet where they should be; they move in the background. */
+  pending: number
+  moving: boolean
+  lastError: string
 }
 
 /** Encryption of the stored documents on the volume (DOCUMENTS_KEY). */
@@ -90,7 +103,10 @@ export function useBackup() {
     queryKey: qkb.status,
     queryFn: () => api<BackupStatus>('/admin/backup'),
     refetchInterval: (q) =>
-      q.state.data?.runs[0]?.status === 'running' || (q.state.data?.documentEncryption?.pending ?? 0) > 0 ? 3000 : false,
+      q.state.data?.runs[0]?.status === 'running' || (q.state.data?.documentEncryption?.pending ?? 0) > 0 ||
+      (q.state.data?.files?.pending ?? 0) > 0
+        ? 3000
+        : false,
   })
 }
 
