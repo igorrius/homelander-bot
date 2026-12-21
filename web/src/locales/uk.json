@@ -227,6 +227,8 @@
       "telegram": "Telegram",
       "linked": "Telegram підключено",
       "empty": "Нікого не знайдено.",
+      "showErased": "Показати знеособлених",
+      "erased": "Знеособлено",
       "tabs": {
         "all": "Усі",
         "invitations": "Запрошення"

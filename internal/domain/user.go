@@ -98,6 +98,9 @@ type UserFilter struct {
 	Permission Permission
 	// EraseRequested keeps the people who asked to have their data erased and are not erased yet.
 	EraseRequested bool
+	// Erased: nil keeps everyone, false the people whose data was not erased, true only the erased (#394) — the
+	// admin list hides the empty shells an erasure leaves.
+	Erased *bool
 	// NewestFirst orders by creation time, newest first, instead of by name.
 	NewestFirst bool
 	Limit       int

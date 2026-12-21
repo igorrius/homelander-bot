@@ -1295,7 +1295,7 @@ func (s *UserService) List(ctx context.Context, f UserFilter) ([]User, int, erro
 	return s.R.Users.List(ctx, f)
 }
 
-// CountByStatus returns how many users have status st.
+// CountByStatus returns how many users have status st, leaving out the people whose data was erased.
 func (s *UserService) CountByStatus(ctx context.Context, st UserStatus) (int, error) {
 	return s.R.Users.CountByStatus(ctx, st)
 }

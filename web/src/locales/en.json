@@ -227,6 +227,8 @@
       "telegram": "Telegram",
       "linked": "Telegram linked",
       "empty": "No users found.",
+      "showErased": "Show erased",
+      "erased": "Erased",
       "tabs": {
         "all": "All",
         "invitations": "Invitations"

@@ -264,6 +264,39 @@ func TestCountActiveAdmins(t *testing.T) {
 	}
 }
 
+// The people whose data was erased (#394) are kept out of the admin list on request and out of the status counts.
+func TestUserListErased(t *testing.T) {
+	users := sqlite.Users{DB: sqlitetest.New(t)}
+	at := time.Now().UTC()
+	kept := mkUser(t, users, "+380500000001", "A", "A", func(u *domain.User) { u.Status = domain.StatusDisabled })
+	gone := mkUser(t, users, "#2", "", "", func(u *domain.User) { u.Status = domain.StatusDisabled; u.ErasedAt = &at })
+	ids := func(f domain.UserFilter) []int64 {
+		t.Helper()
+		us, total, err := users.List(ctx, f)
+		if err != nil || total != len(us) {
+			t.Fatalf("List(%+v) = %d of %d, %v", f, len(us), total, err)
+		}
+		var out []int64
+		for _, u := range us {
+			out = append(out, u.ID)
+		}
+		return out
+	}
+	no, yes := false, true
+	if got := ids(domain.UserFilter{}); len(got) != 2 {
+		t.Errorf("no filter = %v, want both", got)
+	}
+	if got := ids(domain.UserFilter{Erased: &no}); len(got) != 1 || got[0] != kept.ID {
+		t.Errorf("Erased=false = %v, want [%d]", got, kept.ID)
+	}
+	if got := ids(domain.UserFilter{Erased: &yes}); len(got) != 1 || got[0] != gone.ID {
+		t.Errorf("Erased=true = %v, want [%d]", got, gone.ID)
+	}
+	if n, err := users.CountByStatus(ctx, domain.StatusDisabled); err != nil || n != 1 {
+		t.Errorf("CountByStatus(disabled) = %d, %v, want 1", n, err)
+	}
+}
+
 func TestChannelUniqueness(t *testing.T) {
 	db := sqlitetest.New(t)
 	users, chans := sqlite.Users{DB: db}, sqlite.Channels{DB: db}

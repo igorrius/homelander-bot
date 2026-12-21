@@ -355,6 +355,18 @@ func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 			v["status"] = "invalid"
 		}
 	}
+	// The people whose data was erased are hidden unless asked for: erased=include shows them too, erased=only them.
+	switch q.Get("erased") {
+	case "":
+		no := false
+		f.Erased = &no
+	case "include":
+	case "only":
+		yes := true
+		f.Erased = &yes
+	default:
+		v["erased"] = "invalid"
+	}
 	switch q.Get("sort") {
 	case "", "name":
 	case "newest":

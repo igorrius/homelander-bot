@@ -28,6 +28,8 @@ export interface UserQuery {
   role?: string
   /** true: residents (active, with a residency); false: everyone else. */
   resident?: boolean
+  /** The people whose data was erased are hidden by default: "include" shows them too, "only" just them. */
+  erased?: 'include' | 'only'
   /** "newest" orders by application time, newest first; the default is by name. */
   sort?: 'newest'
   page?: number

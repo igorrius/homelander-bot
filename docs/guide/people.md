@@ -161,7 +161,8 @@ Nothing is deleted outright, so votes, contributions and the audit log keep addi
 - **Erase data** takes the person's data out: name, phone, premises, labels, cars, document scans, the values of
   fields about them, personal tokens and connected agents; their contributions stay without their name. The account
   stays as an empty record **#id** for the history, and their ownership records stay in the register, no longer
-  linked to the account. It cannot be undone. Administrators only, and never on the account of someone who holds a role: take
+  linked to the account. The list of people hides such records; turn on **Show erased** to see them (marked
+  **Erased**). It cannot be undone. Administrators only, and never on the account of someone who holds a role: take
   the role away first.
 
 A person can ask for it themselves under **My data and consents → Delete my data** in the cabinet. The admins hear

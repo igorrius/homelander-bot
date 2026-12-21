@@ -109,6 +109,21 @@ describe('UsersPage', () => {
     expect(currentLocation()).toContain('status=active')
   })
 
+  it('hides the erased people until asked, and marks them', async () => {
+    const { calls } = mockApi({
+      ...routes,
+      'GET /admin/users': { body: { items: [adminUser({ id: 9, firstName: '', lastName: '', erasedAt: '2026-12-01T10:00:00Z' })], total: 1 } },
+    })
+    const { user } = renderApp('/admin/users')
+    await screen.findByText(uk.admin.users.erased)
+    expect(lastQuery(calls).has('erased')).toBe(false)
+    await user.click(screen.getByRole('switch', { name: uk.admin.users.showErased }))
+    await waitFor(() => expect(lastQuery(calls).get('erased')).toBe('include'))
+    expect(currentLocation()).toContain('erased=include')
+    await user.click(screen.getByRole('switch', { name: uk.admin.users.showErased }))
+    await waitFor(() => expect(lastQuery(calls).has('erased')).toBe(false))
+  })
+
   it('selects the status tab from the address', async () => {
     const { calls } = mockApi(routes)
     renderApp('/admin/users?status=awaiting_activation')

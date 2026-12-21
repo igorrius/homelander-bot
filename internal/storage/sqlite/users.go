@@ -216,6 +216,9 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 	if f.EraseRequested {
 		where = append(where, `erase_requested_at IS NOT NULL AND erased_at IS NULL`)
 	}
+	if f.Erased != nil {
+		where = append(where, negated(`erased_at IS NOT NULL`, *f.Erased))
+	}
 	cond := strings.Join(where, " AND ")
 	q := r.DB.Q(ctx)
 	var total int
@@ -275,10 +278,10 @@ func negated(cond string, yes bool) string {
 	return `NOT ` + cond
 }
 
-// CountByStatus counts users in status s.
+// CountByStatus counts the users in status s whose data was not erased: the admin list hides those by default.
 func (r Users) CountByStatus(ctx context.Context, s domain.UserStatus) (int, error) {
 	var n int
-	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM users WHERE status = ?`, s).Scan(&n)
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM users WHERE status = ? AND erased_at IS NULL`, s).Scan(&n)
 	return n, err
 }
 

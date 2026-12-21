@@ -70,6 +70,25 @@ func TestUsersListNewestFirst(t *testing.T) {
 	}
 }
 
+// The people whose data was erased are hidden from the list unless asked for (#394 shells); the tab counts agree.
+func TestUsersListHidesErased(t *testing.T) {
+	e, tok := adminEnv(t)
+	at := time.Now().UTC()
+	e.mkUser("+380500000101", func(u *domain.User) { u.LastName = "Kept"; u.Status = domain.StatusDisabled })
+	e.mkUser("#102", func(u *domain.User) { u.FirstName, u.LastName = "", ""; u.Status = domain.StatusDisabled; u.ErasedAt = &at })
+	for q, want := range map[string]float64{"": 2, "?erased=include": 3, "?erased=only": 1, "?status=disabled": 1} {
+		if _, total := items(t, e.do("GET", "/api/v1/admin/users"+q, nil, tok, "")); total != want {
+			t.Errorf("%q: total %v, want %v", q, total, want)
+		}
+	}
+	if r := e.do("GET", "/api/v1/admin/users?erased=bogus", nil, tok, ""); r.Code != 422 {
+		t.Errorf("bad erased filter = %d", r.Code)
+	}
+	if n := e.do("GET", "/api/v1/admin/summary", nil, tok, "").json()["disabledUsers"]; n != float64(1) {
+		t.Errorf("summary disabledUsers = %v, want 1", n)
+	}
+}
+
 func TestApproveFlow(t *testing.T) {
 	e, tok := adminEnv(t)
 	e.do("POST", "/api/v1/register", e.registration("+380500000001"), "", "")
