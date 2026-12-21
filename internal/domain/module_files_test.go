@@ -309,3 +309,78 @@ func TestFilesFieldChecks(t *testing.T) {
 		t.Errorf("good manifest: %v", err)
 	}
 }
+
+// sendsAtOnce sends the form's first file to the member from the form's own handler; "keep" in the title takes the
+// form, anything else refuses it after sending.
+const sendsAtOnce = `
+export function on_event(e) {
+  if (e.type === "form:question") {
+    const v = e.data.values;
+    homelander.msg.dm(e.data.user, "Vote on: " + v.title, {files: [v.docs[0]], buttons: [[{text: "Yes", data: "y"}]]});
+    if (v.title.includes("keep")) return "Added";
+    return {ok: false, errors: {title: "invalid"}};
+  }
+}`
+
+func TestModuleFormHandlerSendsItsFiles(t *testing.T) {
+	t.Parallel()
+	e, rt, _, _ := messagesEnv(t)
+	rt.Files = &domain.FileService{R: e.r, Now: e.clock.Now, Store: docstore.New(t.TempDir()), Secret: []byte("test-secret")}
+	install(t, rt, filesManifest(), sendsAtOnce)
+	if _, err := rt.SetShadow(ctx, "board", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	e.mkRole("members", domain.ModulePermission("board", "vote"))
+	member := e.get(e.mkUser("+380500000961", holding("members")).ID)
+	e.link(member, "961")
+	up := func(name string) int64 {
+		t.Helper()
+		f, err := rt.UploadFormFile(ctx, "board", "question", "docs", member.ID, domain.UploadFile{Name: name, Data: samplePDF})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f.ID
+	}
+	attached := func(id int64) bool {
+		t.Helper()
+		f, err := e.r.Files.File(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f.AttachedAt != nil
+	}
+	submit := func(title string, ids ...int64) domain.ModulePageReply {
+		t.Helper()
+		b, _ := json.Marshal(map[string]any{"title": title, "docs": ids})
+		rep, err := rt.SubmitForm(ctx, "board", "question", "", b, member.ID, domain.PageSurfaceBot, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rep
+	}
+
+	// The handler sends the form's own upload at once; taking the form, both uploads become the module's files.
+	a, b := up("a.pdf"), up("b.pdf")
+	if rep := submit("keep roof", a, b); !rep.OK {
+		t.Fatalf("submit = %+v\n%s", rep, logs(t, rt, "board"))
+	}
+	items := outbox(t, e, domain.ModuleOrigin("board"))
+	if len(items) != 1 || items[0].Msg.StoredFileID != a || !strings.Contains(items[0].Msg.Text, "keep roof") {
+		t.Fatalf("outbox = %+v\n%s", items, logs(t, rt, "board"))
+	}
+	if !attached(a) || !attached(b) {
+		t.Error("the taken form's uploads are not the module's")
+	}
+
+	// Refusing the form after sending: the sent upload is the module's (it is in a message), the other still waits.
+	c, d := up("c.pdf"), up("d.pdf")
+	if rep := submit("roof", c, d); rep.OK || rep.Errors["title"] != "invalid" {
+		t.Fatalf("refused submit = %+v", rep)
+	}
+	if items := outbox(t, e, domain.ModuleOrigin("board")); len(items) != 2 || items[1].Msg.StoredFileID != c {
+		t.Fatalf("outbox = %+v", items)
+	}
+	if !attached(c) || attached(d) {
+		t.Errorf("after a refusal: sent %v, unsent %v", attached(c), attached(d))
+	}
+}

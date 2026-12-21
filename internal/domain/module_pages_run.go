@@ -453,16 +453,16 @@ func (r *ModuleRuntime) SubmitForm(ctx context.Context, code, form, arg string, 
 		return ModulePageReply{}, err
 	}
 	payload["form"], payload["arg"], payload["values"] = form, arg, norm
-	reply, err := r.runReply(ctx, m, ModuleEventForm+form, payload, f.Fields)
+	// The form's uploads are the module's files once the handler's run commits (see formClaim); its messages may send
+	// them at once.
+	claim := newFormClaim(take)
+	reply, err := r.runReply(context.WithValue(ctx, formClaimKey{}, claim), m, ModuleEventForm+form, payload, f.Fields)
 	if err != nil {
 		return ModulePageReply{}, err
 	}
-	if reply.OK && reply.Error == "" && len(take) > 0 {
-		// The module took the form: its uploads are its files now; refused, they wait for the next try (a day).
-		if err := r.Files.Attach(ctx, take); err != nil {
-			return ModulePageReply{}, err
-		}
-		details["files"] = len(take)
+	if reply.Error != "failed" && reply.Error != "timeout" && claim.attached > 0 {
+		r.Files.Attached()
+		details["files"] = claim.attached
 	}
 	details["result"] = replyResult(reply)
 	return reply, r.auditPage(ctx, ActModuleForm, code, userID, details)

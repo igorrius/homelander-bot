@@ -377,7 +377,9 @@ and Homelander draws them on every surface in its own look (the bot as one messa
 **Files** (`files` fields). A person attaches photos (JPEG, PNG, WebP) and PDFs, ≤ 10 MB each, in the panel, the
 cabinet or the bot's Mini App (a form opened from the bot): each is uploaded at once into the core's file store, as a
 file of the module, and the form sends its id. `form:<form>` gets the ids in `values`; when the module accepts the form
-(`ok` is not false) its uploads become its files; an upload no form took is deleted after a day. A form prefilled with
+(`ok` is not false) its uploads become its files; an upload no form took is deleted after a day. The handler may
+already send the form's own uploads in its messages (`msg.dm(member, "Vote", {files: e.data.values.docs})` straight
+from `form:question`, no wait for a later run): a file it sends becomes the module's even when it then refuses the form. A form prefilled with
 `values` showing ids the module keeps shows those files again. Keep the ids in your own data (a question's
 `files: [12, 13]`). Show them on pages (`image`/`gallery` take `{file: <id>}` for a photo; the `files` block lists
 any), send them with a message (`files` in `msg.send`, `msg.dm`, `msg.send_premise`, `msg.reply`: ≤ 10; one file and a

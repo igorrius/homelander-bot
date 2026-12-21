@@ -824,6 +824,9 @@ type moduleRun struct {
 	shadowed int
 	fetches  int // HTTP requests made in this run
 	sends    int // requests queued by http.send in this run
+	// claim is the submitted form's own uploads while form:<name> runs: its messages may send them, and they become
+	// the module's files when the run commits (see formClaim).
+	claim *formClaim
 	// test is set while module_test runs a draft: writes are recorded and
 	// rolled back, key-value state lives in memory.
 	test *moduleTest

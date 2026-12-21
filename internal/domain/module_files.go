@@ -274,7 +274,7 @@ func (run *moduleRun) messageFiles(ctx context.Context, ids []int64) ([]StoredFi
 		if err != nil {
 			return nil, err
 		}
-		if f.AttachedAt == nil {
+		if f.AttachedAt == nil && !run.claim.use(id) {
 			return nil, modrt.Refuse("not_found", "file %d is an upload no form took yet", id)
 		}
 		out = append(out, f)
@@ -444,4 +444,68 @@ func (r *ModuleRuntime) ModuleFiles(ctx context.Context, code string, offset, li
 	out.Total = total
 	out.Usage, err = r.R.Files.OwnerUsage(ctx, owner)
 	return out, err
+}
+
+// formClaimKey carries a submitted form's uploads into the run of its handler.
+type formClaimKey struct{}
+
+// formClaim is a submitted form's own uploads while its handler runs. The handler may send them in its messages at
+// once. When the run commits, in the same transaction, they become the module's files: all of them when the handler
+// took the form (ok, no error), otherwise only those its messages sent, so nothing sent is ever cleaned away; the
+// rest wait for the next try (a day).
+type formClaim struct {
+	ids  map[int64]bool
+	used map[int64]bool
+	// attached is how many the run attached; it counts only once the run commits.
+	attached int
+}
+
+func newFormClaim(ids []int64) *formClaim {
+	c := &formClaim{ids: map[int64]bool{}, used: map[int64]bool{}}
+	for _, id := range ids {
+		c.ids[id] = true
+	}
+	return c
+}
+
+// use says whether id is one of the form's uploads, and marks it sent.
+func (c *formClaim) use(id int64) bool {
+	if c == nil || !c.ids[id] {
+		return false
+	}
+	c.used[id] = true
+	return true
+}
+
+// taken is what the run claims, given the handler's reply.
+func (c *formClaim) taken(reply json.RawMessage) []int64 {
+	var rep struct {
+		OK    bool   `json:"ok"`
+		Error string `json:"error"`
+	}
+	all := json.Unmarshal(reply, &rep) == nil && rep.OK && rep.Error == ""
+	var out []int64
+	for id := range c.ids {
+		if all || c.used[id] {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// commit attaches what the run claims, inside the run's transaction.
+func (c *formClaim) commit(ctx context.Context, r *ModuleRuntime, reply json.RawMessage) error {
+	if c == nil {
+		return nil
+	}
+	ids := c.taken(reply)
+	if len(ids) == 0 {
+		return nil
+	}
+	if err := r.R.Files.AttachFiles(ctx, ids, r.Now()); err != nil {
+		return err
+	}
+	c.attached = len(ids)
+	return nil
 }

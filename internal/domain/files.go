@@ -254,6 +254,13 @@ func (s *FileService) Attach(ctx context.Context, ids []int64) error {
 	return nil
 }
 
+// Attached wakes the backup after uploads were attached in a transaction of their own (a module's form).
+func (s *FileService) Attached() {
+	if s != nil && s.FileAdded != nil {
+		s.FileAdded()
+	}
+}
+
 // Delete deletes a live file of owner: its record stays, marked deleted, and its bytes and backup copy go. actor is
 // who asked, for the audit log.
 func (s *FileService) Delete(ctx context.Context, owner string, id int64, actor AuditEntry) error {
