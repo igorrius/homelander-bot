@@ -80,7 +80,7 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Pages (`pages`) | write drafts of the site, of simple pages, of news posts and of advanced polls (questionnaires; never publish; publishing, closing and cancelling one are [proposals](#proposals)) |
 | Settings (`settings`) | change the site's name and texts, its languages and their translations, residency statuses, modules and their settings, labels, chats and where notices go; turning a module off, deleting a label and leaving a chat need an admin ([proposals](#proposals)) |
 | Modules (`modules`) | [build modules](#modules): save drafts, test them in a sandbox, propose installing them; only an admin installs |
-| Personal data (`personal`) | see phone numbers in the data space as they are (without it they are [masked](#masking)); read the ownership register and import owners (`property_export`, `property_import`); tax numbers and sensitive field values only when the connecting person holds `property.sensitive` |
+| Personal data (`personal`) | see phone numbers in the data space and contacts in modules' own storage (`module_kv`) as they are (without it they are [masked](#masking)); read the ownership register and import owners (`property_export`, `property_import`); tax numbers and sensitive field values only when the connecting person holds `property.sensitive` |
 | Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
 | Roles (`roles`) | [read and change roles](#roles-scope): create, rename and narrow them; widening one in use, deleting a held one and giving a role are [proposals](#proposals). Never ticked by default; only an Administrator ticks it |
 
@@ -282,7 +282,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `module_draft_save`, `module_test`, `module_propose` | save a module's draft, run it in the sandbox on a scenario of events, propose installing it |
 | `module_remove` | propose removing an installed module (its data waits hidden for 30 days) |
 | `module_logs`, `module_metrics` | an installed module's log (masked) and its metrics of the last minutes |
-| `module_kv` | an installed module's own storage (kv), read only: keys with sizes, totals and limits, or one key's value |
+| `module_kv` | an installed module's own storage (kv), read only: keys with sizes, totals and limits, or one key's value (phones, e-mails, tokens and secret settings in it masked unless the agent has the personal scope) |
 | `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects, vehicles) |
 | `vehicles_stats` | the [Vehicles](guide/vehicles.md#modules) module's numbers: cars, owners, plates and the "call the owner" calls by day with the answer rate; never names, phones or plates |
 | `requests_setup_get`, `requests_stats` | the [Requests](guide/requests.md#mcp) module's setup (categories with their teams, urgency levels, processes) and numbers: open and closed requests by category, urgency and step; never a request, a name or a text |

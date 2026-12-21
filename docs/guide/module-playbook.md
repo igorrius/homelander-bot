@@ -546,6 +546,12 @@ export function on_event(e) {
   details for admins.
 - **Words in settings.** Names, times and areas belong in settings, so the module fits another
   building without a new version.
+- **Add to the core's records, don't copy them.** When a module needs more about a premise, an owner
+  or a person, it keeps only its own facts, by that record's id, and shows them as a
+  [section of the record's card](modules.md#module-pages). Owners, shares and residents stay in the
+  core; check whether the core already covers a need (owners import, custom fields) before building it.
+- **Say what waits.** A page that holds work for someone can put a number on its menu item with
+  `homelander.pages.badge(page, count)`; the module decides what it counts.
 
 ## When a recipe does not fit {#gaps}
 

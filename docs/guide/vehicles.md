@@ -93,6 +93,8 @@ state, who answered and, when the owner sent it, the phone as a link to dial.
 | Announce in a group | off | A label; its chats and forum topics get a public post. |
 | Tell them after | 10 min | If no owner answered by then. Used by both the escalation and the announcement. |
 
+Apart from these settings, a person may try at most 20 plates an hour, found or not: past that every plate gets the same "try later", so nobody can try plates one after another to learn whose cars are here.
+
 The escalation is a private message in the bot with the plate, the reason, the caller and the owners,
 **with their phones**, so that someone can phone them. That is why a label sends it only to the people
 who have the label, never to the label's chats. It also goes at once when an owner presses **Can't

@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homelander — бот і сайт для вашого будинку</title>
+<meta name="description" content="Telegram-бот, сайт будинку і кабінет мешканця з відкритим кодом. Перевірені мешканці, порядок у чатах, новини й правила. Встановлення на Railway за 10 хвилин.">
+<link rel="canonical" href="https://igorrius.github.io/homelander-bot/uk/presentation/slides/">
+<link rel="alternate" hreflang="uk" href="https://igorrius.github.io/homelander-bot/uk/presentation/slides/">
+<link rel="alternate" hreflang="en" href="https://igorrius.github.io/homelander-bot/presentation/slides/">
+<link rel="alternate" hreflang="x-default" href="https://igorrius.github.io/homelander-bot/presentation/slides/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Homelander — бот і сайт для вашого будинку">
+<meta property="og:description" content="Telegram-бот, сайт будинку і кабінет мешканця з відкритим кодом.">
+<meta property="og:image" content="https://igorrius.github.io/homelander-bot/screenshots/uk/admin-overview-dark.webp">
+<meta property="og:locale" content="uk_UA">
+<meta name="theme-color" content="#0e1726">
+<link rel="icon" type="image/svg+xml" href="../../../favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500..800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../../../presentation/slides/deck.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-warning" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
+<symbol id="i-battery" viewBox="0 0 24 24"><rect width="16" height="10" x="2" y="7" rx="2"/><path d="M22 11v2"/><path d="M6 11v2"/><path d="M10 11v2"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r="1"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+</svg>
+
+<header class="bar">
+<a class="brand" href="../../"><img src="../../../favicon.svg" alt="">Homelander</a>
+<span class="spacer"></span>
+<a class="lang" href="../../../presentation/slides/" hreflang="en" lang="en">English</a>
+<a class="lang docs" href="../../">Документація</a>
+<button type="button" data-present>▶ Показати</button>
+</header>
+
+<main class="deck">
+
+<div class="frame"><section class="slide dark cover" aria-label="Слайд 1">
+<img class="cover-shot fade" style="--i:3" src="../../../screenshots/uk/admin-overview-dark.webp" alt="Адмінка Homelander: огляд із новими заявками і посиланням для реєстрації">
+<div class="brand-row rise" style="--i:0"><img src="../../../favicon.svg" alt=""><p class="name">Homelander</p></div>
+<h1 class="hero rise" style="--i:1">Бот і сайт<br>для <span class="hl">вашого</span><br>будинку</h1>
+<p class="lead rise" style="--i:2">Telegram-бот, сайт будинку і кабінет мешканця. Відкритий код, мовами вашої громади.</p>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 2">
+<p class="eyebrow">Знайомо?</p>
+<h2 class="title">Будинковий чат живе своїм життям</h2>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><h3>Хто тут сусід?</h3><p>У чаті сотні людей, і невідомо, хто справді живе в будинку.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-warning"/></svg><h3>Спам і сварки</h3><p>Реклама, флуд, образи. Модерувати вручну довго й незручно.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><h3>Важливе тоне</h3><p>Оголошення за годину зникає під сотнею повідомлень.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><h3>Правил не знайти</h3><p>Домовленості розкидані по закріплених і пересланих повідомленнях.</p></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 3">
+<p class="eyebrow">Рішення</p>
+<h2 class="title">Одна система на весь будинок</h2>
+<p class="lead">Чотири частини, які знають одне про одного: хто мешканець, які правила, що нового.</p>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><h3>Telegram-бот</h3><p>Пускає своїх, тримає порядок у чатах, надсилає коди входу.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><h3>Сайт будинку</h3><p>Головна, новини, правила й корисні дані для всіх.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><h3>Кабінет мешканця</h3><p>Особистий простір на телефоні, як застосунок.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Адмінка</h3><p>Заявки, люди, чати, сайт — усе для активу будинку.</p></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 4">
+<div class="split around">
+<div class="col wide">
+<p class="eyebrow">Тільки свої</p>
+<h2 class="title">Кожен мешканець перевірений</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">Подає заявку просто в Telegram<br><span class="sub">телефон підтверджено, будинок, квартира</span></p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">Адмін схвалює<br><span class="sub">один клік в адмінці</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">Вхід кодом у Telegram<br><span class="sub">жодних паролів</span></p></div>
+</div>
+</div>
+<div class="phones one fade" style="--i:2"><img class="phone" src="../../../screenshots/uk/register-dark.webp" alt="Форма реєстрації мешканця на телефоні"></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 5">
+<div class="split">
+<div class="col">
+<p class="eyebrow">Порядок у чатах</p>
+<h2 class="title">Модерація з посиланням на правила</h2>
+<div class="pills rise" style="--i:0"><span class="pill">/warn</span><span class="pill">/mute 24h 3.1</span><span class="pill">/ban 7d</span></div>
+<ul class="checks">
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Відповіддю на повідомлення, з пунктом правил</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Порушник отримує особисте пояснення</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>І може оскаржити рішення</li>
+</ul>
+</div>
+<img class="shot fade" style="--i:2" src="../../../screenshots/uk/admin-penalties-dark.webp" alt="Адмінка: список штрафів і оскаржень">
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 6">
+<div class="split pic-first">
+<img class="shot fade" style="--i:2" src="../../../screenshots/uk/home-dark.webp" alt="Головна сторінка сайту будинку з мапою будинків">
+<div class="col">
+<p class="eyebrow">Сайт будинку</p>
+<h2 class="title">Своя адреса в інтернеті</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Головна з мапою будинків</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Стрічка новин, що йде і в чати</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Правила з нумерованими пунктами</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Або свій дизайн — під нашою шапкою чи на все вікно</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Швидко, у світлій і темній темі, свій підʼїзд мешканця першим</li>
+</ul>
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 7">
+<div class="split around">
+<div class="col wide">
+<p class="eyebrow">Опитування, прості й розширені</p>
+<h2 class="title">Рішення, які бачить увесь будинок</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Голосують лише ті, кого ви обрали</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Одна квартира — один голос, двічі не вийде</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Один дотик у Telegram або в кабінеті</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Чат бачить явку, а потім підсумки</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Розширені: кілька питань, фото, умови. Мешканці бачать просто опитування</li>
+</ul>
+</div>
+<div class="phones one fade" style="--i:2"><img class="phone" src="../../../screenshots/uk/cabinet-polls-dark.webp" alt="Опитування обох видів одним списком у кабінеті мешканця на телефоні"></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 8">
+<div class="split between">
+<div class="col wide">
+<p class="eyebrow">Кабінет мешканця</p>
+<h2 class="title">Будинок у кишені</h2>
+<p class="lead">Ставиться на телефон як застосунок, без магазинів застосунків.</p>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Новини й корисне для мешканців</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Звернення, мої авто, документи на підпис</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Мої штрафи та оскарження</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Мій дім і документи на власність</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Проєкти будинку та їхні новини</li>
+</ul>
+</div>
+<div class="phones">
+<img class="phone fade" style="--i:2" src="../../../screenshots/uk/cabinet-home-dark.webp" alt="Кабінет мешканця: головна">
+<img class="phone fade" style="--i:3" src="../../../screenshots/uk/cabinet-penalties-dark.webp" alt="Кабінет мешканця: мої штрафи й оскарження">
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 9">
+<div class="split around">
+<div class="col wide">
+<p class="eyebrow">Автомобілі · модуль</p>
+<h2 class="title">Чия машина заблокувала виїзд?</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Мешканці додають свої авто в кабінеті</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Номер вводять у боті чи в кабінеті, як завгодно</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Кожен власник цієї машини отримує виклик одразу</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Іду, надіслати мій номер, не зможу — або спам</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Ліміти на годину й день; виклики без відповіді — адмінам</li>
+</ul>
+<p class="note rise" style="--i:4">Анонімності немає: власник бачить, хто викликає. Телефон передається лише тоді, коли власник натисне, і лише для цього виклику.</p>
+</div>
+<div class="phones one fade" style="--i:2"><img class="phone" src="../../../screenshots/uk/cabinet-vehicles-dark.webp" alt="Виклик власника авто в кабінеті мешканця на телефоні"></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 10">
+<div class="split around">
+<div class="col wide">
+<p class="eyebrow">Звернення · модуль</p>
+<h2 class="title">Протікання не загубиться в чаті</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Мешканець подає звернення з фото в кабінеті або командою /request у боті</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Диспетчер вносить дзвінки, мешканці квартири підставляються самі</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>У кожної категорії своя команда: призначає диспетчер або сантехніки беруть одним натиском</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Мешканець бачить кожен крок у боті й може відповісти</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Команда говорить у закритій частині: чеки, кошториси, нотатки</li>
+</ul>
+<p class="note rise" style="--i:4">Категорії, терміновість і команди налаштовуєте ви, процес кожної категорії малюєте в редакторі. Звернення, які виправляють разом, ідуть у проєкт.</p>
+</div>
+<div class="phones one fade" style="--i:2"><img class="phone" src="../../../screenshots/uk/cabinet-request-dark.webp" alt="Звернення мешканця з відповідями команди в кабінеті на телефоні"></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 11">
+<p class="eyebrow">Документи на підпис · модуль</p>
+<h2 class="title">Підписано в Дії, перевірено сервером</h2>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Завантажте PDF</h3><p>Оберіть, хто підписує: людей чи мітку. Вони дізнаються про це в боті.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><h3>Підпис у Дії</h3><p>Дія.Підпис чи будь-який КЕП. Підійде будь-який файл, який дає Дія, і підписаний PDF теж.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><h3>Перевірка тут</h3><p>Той самий PDF, кваліфікований сертифікат, не відкликаний, саме та людина — за довірчим списком України.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><h3>Підписаний комплект</h3><p>Усі підписи одним завантаженням і копія документа зі штампом для кожного дійсного підпису.</p></div>
+</div>
+<p class="note rise" style="--i:4">Зберігається лише ключований хеш РНОКПП підписанта. Перший підпис людини один раз підтверджує інший адміністратор. Протоколи правління й загальні збори використовуватимуть ці самі перевірки.</p>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 12">
+<div class="split between">
+<div class="col wide">
+<p class="eyebrow">Закрита група будинку · модулі</p>
+<h2 class="title">У групі лише сусіди</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">Людина просить приєднатися<br><span class="sub">бот пускає лише активних мешканців</span></p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">Схвалений мешканець отримує запрошення<br><span class="sub">особисте посилання на одну людину</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">Тег біля імені<br><span class="sub">підʼїзд, квартира чи статус; оновлюється після переїзду</span></p></div>
+<div class="step rise" style="--i:3"><span class="num">4</span><p class="txt">Повідомлення «приєднався» й «вийшов» зникають<br><span class="sub">чат лишається чистим</span></p></div>
+</div>
+</div>
+<div class="stack">
+<div class="mini rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg><div><p class="tag">У плейбуку модулів</p><h3>Готові рецепти</h3><p>Ваш ШІ-агент збирає кожен із них за рецептом із документації за кілька хвилин.</p></div></div>
+<div class="mini rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><div><p class="tag">Приватність</p><h3>Модулі не бачать людей</h3><p>Homelander сам знаходить людину та її приміщення; модуль не отримує ні імен, ні телефонів.</p></div></div>
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 13">
+<div class="split">
+<div class="col">
+<p class="eyebrow">Адмінка · ролі</p>
+<h2 class="title">Пульт для активу будинку</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Огляд: усе, що чекає на вас, в одному місці</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Ролі з дозволів: «Адміністратор» і ваші власні, як-от «Редакція новин» чи «Технічна служба»</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Вхід за особистим посиланням-запрошенням, уже з ролями</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Кожна людина бачить лише дозволені їй меню, у панелі й у боті</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Чати, теми й мітки, QR для реєстрації і журнал усіх дій</li>
+</ul>
+</div>
+<img class="shot fade" style="--i:2" src="../../../screenshots/uk/admin-invite-dark.webp" alt="Адмінка: запрошення людини з роллю">
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 14">
+<div class="split pic-first">
+<img class="shot fade" style="--i:2" src="../../../screenshots/uk/admin-site-dark.webp" alt="Адмінка: сторінки сайту і чернетки від ШІ-агента">
+<div class="col">
+<p class="eyebrow">ШІ-помічник</p>
+<h2 class="title">Сайт оформить ШІ</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">Підключіть Claude або ChatGPT</p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">Опишіть словами, що потрібно<br><span class="sub">агент робить чернетку</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">Адмін переглядає й публікує<br><span class="sub">сам агент не публікує</span></p></div>
+</div>
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 15">
+<div class="split">
+<div class="col">
+<p class="eyebrow">Реєстр приміщень</p>
+<h2 class="title">Кожна квартира, її власники й документи</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Будинки, під’їзди й поверхи з кількох правил</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Площі й власники з таблиці, з попереднім переглядом</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Власники з частками, довіреності й документи, звірені адміном</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Мешканці надсилають документи з кабінету</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Експорт з історією та сканами для перевірки</li>
+</ul>
+</div>
+<img class="shot fade" style="--i:2" src="../../../screenshots/uk/admin-stock-entrances-dark.webp" alt="Панель адміністратора: житловий фонд із під’їздами поруч">
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 16">
+<div class="split around">
+<div class="col wide">
+<p class="eyebrow">Проєкти</p>
+<h2 class="title">Спільні справи на виду</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Етапи й хід робіт бачить кожен мешканець</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Збір коштів — лише коли він потрібен проєкту</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Витрати з чеками, етапи закриваються з фото</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Живе повідомлення про стан у чатах будинку</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Усе це й у боті: «Я вніс(ла)», чеки, фото</li>
+</ul>
+</div>
+<div class="phones one fade" style="--i:2"><img class="phone" src="../../../screenshots/uk/cabinet-project-nomoney-dark.webp" alt="Проєкт будинку з ходом робіт у кабінеті мешканця на телефоні"></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 17">
+<div class="split">
+<div class="col">
+<p class="eyebrow">Звіти</p>
+<h2 class="title">Видно, як іде справа</h2>
+<ul class="checks">
+<li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Опитування, проєкти, реєстр і охоплення: PDF, картка в чат, CSV</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Під'їзди змагаються: рейтинг секцій</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Сітка квартир за станом — там, де це дозволено</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Картка в чати й людям за міткою одним натиском</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Звіти й презентації на замовлення будує ваша ШІ-модель через MCP</li>
+</ul>
+</div>
+<img class="shot square fade" style="--i:2" src="../../../screenshots/uk/report-poll-card.webp" alt="Картка звіту опитування: явка, сітка квартир за відповідями й результати">
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 18">
+<div class="split between">
+<div class="col wide">
+<p class="eyebrow">Модулі · від ШІ</p>
+<h2 class="title">Опишіть задачу — модуль збере ШІ</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">Скажіть ШІ-агентові, що потрібно будинку<br><span class="sub">своїми словами</span></p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">Перевірте план, як запит на дозволи<br><span class="sub">події, дані, чати, сайти</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">Він тестує модуль у пісочниці<br><span class="sub">нічого не записується й не надсилається</span></p></div>
+<div class="step rise" style="--i:3"><span class="num">4</span><p class="txt">Адмін застосовує його<br><span class="sub">спершу тіньовий режим: повідомлення йдуть адмінам</span></p></div>
+</div>
+</div>
+<div class="stack">
+<div class="mini rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg><div><p class="tag">Покроково в документації</p><h3>Погода</h3><p>Прогноз у чаті щоранку й попередження напередодні морозу чи бурі.</p></div></div>
+<div class="mini rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-battery"/></svg><div><p class="tag">У плейбуку</p><h3>Системи будинку</h3><p>Вводи живлення передають свій стан через вебхук; мешканці бачать, які ліфти й насоси працюють.</p></div></div>
+<div class="mini rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><div><p class="tag">У плейбуку</p><h3>Розклад із публічного сайту</h3><p>Планові відключення чи перекриття води з публічної сторінки — дописом у чат.</p></div></div>
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 19">
+<p class="eyebrow">Як працює модуль</p>
+<h2 class="title">Кожен модуль у своїй пісочниці</h2>
+<div class="flow">
+<div class="flow-col rise" style="--i:0"><p class="flow-h">Що його будить</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Розклад</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Повідомлення в групі</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>Зміна даних</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg>Вебхук пристрою</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg>Кнопка чи інший модуль</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>Запит на вступ у групу</p>
+</div>
+<div class="flow-arrow fade" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+<div class="flow-core rise" style="--i:2"><p class="flow-h">Пісочниця · QuickJS у WebAssembly</p>
+<div class="core-box"><code>module.js</code><span>2 с і 32 МіБ на подію</span></div>
+<div class="core-box hl"><code>homelander.*</code><span>єдиний шлях назовні, кожен виклик звіряється з маніфестом</span></div>
+<p class="core-foot">черга в базі даних · повтори · журнал і метрики</p>
+</div>
+<div class="flow-arrow fade" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+<div class="flow-col rise" style="--i:4"><p class="flow-h">Що йому можна</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>Свої дані</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Обрані чати й мітки</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Сайти й вебхуки зі списку</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Події для інших</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Теми для мешканців</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg>Вступ у групи й теги</p>
+</div>
+</div>
+<p class="note rise" style="--i:5">Усе інше — відмова. Модуль ніколи не бачить людей: ні імен, ні телефонів, ні квартир. Він може принести власні дозволи, як-от хто може перезапустити котел, а ви додаєте їх до ролей.</p>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 20">
+<p class="eyebrow">Пристрої й системи мешканців</p>
+<h2 class="title">Будинок говорить зі своїми системами</h2>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><h3>Вхідні вебхуки</h3><p>Лічильник чи інвертор передає дані модулю з токеном власного сервісного акаунта й читає, що саме йому можна надсилати.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg><h3>API даних</h3><p>Мешканці читають відкриті дані будинку, як-от показники лічильників, своїм API-токеном.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Події наживо</h3><p>Home Assistant стежить за подіями модулів, щойно вони стаються, через одне відкрите зʼєднання.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><h3>Вихідні вебхуки</h3><p>Модуль повідомляє іншу систему, що сталося: з підписом, повторами і лише на адреси, які схвалив адміністратор.</p></div>
+</div>
+<p class="note rise" style="--i:4">До пристроїв у власній мережі будинку модуль дістається лише за адресами, які вписав адміністратор. Сервісні акаунти — у розділі «Люди», і кожен показує, що він надсилає і що читає. Кожен токен можна відкликати, і все це видно в журналі дій.</p>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 21">
+<p class="eyebrow">Надійність</p>
+<h2 class="title">Ваш будинок — ваші дані</h2>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg><h3>Щоденні копії</h3><p>Зашифровані, на диск, у S3 або в закриту Telegram-групу. Ключ лише у вас.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><h3>Дані у вас</h3><p>Система працює на вашому акаунті Railway або вашому сервері. Ніякого чужого сервісу посередині.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg><h3>Відкритий код</h3><p>Ліцензія Apache 2.0: можна перевірити, змінити, використовувати безкоштовно.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><h3>Дані за згодою</h3><p>Мешканці погоджуються на кожне використання і можуть відкликати згоду. Коли текст змінюється, бот питає знову. Політику складено за вас.</p></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 22">
+<p class="eyebrow">ШІ-помічник · через MCP</p>
+<h2 class="title">Систему налаштує ваш ШІ-агент</h2>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><h3>Житловий фонд</h3><p>Будинки, підʼїзди й поверхи з фото, планів поверхів чи таблиці.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><h3>Мови</h3><p>Вимикає непотрібну або додає нову мову й перекладає інтерфейс.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Мітки й чати</h3><p>Хто що отримує: чати, теми й люди, а також сповіщення.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Налаштування сайту</h3><p>Сторінка, яку він зробив, каже, що можна перемикати, як-от святкову тему за датами, а адмін перемикає це в панелі.</p></div>
+</div>
+<p class="note rise" style="--i:4">Безпечні зміни застосовуються одразу. Видалення, ширший доступ до даних чи більші права стають пропозицією, яку застосовує адміністратор. Ролі агент може налаштовувати, але людей не бачить, а номери телефонів — лише з вашого дозволу.</p>
+</section></div>
+
+<div class="frame"><section class="slide blue center" aria-label="Слайд 23">
+<h2 class="statement rise" style="--i:0">Усе, що ви щойно бачили,<br>вже працює</h2>
+<p class="lead rise" style="--i:1">Готова версія з відкритим кодом. Кожне оновлення 1.x встановлюється саме, вночі.</p>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 24">
+<p class="eyebrow">Що далі · план</p>
+<h2 class="title">Що буде далі</h2>
+<p class="lead">План відкритий, це задачі на GitHub: стежте за ними й кажіть, що потрібно вашому будинку.</p>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><h3>Загальні збори</h3><p>Голосування площею, кожен бюлетень підписано особистим ключем (в Україні — Дія).</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><h3>Візуальні автоматизації</h3><p>Намалюйте «коли станеться це, зроби те» схемою, без коду.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><h3>Вхід через Homelander</h3><p>Інші системи громади пускають мешканців з їхнім акаунтом Homelander.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><h3>Кошторис проєкту</h3><p>Заплановані витрати на кожен етап і план проти факту по ходу робіт.</p></div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 25">
+<div class="split between">
+<div class="col xwide">
+<p class="eyebrow">Як почати</p>
+<h2 class="title">Свій бот за 10 хвилин</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">Створіть бота в @BotFather<br><span class="sub">і вимкніть режим приватності: /setprivacy → Disable</span></p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">Натисніть «Deploy on Railway»<br><span class="sub">вставте токен бота і свій телефон</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">Поділіться номером із ботом<br><span class="sub">ви — перший адміністратор</span></p></div>
+</div>
+<div class="price rise" style="--i:3">
+<p><b>Перші 30 днів безкоштовно</b>, далі $5 на місяць (тариф Railway Hobby), і його вистачає із запасом.</p>
+<p class="ps">Ціни встановлює Railway, актуальні — на <a href="https://railway.com/pricing">railway.com/pricing</a></p>
+</div>
+</div>
+<a class="qr-box fade" style="--i:2" href="https://railway.com/deploy/homelander?referralCode=6mpzOK&amp;utm_medium=integration&amp;utm_source=presentation&amp;utm_campaign=homelander"><img src="../../../presentation/slides/railway-qr.png" alt="QR-код: встановити Homelander на Railway"><span>Deploy on Railway</span></a>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark center" aria-label="Слайд 26">
+<div class="brand-row rise" style="--i:0"><img src="../../../favicon.svg" alt=""><p class="name">Homelander</p></div>
+<h2 class="statement rise" style="--i:1; margin-top:48px">Спробуйте для свого будинку</h2>
+<div class="links rise" style="--i:2">
+<p><a href="../../">igorrius.github.io/homelander-bot</a> — документація</p>
+<p><a href="https://github.com/igorrius/homelander-bot">github.com/igorrius/homelander-bot</a> — код і релізи</p>
+</div>
+</section></div>
+
+
+</main>
+<p class="foot">Скриншоти зроблено на вигаданій демо-громаді. <a href="../../deploy-railway#one-click">Встановлення в один клік</a> · <a href="../../">Документація</a></p>
+<p class="hint" aria-live="polite"></p>
+<script src="../../../presentation/slides/deck.js"></script>
+</body>
+</html>

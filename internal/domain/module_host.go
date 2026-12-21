@@ -23,13 +23,15 @@ import (
 
 // Host API v1 guards.
 const (
-	moduleKVMaxKeys    = 10000
-	moduleKVMaxValue   = 64 << 10
-	moduleKVMaxTTL     = 365 * 24 * 60 * 60
-	moduleRowsDefault  = 100
-	moduleMetricNames  = 20
-	moduleMetricSeries = 50
-	moduleMetricLabels = 5
+	moduleKVMaxKeys     = 10000
+	moduleKVMaxValue    = 64 << 10
+	moduleKVMaxTTL      = 365 * 24 * 60 * 60
+	moduleKVListMax     = 500
+	moduleKVListDefault = 100
+	moduleRowsDefault   = 100
+	moduleMetricNames   = 20
+	moduleMetricSeries  = 50
+	moduleMetricLabels  = 5
 )
 
 var (
@@ -144,6 +146,8 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.kvGet(ctx, args)
 	case "kv.set":
 		return run.kvSet(ctx, args)
+	case "kv.list":
+		return run.kvList(ctx, args)
 	case "settings.get":
 		norm, err := run.mod.Manifest.Settings.Normalize(run.mod.Settings)
 		if err != nil {
@@ -538,6 +542,58 @@ func (run *moduleRun) kvSet(ctx context.Context, args []json.RawMessage) (json.R
 	}
 	run.kvWarn(key, buf.Len(), 0)
 	return null, kv.KVSet(ctx, run.mod.Code, key, buf.Bytes(), exp, now)
+}
+
+// kvListOptions are kv.list's options.
+type kvListOptions struct {
+	Prefix string `json:"prefix"`
+	After  string `json:"after"`
+	Limit  int    `json:"limit"`
+}
+
+// kvListAnswer is a page of the module's own keys: next is the key to pass as
+// after for the next page, null on the last one.
+type kvListAnswer struct {
+	Keys []ModuleKVEntry `json:"keys"`
+	Next *string         `json:"next"`
+}
+
+// kvList lists the module's own keys that have not expired, without values,
+// in key order, so it can find and clean up what it kept.
+func (run *moduleRun) kvList(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
+	var o kvListOptions
+	if err := arg(args, 0, &o); err != nil {
+		return nil, err
+	}
+	if o.Limit == 0 {
+		o.Limit = moduleKVListDefault
+	}
+	if o.Limit < 1 || o.Limit > moduleKVListMax {
+		return nil, modrt.Refuse("invalid", "limit is 1–%d", moduleKVListMax)
+	}
+	if len(o.Prefix) > 200 || len(o.After) > 200 {
+		return nil, modrt.Refuse("invalid", "prefix and after are at most 200 characters")
+	}
+	now := run.rt.Now()
+	var items []ModuleKVEntry
+	if run.test != nil {
+		items = run.test.kvList(o.Prefix, o.After, o.Limit+1, now)
+	} else {
+		var err error
+		if items, err = run.rt.R.InstalledModules.KVList(ctx, run.mod.Code, o.Prefix, o.After, o.Limit+1, now); err != nil {
+			return nil, err
+		}
+	}
+	out := kvListAnswer{Keys: items}
+	if len(items) > o.Limit {
+		out.Keys = items[:o.Limit]
+		next := out.Keys[o.Limit-1].Key
+		out.Next = &next
+	}
+	if out.Keys == nil {
+		out.Keys = []ModuleKVEntry{}
+	}
+	return ok(out)
 }
 
 // kvWarn writes a warning to the module's log when a kv value or the key

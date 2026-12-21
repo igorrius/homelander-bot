@@ -29,10 +29,10 @@ the system's own groups, which are folded until you open them:
 | Group | Items |
 |---|---|
 | **Overview** | What waits for you, the community at a glance, open polls, the registration link. |
-| **Residents** | **Applications**, **Users**, **Property** |
+| **Residents** | **Applications**, **Users**, **Roles**, **Property** |
 | **Housing** | **Houses**, **Housing stock** |
 | **Communication** | **Chats**, **Feed**, **Polls**, **Pages** |
-| **Community affairs** | **Projects**, **Penalties**, **Vehicles** |
+| **Community affairs** | **Requests**, **Projects**, **Penalties**, **Vehicles**, **Signatures** |
 | **Community** (folded) | **Site**, **Languages**, **Residency statuses**, **Notifications** |
 | **Modules and integrations** (folded) | **Modules**, **Agents' proposals**, **Service accounts**, **Data** |
 | **Security and maintenance** (folded) | **Personal data**, **Backups**, **Audit log**, **Metrics** |
@@ -43,7 +43,8 @@ of the page you are on is always open. People see only the groups their roles al
 
 A number next to a menu item says how many things wait for you there: applications, new chats,
 property records to check, changes AI agents proposed (**Agents' proposals**), paused modules, open
-penalty appeals and project contributions to confirm. While a group is folded, its heading shows
+penalty appeals, project contributions to confirm, requests waiting for you (new ones for a
+dispatcher, your own open ones for a worker) and signers' certificates to confirm. While a group is folded, its heading shows
 the number for it. The numbers refresh by themselves every half minute. On a phone, where the menu
 is folded away, a red dot on the menu button says something inside waits.
 

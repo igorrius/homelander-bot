@@ -299,7 +299,7 @@ and admins get a message in the bot; fix the cause and press **Resume**.
 | Log | 200 lines per run, 2000 characters a line |
 | Webhook | 64 KiB a call, 60 calls a minute per service account |
 | Failures | 3 retries per event; paused after 10 failed runs in a row |
-| Own storage (kv) | 64 KiB a value, 10 000 keys, kept up to a year; the log warns from 80% of a value |
+| Own storage (kv) | 64 KiB a value, 10 000 keys; a key with a TTL lives up to a year, a key without one until the module deletes it; the log warns from 80% of a value |
 | Data space | a value up to 64 KiB; a table up to 1000 rows and 50 columns |
 
 This is the short list. The agent reads the full one in `module_guide`, built from the very numbers

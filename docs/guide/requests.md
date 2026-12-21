@@ -6,7 +6,7 @@ process until it is closed, and the resident hears about every step that concern
 it on in **Modules and integrations → Modules**.
 
 ::: info Being built
-The process editor, deadlines and links to other modules come in later versions.
+Deadlines on steps (timers that move a request on by themselves) come in a later version.
 :::
 
 ## Who does what {#roles}

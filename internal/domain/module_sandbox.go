@@ -445,6 +445,27 @@ func (t *moduleTest) kvGet(key string, now time.Time) json.RawMessage {
 	return v.value
 }
 
+// kvList serves kv.list of a test: the keys that have not expired, in key
+// order, from prefix and after after, at most limit.
+func (t *moduleTest) kvList(prefix, after string, limit int, now time.Time) []ModuleKVEntry {
+	keys := make([]string, 0, len(t.kv))
+	for k := range t.kv {
+		if strings.HasPrefix(k, prefix) && k > after && t.kvGet(k, now) != nil {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	if len(keys) > limit {
+		keys = keys[:limit]
+	}
+	out := make([]ModuleKVEntry, 0, len(keys))
+	for _, k := range keys {
+		v := t.kv[k]
+		out = append(out, ModuleKVEntry{Key: k, Size: len(v.value), ExpiresAt: v.expires})
+	}
+	return out
+}
+
 func (t *moduleTest) kvCount(now time.Time) int {
 	n := 0
 	for k := range t.kv {

@@ -328,14 +328,20 @@ func (t tools) addModules(s *mcp.Server) {
 			return out, err
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "module_kv", Description: "Read an installed module's private state (kv), which is not in the data space: without key, its keys in order with each value's size, when it was written and when it expires, plus totals and limits; with key, that key's value. Read only: the module alone writes it. Use it to debug a module and to see how close its values come to the limits."},
+	mcp.AddTool(s, &mcp.Tool{Name: "module_kv", Description: "Read an installed module's private state (kv), which is not in the data space: without key, its keys in order with each value's size, when it was written and when it expires, plus totals and limits; with key, that key's value (phones, e-mails, tokens and secret settings in it are masked unless the agent has the personal scope). Read only: the module alone writes it. Use it to debug a module and to see how close its values come to the limits."},
 		handler(t, func(ctx context.Context, _ domain.Actor, in moduleKVIn) (moduleKVOut, error) {
 			out := moduleKVOut{Limits: domain.ModuleKVLimitsNow()}
 			if in.Limit < 0 || in.Limit > 500 {
 				return out, inputError("limit must be 1..500")
 			}
 			if in.Key != "" {
-				e, v, err := d.Runtime.KVValue(ctx, in.Code, in.Key)
+				read := d.Runtime.KVValue
+				if masked(ctx) {
+					// A module may keep residents' contacts in its state: without the personal scope they are masked,
+					// as in its log.
+					read = d.Runtime.KVValueMasked
+				}
+				e, v, err := read(ctx, in.Code, in.Key)
 				if err != nil {
 					return out, err
 				}
