@@ -49,7 +49,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useSearchParams } from 'react-router'
 import { useBackup, useNewDocumentsKey, useRunBackup, useSaveBackupSettings, useSetDocumentEncryption, useTestBackupS3, type BackupRun, type BackupS3, type BackupSettings, type BackupStatus,
-  type DocumentEncryption } from '../../api/backup'
+  type DocumentEncryption, type FilePlace } from '../../api/backup'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { LabelSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
@@ -536,7 +536,35 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 const s3Vars = ['BACKUP_S3_ENDPOINT', 'BACKUP_S3_BUCKET', 'BACKUP_S3_ACCESS_KEY_ID', 'BACKUP_S3_SECRET_ACCESS_KEY']
 
-function S3Section({ s3, settings, runs, onKeyTab }: { s3: BackupS3 | null; settings: BackupSettings; runs: BackupRun[]; onKeyTab(): void }) {
+function FilesPlace({ files, encrypted }: { files: FilePlace; encrypted: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <Paper withBorder radius="md" p="md" data-testid="files-place">
+      <Stack gap="xs">
+        <Text size="sm" fw={500}>{t('admin.backups.s3.files.title')}</Text>
+        <Text size="sm" c="dimmed">{t(files.inS3 ? 'admin.backups.s3.files.inS3' : 'admin.backups.s3.files.onServer')}</Text>
+        <Text size="sm">{t('admin.backups.s3.files.counts', { s3: files.s3, server: files.server })}</Text>
+        {files.pending > 0 && (
+          <Text size="sm" c="blue">
+            {t(files.inS3 ? 'admin.backups.s3.files.movingToS3' : 'admin.backups.s3.files.movingToServer', { count: files.pending })}
+          </Text>
+        )}
+        {files.lastError && (
+          <Text size="sm" c="orange" style={{ wordBreak: 'break-word' }}>{t('admin.backups.s3.files.lastError', { error: files.lastError })}</Text>
+        )}
+        {files.inS3 && (
+          <Alert color="orange" variant="light" icon={<IconAlertTriangle size={18} />}>
+            <Text size="sm">{t('admin.backups.s3.files.onePlace')}</Text>
+          </Alert>
+        )}
+        {files.inS3 && !encrypted && <Text size="xs" c="dimmed">{t('admin.backups.s3.files.plain')}</Text>}
+      </Stack>
+    </Paper>
+  )
+}
+
+function S3Section({ s3, settings, runs, files, filesEncrypted, onKeyTab }: { s3: BackupS3 | null; settings: BackupSettings; runs: BackupRun[];
+  files?: FilePlace | null; filesEncrypted: boolean; onKeyTab(): void }) {
   const { t, i18n } = useTranslation()
   const save = useSaveBackupSettings()
   const test = useTestBackupS3()
@@ -597,6 +625,7 @@ function S3Section({ s3, settings, runs, onKeyTab }: { s3: BackupS3 | null; sett
           </Text>
         </Stack>
       </Paper>
+      {files && <FilesPlace files={files} encrypted={filesEncrypted} />}
       {test.data && (
         <Alert color={test.data.ok ? 'teal' : 'red'} variant="light" icon={test.data.ok ? <IconCircleCheck size={18} /> : <IconAlertTriangle size={18} />}>
           <Text size="sm" style={{ wordBreak: 'break-word' }}>
@@ -845,7 +874,8 @@ export function BackupsPage() {
             <Tabs.Panel value="storage">
               <Stack>
                 <FolderSection dir={st.dir} encrypted={st.settings.publicKey !== ''} />
-                <S3Section s3={st.s3} settings={st.settings} runs={st.runs} onKeyTab={() => go('encryption')} />
+                <S3Section s3={st.s3} settings={st.settings} runs={st.runs} files={st.files}
+                  filesEncrypted={st.documentEncryption?.enabled ?? false} onKeyTab={() => go('encryption')} />
                 <TelegramSection key={`${st.settings.telegramLabelId}-${st.settings.telegramEvery}`} st={st} onKeyTab={() => go('encryption')} />
               </Stack>
             </Tabs.Panel>

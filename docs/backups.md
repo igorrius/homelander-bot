@@ -147,8 +147,10 @@ contracts and powers of attorney, the [Projects](guide/projects.md#files) module
 closing photos, the files of questionnaire answers, requests and signatures, and modules' own files.
 They are not in the database, so the database backup stays small.
 
-- **Where:** files on the server's volume, in `DOCUMENTS_DIR`. By default that is `documents/` next
-  to the database (`/data/documents` on Docker and Railway, the same volume).
+- **Where:** in [S3 storage](#s3-storage) when it is set up and on, as
+  `<BACKUP_S3_PREFIX>files/<name>`; otherwise on the server's volume, in `DOCUMENTS_DIR`. By default
+  that is `documents/` next to the database (`/data/documents` on Docker and Railway, the same volume).
+  See [Files in S3](#files-in-s3).
 - **How they are backed up:** each new file is backed up **once**, on its own, encrypted with
   the backup key:
   - to S3 when [S3 storage](#s3-storage) is set up and on, as
@@ -171,6 +173,26 @@ Telegram label below").
 **Deleting a document** (by an admin, with a reason) removes the file from the server and its copy
 from S3. A copy in Telegram cannot be deleted by the bot: delete it in the chat by hand. The audit
 log entry `document.deleted` names the file.
+
+### Files in S3
+
+When the `BACKUP_S3_*` variables are set and **Use S3 for backups and stored files** is on (it is on
+by default), the files live in the bucket, under `files/`, instead of on the server:
+
+- New files go straight to S3. The files already on the server move there in the background, one by
+  one: each is copied, read back and compared, and only then removed from the server. A failed move
+  stops and is tried again after 10 minutes; a restart goes on where it stopped.
+- Turning the switch off brings them back to the server the same way.
+- `homelander restore documents` puts the files it brings back where new files go.
+- Reading a file looks on the server first, then in S3, so nothing is missing while files move.
+- The Backups page, **Storage** tab, shows how many files are in S3 and on the server, and how many are
+  still moving.
+- **One place of loss.** The files' backup copies (`documents/`) are in the same S3 storage. If the
+  bucket or its keys are lost, both are lost. The page says so. Keep a [Telegram](#telegram) label as
+  well, or use storage with versioning or object lock.
+- The files are kept in S3 as they would be on the server: plain unless
+  [document encryption](#encrypting-the-documents-on-the-server) is on. With it on, they are sealed
+  with `DOCUMENTS_KEY` before they leave the server.
 
 ### Encrypting the documents on the server
 
