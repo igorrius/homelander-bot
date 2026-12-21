@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { pickText } from '../api/installedModules'
-import { type FormOpen, miniAppForm, type PageReply } from '../api/modulePages'
+import { type FormOpen, miniAppForm, miniAppUpload, type PageReply } from '../api/modulePages'
 import { ModuleFormBody } from '../components/modulePage/ModuleForm'
 import { errorText } from '../lib/errors'
 import { telegramLaunch, telegramPost } from '../lib/telegram'
@@ -50,6 +50,7 @@ export function MiniAppFormPage() {
         {!open && !error && <Loader />}
         {open && (
           <ModuleFormBody open={open} pending={pending} reply={reply}
+            upload={(field, file) => miniAppUpload('forms', key, tg.initData, field, file)}
             failure={reply?.error === 'limited' ? t('errors.page_limited') : reply?.error ? t('errors.page_failed') : null}
             onSubmit={(values) => {
               setPending(true)

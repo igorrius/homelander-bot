@@ -34,6 +34,10 @@ type OutMessage struct {
 	// pending row needs it. The worker loads Image from it at send time.
 	ImageFileID int64
 	Image       *OutImage
+	// StoredFileID is a file of the file store (#499) the message carries (0: none): a photo goes as a photo, a PDF
+	// as a document, with Text as its caption. The worker loads Image or Document from it at send time.
+	StoredFileID int64
+	Document     *OutDocument
 	// Pin asks the messenger to pin the message once it is sent (without a
 	// notification); a failed pin is a SendSentWarning, not a failed send.
 	Pin bool
@@ -75,6 +79,12 @@ type OutboxFile struct {
 	Data        []byte
 	ContentType string
 	CreatedAt   time.Time
+}
+
+// OutDocument is the file of a document message (a PDF), loaded from the file store.
+type OutDocument struct {
+	Name string
+	Data []byte
 }
 
 // OutImage is the file of a photo message, loaded from the asset store.

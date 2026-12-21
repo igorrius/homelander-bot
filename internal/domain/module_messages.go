@@ -146,6 +146,7 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 			Buttons [][]moduleButton `json:"buttons"`
 			Silent  bool             `json:"silent"`
 			Pin     bool             `json:"pin"`
+			Files   []int64          `json:"files"`
 		}
 	)
 	if err := arg(args, 1, &text); err != nil {
@@ -162,6 +163,10 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 		return nil, modrt.Refuse("invalid", "a message has 1 to %d characters", moduleMsgMaxText)
 	}
 	kb, err := run.buttons(opts.Buttons)
+	if err != nil {
+		return nil, err
+	}
+	files, err := run.messageFiles(ctx, opts.Files)
 	if err != nil {
 		return nil, err
 	}
@@ -239,28 +244,38 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 	m := OutMessage{Text: text, Keyboard: kb, Silent: opts.Silent, Pin: opts.Pin && !run.mod.Shadow}
 	var ids []int64
 	if run.mod.Shadow {
+		m.Text += filesNote(files)
 		ids, err = run.shadowSend(ctx, title, labels != nil && len(places) == 0, m)
 	} else if labels != nil {
 		for _, p := range places {
-			pm := m
-			if p.User != 0 {
-				pm.Pin = false // a person's private chat is not pinned
+			for _, pm := range withFiles(m, files) {
+				if p.User != 0 {
+					pm.Pin = false // a person's private chat is not pinned
+				}
+				id, err := n.QueueAt(ctx, p, pm, ModuleOrigin(run.mod.Code))
+				if err != nil {
+					return nil, err
+				}
+				ids = append(ids, id)
 			}
-			id, err := n.QueueAt(ctx, p, pm, ModuleOrigin(run.mod.Code))
-			if err != nil {
-				return nil, err
+		}
+	} else {
+		for _, part := range withFiles(m, files) {
+			var id int64
+			if id, err = n.SendToPlace(ctx, chat, topic, part, ModuleOrigin(run.mod.Code)); err != nil {
+				break
 			}
 			ids = append(ids, id)
 		}
-	} else {
-		var id int64
-		id, err = n.SendToPlace(ctx, chat, topic, m, ModuleOrigin(run.mod.Code))
-		ids = []int64{id}
 	}
 	if err != nil {
 		return nil, err
 	}
-	return ok(map[string]any{"queued": len(ids), "shadow": run.mod.Shadow, "ref": msgRef(ids)})
+	queued := len(ids)
+	if !run.mod.Shadow {
+		queued /= len(withFiles(m, files)) // places, not the messages each got
+	}
+	return ok(map[string]any{"queued": queued, "shadow": run.mod.Shadow, "ref": msgRef(ids)})
 }
 
 // msgTarget reads msg.send's first argument: a destination setting's value
@@ -513,6 +528,14 @@ func (run *moduleRun) msgEdit(ctx context.Context, args []json.RawMessage) (json
 				}
 			}
 		}
+		if it.Msg.StoredFileID != 0 {
+			if it.Msg.Text == "" && len(it.Msg.Keyboard) == 0 && len(it.Msg.Buttons) == 0 {
+				continue // a file sent before its text: the text's own message is edited
+			}
+			if utf8.RuneCountInString(body) > moduleCaptionMax {
+				body = string([]rune(body)[:moduleCaptionMax-1]) + "…"
+			}
+		}
 		switch it.State {
 		case OutboxPending:
 			m := it.Msg
@@ -527,8 +550,9 @@ func (run *moduleRun) msgEdit(ctx context.Context, args []json.RawMessage) (json
 			if it.MessageID == "" {
 				continue
 			}
+			// A message carrying a file is edited as a whole (the file again, the new caption and buttons).
 			if _, err := n.add(ctx, destination{it.Messenger, it.To, 0}, OutMessage{Text: body, Keyboard: kb, HTML: it.Msg.HTML,
-				Edit: it.MessageID}, ModuleOrigin(run.mod.Code), nil, nil); err != nil {
+				Edit: it.MessageID, StoredFileID: it.Msg.StoredFileID}, ModuleOrigin(run.mod.Code), nil, nil); err != nil {
 				return nil, err
 			}
 			done++

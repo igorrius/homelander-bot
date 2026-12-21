@@ -28,7 +28,9 @@ type OutboxWorker struct {
 	Now        Clock
 	Messengers Messengers
 	Chats      *ChatService
-	Log        *slog.Logger
+	// Files loads the files of the file store messages carry (#499); nil: such a message fails.
+	Files *FileService
+	Log   *slog.Logger
 
 	Tick       time.Duration // how often to look for due rows
 	Spacing    time.Duration // minimum gap between two sends to one chat
@@ -275,7 +277,7 @@ func (w *OutboxWorker) deliverTag(ctx context.Context, it OutboxItem, now time.T
 // sent as a new message instead. With Pin it also pins the message, unless
 // this origin's pin is on it already; a row with Pin and no text only pins.
 func (w *OutboxWorker) deliverEdit(ctx context.Context, it OutboxItem, now time.Time) error {
-	if it.Msg.ImageAssetID != 0 || it.Msg.ImageFileID != 0 {
+	if it.Msg.ImageAssetID != 0 || it.Msg.ImageFileID != 0 || it.Msg.StoredFileID != 0 {
 		return w.deliverMediaEdit(ctx, it, now)
 	}
 	m, err := w.Messengers.Get(it.Messenger)
@@ -449,6 +451,9 @@ func (w *OutboxWorker) finish(ctx context.Context, it OutboxItem, err error) err
 // loadImage reads the photo of a message from the asset store; a missing
 // asset will not come back, so it is a permanent failure.
 func (w *OutboxWorker) loadImage(ctx context.Context, m *OutMessage) error {
+	if m.StoredFileID != 0 {
+		return w.loadStoredFile(ctx, m)
+	}
 	if m.ImageFileID != 0 {
 		f, err := w.R.Outbox.File(ctx, m.ImageFileID)
 		if errors.Is(err, ErrNotFound) {
@@ -486,4 +491,24 @@ func truncateRunes(s string, n int) string {
 		return s
 	}
 	return string([]rune(s)[:n])
+}
+
+// loadStoredFile reads the file of the file store a message carries: a photo as its Image, a PDF as its Document.
+// A file that is gone will not come back, so it is a permanent failure.
+func (w *OutboxWorker) loadStoredFile(ctx context.Context, m *OutMessage) error {
+	if w.Files == nil {
+		return &SendError{Kind: SendPermanent, Err: errors.New("no file store")}
+	}
+	f, data, err := w.Files.Read(ctx, m.StoredFileID)
+	if errors.Is(err, ErrNotFound) {
+		return &SendError{Kind: SendPermanent, Err: fmt.Errorf("file %d not found", m.StoredFileID)}
+	} else if err != nil {
+		return err
+	}
+	if f.Kind() == FileKindPDF {
+		m.Document = &OutDocument{Name: f.FileName, Data: data}
+	} else {
+		m.Image = &OutImage{Data: data, ContentType: f.ContentType}
+	}
+	return nil
 }

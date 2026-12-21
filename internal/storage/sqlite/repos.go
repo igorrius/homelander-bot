@@ -19,6 +19,7 @@ func NewRepos(db DB) domain.Repos {
 		Polls:              Polls{DB: db},
 		Questionnaires:     Questionnaires{DB: db},
 		QuestionnaireFiles: QuestionnaireFiles{DB: db},
+		Files:              Files{DB: db},
 		Property:           Property{DB: db},
 		Projects:           Projects{DB: db},
 		Contributions:      Contributions{DB: db},

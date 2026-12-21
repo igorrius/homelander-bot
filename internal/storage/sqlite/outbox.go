@@ -39,9 +39,11 @@ type payloadJSON struct {
 	Keyboard [][]buttonJSON `json:"keyboard,omitempty"`
 	Edit     string         `json:"edit,omitempty"` // the message id this row edits
 	File     int64          `json:"file,omitempty"` // outbox file of a photo
-	Resend   bool           `json:"resend,omitempty"`
-	Silent   bool           `json:"silent,omitempty"`
-	DeleteOf int64          `json:"delete_of,omitempty"` // the outbox row whose message this row deletes
+	// Stored is a file of the file store the message carries (#499).
+	Stored   int64 `json:"stored_file,omitempty"`
+	Resend   bool  `json:"resend,omitempty"`
+	Silent   bool  `json:"silent,omitempty"`
+	DeleteOf int64 `json:"delete_of,omitempty"` // the outbox row whose message this row deletes
 	// DeleteMessage is a message id in the row's chat this row deletes.
 	DeleteMessage string `json:"delete_message,omitempty"`
 	// TagMember is a member of the row's group to give the tag Tag.
@@ -60,7 +62,7 @@ type buttonJSON struct {
 
 func encodePayload(m domain.OutMessage) (string, error) {
 	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID, Pin: m.Pin, Unpin: m.Unpin, HTML: m.HTML, Edit: m.Edit,
-		File: m.ImageFileID, Resend: m.Resend, Silent: m.Silent, DeleteOf: m.DeleteOf, DeleteMessage: m.DeleteMessage,
+		File: m.ImageFileID, Stored: m.StoredFileID, Resend: m.Resend, Silent: m.Silent, DeleteOf: m.DeleteOf, DeleteMessage: m.DeleteMessage,
 		TagMember: m.TagMember, Tag: m.Tag, TagReplace: m.TagReplace}
 	for _, b := range m.Buttons {
 		p.Buttons = append(p.Buttons, buttonJSON(b))
@@ -93,6 +95,7 @@ func scanOutbox(s scanner) (domain.OutboxItem, error) {
 	}
 	it.Msg.Text, it.Msg.ImageAssetID, it.Msg.Pin, it.Msg.Unpin = p.Text, p.Image, p.Pin, p.Unpin
 	it.Msg.HTML, it.Msg.Edit, it.Msg.ImageFileID, it.Msg.Resend = p.HTML, p.Edit, p.File, p.Resend
+	it.Msg.StoredFileID = p.Stored
 	it.Msg.DeleteOf, it.Msg.DeleteMessage, it.Msg.Silent = p.DeleteOf, p.DeleteMessage, p.Silent
 	it.Msg.TagMember, it.Msg.Tag, it.Msg.TagReplace = p.TagMember, p.Tag, p.TagReplace
 	for _, b := range p.Buttons {

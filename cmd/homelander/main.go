@@ -241,8 +241,10 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		return fmt.Errorf("module engine: %w", err)
 	}
 	defer func() { _ = engine.Close() }()
+	// The one file store (#499): modules' files first.
+	fileStore := &domain.FileService{R: repos, Now: now, Store: documents, Secret: cfg.AppSecret, Log: log}
 	moduleRuntime := &domain.ModuleRuntime{R: repos, Now: now, Engine: engine, Data: data, Modules: modules, Notifier: notifier,
-		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Log: log}
+		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Files: fileStore, Log: log}
 	moduleRuntime.Instrument(tel.Meter("homelander/modules"))
 	modules.Installed = moduleRuntime.Reserved
 	modules.InstalledOff = moduleRuntime.DisabledOwners
@@ -391,6 +393,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleStart(domain.InvitationStartPrefix, invitations)
 	auth.Invitations = invitations
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
+	worker.Files = fileStore
 	worker.Instrument(tel.Meter("homelander/outbox"))
 	// The spacing between sends keeps a real bot under Telegram's flood limits; the offline one (the demo, tests)
 	// has none, so it gets each message as soon as it is queued instead of seconds later.
@@ -470,6 +473,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	questionnaires.FileAdded, questionnaires.RemoveBackup = docBackup.Wake, docBackup.Remove
 	requests.FileAdded = docBackup.Wake
 	signatures.FileAdded = docBackup.Wake
+	fileStore.FileAdded, fileStore.RemoveBackup = docBackup.Wake, docBackup.Remove
 
 	server := httpapi.New(cfg, httpapi.Deps{DB: rawDB, I18n: tr, Log: log, Static: web.Dist()})
 	server.Instrument(tel.Meter("homelander/http"))
@@ -566,6 +570,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
 	go domain.NewVehicleCallTimer(vehicles, log).Run(ctx)
 	go domain.RunRequestUploadsCleaner(ctx, requests, log)
+	go domain.RunFileUploadsCleaner(ctx, fileStore, log)
 	go signatures.RunChecks(ctx)
 	go leaveDue(ctx, chats, log)
 	go eraseRejectedDue(ctx, users, log)

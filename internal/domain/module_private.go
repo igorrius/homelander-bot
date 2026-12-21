@@ -65,6 +65,8 @@ type privateOpts struct {
 	Statuses []string `json:"statuses"`
 	// Silent sends it without a notification.
 	Silent bool `json:"silent"`
+	// Files are files of the module the message carries (#499).
+	Files []int64 `json:"files"`
 }
 
 func (run *moduleRun) privateAllowed() error {
@@ -168,6 +170,10 @@ func (run *moduleRun) msgSendPremise(ctx context.Context, args []json.RawMessage
 	if err != nil {
 		return nil, err
 	}
+	files, err := run.messageFiles(ctx, opts.Files)
+	if err != nil {
+		return nil, err
+	}
 	for _, c := range opts.Statuses {
 		if strings.TrimSpace(c) == "" {
 			return nil, modrt.Refuse("invalid", "statuses are residency status codes, such as owner")
@@ -220,6 +226,7 @@ func (run *moduleRun) msgSendPremise(ctx context.Context, args []json.RawMessage
 		return ok(map[string]any{"queued": false, "shadow": run.mod.Shadow, "ref": ""})
 	}
 	if run.mod.Shadow {
+		m.Text += filesNote(files)
 		ids, err := run.shadowPrivate(ctx, "bot.modules.shadowPremise", place, m)
 		if err != nil {
 			return nil, err
@@ -228,13 +235,11 @@ func (run *moduleRun) msgSendPremise(ctx context.Context, args []json.RawMessage
 	}
 	var ids []int64
 	for _, u := range users {
-		id, err := n.SendToUserID(ctx, u, m, ModuleOrigin(run.mod.Code))
+		sent, err := run.sendWithFiles(ctx, u, m, files)
 		if err != nil {
 			return nil, err
 		}
-		if id != 0 {
-			ids = append(ids, id)
-		}
+		ids = append(ids, sent...)
 	}
 	return ok(map[string]any{"queued": len(ids) > 0, "shadow": false, "ref": msgRef(ids)})
 }
@@ -265,6 +270,10 @@ func (run *moduleRun) msgReply(ctx context.Context, args []json.RawMessage) (jso
 	if err != nil {
 		return nil, err
 	}
+	files, err := run.messageFiles(ctx, opts.Files)
+	if err != nil {
+		return nil, err
+	}
 	if run.sent >= moduleMsgPerRun {
 		return nil, modrt.Refuse("limit", "at most %d messages per event", moduleMsgPerRun)
 	}
@@ -292,17 +301,22 @@ func (run *moduleRun) msgReply(ctx context.Context, args []json.RawMessage) (jso
 	}
 	m := OutMessage{Text: text, Keyboard: kb, Silent: opts.Silent}
 	if run.mod.Shadow {
+		m.Text += filesNote(files)
 		ids, err := run.shadowPrivate(ctx, "bot.modules.shadowReply", "", m)
 		if err != nil {
 			return nil, err
 		}
 		return ok(map[string]any{"queued": false, "shadow": true, "ref": msgRef(ids)})
 	}
-	id, err := n.SendPrivate(ctx, to.Messenger, to.ChatID, m, ModuleOrigin(run.mod.Code))
-	if err != nil {
-		return nil, err
+	var ids []int64
+	for _, part := range withFiles(m, files) {
+		id, err := n.SendPrivate(ctx, to.Messenger, to.ChatID, part, ModuleOrigin(run.mod.Code))
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
 	}
-	return ok(map[string]any{"queued": true, "shadow": false, "ref": msgRef([]int64{id})})
+	return ok(map[string]any{"queued": true, "shadow": false, "ref": msgRef(ids)})
 }
 
 // shadowPrivate shows the shadow recipients a private message the module would have sent, for the first ones of a

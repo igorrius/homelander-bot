@@ -159,6 +159,14 @@ type (
 		Entry  *domain.ModuleKVEntry  `json:"entry,omitempty"`
 		Value  any                    `json:"value,omitempty"`
 	}
+	moduleFilesIn struct {
+		Code   string `json:"code" jsonschema:"the installed module"`
+		Offset int    `json:"offset,omitempty" jsonschema:"files to skip (newest first)"`
+		Limit  int    `json:"limit,omitempty" jsonschema:"files per page, 1..100, default 50"`
+	}
+	moduleFilesOut struct {
+		domain.ModuleFilesPage
+	}
 	moduleMetricsOut struct {
 		Summary any `json:"summary" jsonschema:"a promtop.summary/v1 document with this module's metrics only"`
 	}
@@ -354,6 +362,26 @@ func (t tools) addModules(s *mcp.Server) {
 			}
 			out.Keys, out.More, out.Stats = page.Items, page.More, &page.Stats
 			return out, nil
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "module_files", Description: "List an installed module's files (photos and PDFs people attached in its forms' files fields), newest first: name, kind, size, who uploaded it and when, and a link that opens it for about an hour (each opening is journaled as yours). Also how much the module keeps and its quota. Read only: the module deletes its files with files.delete."},
+		handler(t, func(ctx context.Context, a domain.Actor, in moduleFilesIn) (moduleFilesOut, error) {
+			if in.Limit < 0 || in.Limit > 100 || in.Offset < 0 {
+				return moduleFilesOut{}, inputError("limit must be 1..100, offset 0 or more")
+			}
+			if in.Limit == 0 {
+				in.Limit = 50
+			}
+			var viewer int64
+			if a.UserID != nil {
+				viewer = *a.UserID
+			}
+			page, err := d.Runtime.ModuleFiles(ctx, in.Code, in.Offset, in.Limit, viewer)
+			base := strings.TrimRight(d.PublicURL, "/")
+			for i := range page.Items {
+				page.Items[i].URL = base + page.Items[i].URL
+			}
+			return moduleFilesOut{page}, err
 		}))
 
 	if d.Health == nil {

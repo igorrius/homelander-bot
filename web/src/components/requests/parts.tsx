@@ -1,7 +1,7 @@
-import { ActionIcon, Anchor, Badge, Button, Card, Checkbox, CloseButton, FileButton, Group, Loader, Paper, Stack, Text, Textarea, ThemeIcon, Tooltip } from '@mantine/core'
+import { ActionIcon, Anchor, Badge, Button, Card, Checkbox, Group, Paper, Stack, Text, Textarea, ThemeIcon, Tooltip } from '@mantine/core'
 import {
   IconAlertTriangle, IconArrowRight, IconBolt, IconBucket, IconBuilding, IconCamera, IconCar, IconDoor, IconDroplet, IconElevator,
-  IconEye, IconFile, IconFlame, IconKey, IconLock, IconPaperclip, IconPhoto, IconTool, IconTrash, IconTree, IconUserCheck, IconWifi,
+  IconEye, IconFile, IconFlame, IconKey, IconLock, IconTool, IconTrash, IconTree, IconUserCheck, IconWifi,
   IconWorld, type Icon,
 } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -12,6 +12,7 @@ import {
   requestFileUrl, uploadRequestFile, type Process, type RequestEntry, type RequestFile, type RequestUrgency, type RequestView,
 } from '../../api/requests'
 import { errorText } from '../../lib/errors'
+import { FilesPicker } from '../FilesPicker'
 import { isFinal, personName, placeText, stateName } from '../../lib/requests'
 import { formatDateTime, formatSize } from '../../lib/format'
 
@@ -132,43 +133,7 @@ export function Timeline({ v, filter, isPublicView, onPublish, empty }: {
 /** Files chosen and uploaded at once (photos or PDF); their ids go with the form. */
 export function FilePicker({ files, onChange, max = 10, label }: { files: RequestFile[]; onChange(f: RequestFile[]): void; max?: number; label?: string }) {
   const { t } = useTranslation()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const add = async (picked: File[]) => {
-    setBusy(true)
-    setError(null)
-    const out = [...files]
-    try {
-      for (const f of picked.slice(0, max - files.length)) out.push(await uploadRequestFile(f))
-    } catch (err) {
-      setError(errorText(t, err))
-    } finally {
-      setBusy(false)
-      onChange(out)
-    }
-  }
-  return (
-    <Stack gap={6}>
-      <Group gap="xs">
-        <FileButton multiple accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(f) => void add(f)} disabled={busy || files.length >= max}>
-          {(props) => <Button {...props} size="xs" variant="light" leftSection={busy ? <Loader size={12} /> : <IconPaperclip size={14} />}>
-            {label ?? t('requests.attach')}</Button>}
-        </FileButton>
-        <Text size="xs" c="dimmed">{t('requests.attachHint', { max })}</Text>
-      </Group>
-      {files.length > 0 && (
-        <Group gap="xs">
-          {files.map((f) => (
-            <Badge key={f.id} variant="default" leftSection={f.contentType.startsWith('image/') ? <IconPhoto size={12} /> : <IconFile size={12} />}
-              rightSection={<CloseButton size="xs" aria-label={t('common.delete')} onClick={() => onChange(files.filter((x) => x.id !== f.id))} />}>
-              {f.name}
-            </Badge>
-          ))}
-        </Group>
-      )}
-      {error && <Text size="sm" c="red">{error}</Text>}
-    </Stack>
-  )
+  return <FilesPicker files={files} onChange={onChange} upload={uploadRequestFile} max={max} label={label} hint={t('requests.attachHint', { max })} />
 }
 
 /** The comment box: the team chooses the part; a resident's comment is always public. */

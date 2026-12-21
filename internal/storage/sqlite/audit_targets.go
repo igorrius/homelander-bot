@@ -42,6 +42,7 @@ var auditTargetKinds = map[string]auditTargetKind{
 	"ownership":       {query: `SELECT ` + premiseLabel + `, 0, p.id FROM ownerships o JOIN premises p ON p.id = o.premise_id WHERE o.id = ?`},
 	"poa":             {query: `SELECT ` + premiseLabel + `, 0, p.id FROM powers_of_attorney a JOIN premises p ON p.id = a.premise_id WHERE a.id = ?`},
 	"document":        {query: `SELECT d.file_name, 0, d.premise_id FROM property_documents d WHERE d.id = ?`},
+	"file":            {query: `SELECT file_name, 0, 0 FROM files WHERE id = ?`},
 	"entrance":        {query: `SELECT coalesce(h.name || ', ', '') || CASE WHEN e.name <> '' THEN e.name ELSE '#' || e.number END, 0, e.house_id FROM entrances e LEFT JOIN houses h ON h.id = e.house_id WHERE e.id = ?`},
 	"field":           {query: `SELECT names, 1, 0 FROM custom_fields WHERE id = ?`},
 	"request":         {query: `SELECT '#' || number || ' ' || title, 0, 0 FROM requests WHERE id = ?`},

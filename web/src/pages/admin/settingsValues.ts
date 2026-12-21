@@ -6,6 +6,19 @@ export type Values = Record<string, unknown>
 
 export type Period = { mode?: 'off' | 'on' | 'dates'; from?: string; to?: string; yearly?: boolean }
 
+/** A file a files field names: what the server said about it (#499). */
+export interface FormFileRef {
+  id: number
+  name: string
+  kind: 'image' | 'pdf'
+  type: string
+  size: number
+  url?: string
+}
+
+/** How a form's files fields upload (field key, file) and what the files it was prefilled with are, by id. */
+export const FormFilesContext = createContext<{ upload?: (field: string, file: File) => Promise<FormFileRef>; known: Record<string, FormFileRef> }>({ known: {} })
+
 /** Who a person field may name, by module permission key (the holders of that permission). */
 export const PeopleContext = createContext<Record<string, { id: number; name: string }[]>>({})
 

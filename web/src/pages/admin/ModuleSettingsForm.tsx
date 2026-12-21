@@ -13,11 +13,42 @@ import { LabelMultiSelect, LabelSelect } from '../../components/LabelPicker'
 import { LocalizedTextInputs } from '../../components/LocalizedTextInputs'
 import type { ApiError } from '../../api/client'
 import { useApiErrors } from '../../lib/errors'
-import { initial, payload, PeopleContext, type Period, type Values } from './settingsValues'
+import { FormFilesContext, initial, payload, PeopleContext, type FormFileRef, type Period, type Values } from './settingsValues'
+import { FilesPicker } from '../../components/FilesPicker'
+import { acceptFor, type FileKind } from '../../lib/files'
 
 type PickerProps = { common: { label: string; description?: string; error?: string; required?: boolean }; value: unknown; onChange(v: unknown): void }
 const idOf = (v: unknown) => (typeof v === 'number' ? String(v) : null)
 const toId = (v: string | null) => (v ? Number(v) : null)
+
+/** A form's files field (#499): photos or PDFs uploaded at once; the module gets their ids. */
+function FilesField({ f, common, value, onChange }: PickerProps & { f: SettingField }) {
+  const { t } = useTranslation()
+  const ctx = useContext(FormFilesContext)
+  const [files, setFiles] = useState<FormFileRef[]>(() =>
+    (Array.isArray(value) ? (value as number[]) : []).map((id) => ctx.known[String(id)] ?? { id, name: `#${id}`, kind: 'image', type: '', size: 0 }))
+  const max = f.max ?? 10
+  const kinds: FileKind[] = f.accept?.length ? f.accept : ['image', 'pdf']
+  const upload = ctx.upload
+  return (
+    <Stack gap={4}>
+      <Text size="sm" fw={500}>{common.label}{common.required && <Text span c="red"> *</Text>}</Text>
+      {common.description && <Text size="xs" c="dimmed">{common.description}</Text>}
+      {upload ? (
+        <FilesPicker files={files.map((x) => ({ ...x, contentType: x.type }))} max={max} accept={acceptFor(kinds)} error={common.error}
+          label={t('modulePage.attach')} hint={t('modulePage.attachHint', { max, kinds: kinds.map((k) => t(`modulePage.kind.${k}`)).join(', ') })}
+          upload={(file) => upload(f.key, file).then((r) => ({ ...r, contentType: r.type }))}
+          onChange={(next) => {
+            const refs = next.map((r): FormFileRef => ({ id: r.id, name: r.name, kind: r.kind, type: r.type, size: r.size, url: r.url }))
+            setFiles(refs)
+            onChange(refs.map((r) => r.id))
+          }} />
+      ) : (
+        <Text size="sm" c="dimmed">{t('modulePage.noUpload')}</Text>
+      )}
+    </Stack>
+  )
+}
 
 /** Destinations: every accepted chat, and each forum topic of one. */
 function DestinationSelect({ common, value, onChange }: PickerProps) {
@@ -180,6 +211,8 @@ export function FieldInput({ f, value, onChange, error, secretSet }: { f: Settin
       return <TextInput {...common} type="datetime-local" value={str} onChange={(e) => onChange(e.currentTarget.value.slice(0, 16) || null)} />
     case 'person':
       return <PersonSelect f={f} {...picker} />
+    case 'files':
+      return <FilesField f={f} {...picker} />
     case 'list':
       return <ListInput f={f} {...picker} error={error} />
     case 'color':

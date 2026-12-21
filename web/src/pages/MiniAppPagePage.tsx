@@ -3,17 +3,19 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { type FormOpen, miniAppPage, type MiniAppPageOpen, type PageBlock, type PageButton, type PageReply } from '../api/modulePages'
+import { type FormOpen, miniAppPage, miniAppUpload, type MiniAppPageOpen, type PageBlock, type PageButton, type PageReply } from '../api/modulePages'
 import { ModuleFormBody } from '../components/modulePage/ModuleForm'
 import { PageBody, PageHead, type NodeActions, type PageNode } from '../components/modulePage/PageNodes'
 import { errorText } from '../lib/errors'
 import { telegramLaunch, telegramPost } from '../lib/telegram'
+import type { FormFileRef } from './admin/settingsValues'
 
 type Where = { page?: string; arg?: string }
 
 /** A form inside the full page: opened and sent through the Mini App's key. */
-function MiniForm({ ask, form, values, arg, onDone, onCancel }: {
-  ask: <T>(body: object) => Promise<T>; form: string; values?: Record<string, unknown>; arg: string
+function MiniForm({ ask, upload, form, values, arg, onDone, onCancel }: {
+  ask: <T>(body: object) => Promise<T>; upload: (form: string, field: string, file: File) => Promise<FormFileRef>
+  form: string; values?: Record<string, unknown>; arg: string
   onDone: (r: PageReply) => void; onCancel?: () => void
 }) {
   const { t } = useTranslation()
@@ -28,6 +30,7 @@ function MiniForm({ ask, form, values, arg, onDone, onCancel }: {
   if (!open) return <Loader size="sm" />
   return (
     <ModuleFormBody open={open} pending={pending} reply={reply} onCancel={onCancel}
+      upload={(field, file) => upload(form, field, file)}
       failure={reply?.error === 'limited' ? t('errors.page_limited') : reply?.error ? t('errors.page_failed') : null}
       onSubmit={(v) => {
         setPending(true)
@@ -60,6 +63,8 @@ export function MiniAppPagePage() {
   const [form, setForm] = useState<{ form: string; values?: Record<string, unknown>; arg: string; title: string } | null>(null)
   const ask = useCallback(<T,>(body: object) =>
     miniAppPage<T>(key, { initData: tg?.initData ?? '', lang: i18n.language, op: 'open', ...body }), [key, tg, i18n.language])
+  const upload = useCallback((formName: string, field: string, file: File) =>
+    miniAppUpload('pages', key, tg?.initData ?? '', field, file, formName), [key, tg])
   useEffect(() => {
     if (!tg) return
     telegramPost('web_app_ready')
@@ -103,7 +108,7 @@ export function MiniAppPagePage() {
     arg, busy,
     press: (b) => (b.confirm ? setAsking(b) : run(b)),
     go: (a) => setWhere({ page, arg: a }),
-    form: (b: PageBlock) => <MiniForm key={`${b.form}:${b.arg ?? arg}`} ask={ask} form={b.form ?? ''} values={b.values} arg={b.arg ?? arg} onDone={after} />,
+    form: (b: PageBlock) => <MiniForm key={`${b.form}:${b.arg ?? arg}`} ask={ask} upload={upload} form={b.form ?? ''} values={b.values} arg={b.arg ?? arg} onDone={after} />,
     open: (l) => (l.url ? run({ label: '', url: l.url }) : setWhere({ page: l.page || page, arg: l.arg ?? '' })),
   }
   const c = open?.content
@@ -128,7 +133,7 @@ export function MiniAppPagePage() {
       </Modal>
       <Modal opened={form !== null} onClose={() => setForm(null)} title={form?.title} size="lg" centered>
         {form && (
-          <MiniForm ask={ask} form={form.form} values={form.values} arg={form.arg} onCancel={() => setForm(null)}
+          <MiniForm ask={ask} upload={upload} form={form.form} values={form.values} arg={form.arg} onCancel={() => setForm(null)}
             onDone={(r) => {
               setForm(null)
               after(r)

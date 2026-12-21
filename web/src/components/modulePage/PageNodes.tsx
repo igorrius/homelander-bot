@@ -3,10 +3,13 @@ import {
   SimpleGrid, Stack, Table, Tabs, Text, TextInput, Title, Tooltip, UnstyledButton,
 } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { IconChevronDown, IconChevronRight, IconCopy, IconDots, IconPhotoOff, IconPrinter, IconSearch } from '@tabler/icons-react'
+import {
+  IconChevronDown, IconChevronRight, IconCopy, IconDots, IconFileOff, IconFileTypePdf, IconPhoto, IconPhotoOff, IconPrinter, IconSearch,
+} from '@tabler/icons-react'
 import { createContext, createElement, useContext, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageBlock, PageButton, PageCrumb, PageItem, Tone } from '../../api/modulePages'
+import { formatSize } from '../../lib/format'
 import { MiniMarkdown } from './MiniMarkdown'
 import { Block, Buttons, type BlockActions } from './PageBlocks'
 import { pageIcon, toneColor } from './pageKit'
@@ -17,11 +20,14 @@ import { pageIcon, toneColor } from './pageKit'
 type Size = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
 type Link = { page?: string; arg?: string; url?: string }
 /** A picture: src is the address the core gave it (none when the module may not show it); text is an avatar's letters. */
-type Picture = { asset?: number; src?: string; text?: string }
+type Picture = { asset?: number; file?: number; src?: string; text?: string }
+/** A file of the module on a files block, as the core filled it in (none: not available any more). */
+type FileInfo = { id: number; name: string; kind: 'image' | 'pdf'; type: string; size: number; url?: string }
 type Cell = string | { text: string; sub?: string; tone?: Tone; badge?: boolean; icon?: string; weight?: 'normal' | 'bold'; avatar?: Picture }
 
 type NodeItem = Omit<PageItem, 'arg'> & {
   arg?: string; open?: Link; icon?: string; avatar?: Picture; image?: Picture; count?: number; children?: PageNode[]
+  file?: number; fileInfo?: FileInfo
 }
 
 export interface PageNode extends Omit<PageBlock, 'type' | 'rows' | 'columns' | 'items'> {
@@ -453,11 +459,44 @@ export function Node({ n, a }: { n: PageNode; a: NodeActions }): ReactNode {
           ))}
         </SimpleGrid>
       )
+    case 'files':
+      return <FilesNode n={n} />
     case 'empty':
       return <EmptyNode n={n} a={a} />
     default:
       return <Block b={n as PageBlock} a={a} />
   }
+}
+
+/** A files block (#499): the module's photos and PDFs, each opening through a link signed for the viewer. */
+function FilesNode({ n }: { n: PageNode }) {
+  const { t } = useTranslation()
+  return (
+    <Stack gap={6}>
+      {n.title && <Text fw={600}>{n.title}</Text>}
+      {(n.items ?? []).map((it, i) => {
+        const f = it.fileInfo
+        const label = it.text || f?.name
+        if (!f?.url) {
+          return (
+            <Group key={i} gap="xs" wrap="nowrap">
+              <IconBox><IconFileOff size={18} /></IconBox>
+              <Text size="sm" c="dimmed">{label ? `${label} · ` : ''}{t('modulePage.noFile')}</Text>
+            </Group>
+          )
+        }
+        return (
+          <Group key={i} gap="xs" wrap="nowrap">
+            <IconBox>{f.kind === 'pdf' ? <IconFileTypePdf size={18} /> : <IconPhoto size={18} />}</IconBox>
+            <Box style={{ minWidth: 0 }}>
+              <Anchor href={f.url} target="_blank" rel="noreferrer" size="sm" style={{ wordBreak: 'break-word' }}>{label}</Anchor>
+              <Text size="xs" c="dimmed">{it.text && it.text !== f.name ? `${f.name} · ` : ''}{formatSize(f.size)}</Text>
+            </Box>
+          </Group>
+        )
+      })}
+    </Stack>
+  )
 }
 
 function IconBox({ children }: { children: ReactNode }) {

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
 import type { SettingField } from './installedModules'
+import type { FormFileRef } from '../pages/admin/settingsValues'
 
 /**
  * Module pages (docs/superpowers/specs/2026-12-14-module-pages-design.md): pages and forms a module declares in its
@@ -148,6 +149,8 @@ export interface FormView {
   fields: SettingField[]
   /** Module permission key → the people a person field guarded by it may name. */
   people: Record<string, PersonRef[]>
+  /** The files the prefilled values of files fields name, by id. */
+  files?: Record<string, FormFileRef>
 }
 
 export interface FormOpen {
@@ -239,4 +242,22 @@ export interface MiniAppPageOpen {
 /** A bot page shown in full as a Telegram Mini App (/tg/page/<key>): the launch data proves who looks at it. */
 export function miniAppPage<T>(key: string, body: MiniAppPageBody) {
   return api<T>(`/miniapp/pages/${enc(key)}`, { method: 'POST', body: JSON.stringify(body) })
+}
+
+/** Uploads a photo or PDF for a files field of a module's form (#499); its id then goes with the form. */
+export function uploadFormFile(module: string, form: string, field: string, file: File): Promise<FormFileRef> {
+  const body = new FormData()
+  body.set('field', field)
+  body.set('file', file)
+  return api<FormFileRef>(`/me/forms/${enc(module)}/${enc(form)}/files`, { method: 'POST', body })
+}
+
+/** Uploads a file for a form in the bot's Mini App: kind forms (a form key) or pages (a page key, with the form). */
+export function miniAppUpload(kind: 'forms' | 'pages', key: string, initData: string, field: string, file: File, form?: string): Promise<FormFileRef> {
+  const body = new FormData()
+  body.set('initData', initData)
+  if (form) body.set('form', form)
+  body.set('field', field)
+  body.set('file', file)
+  return api<FormFileRef>(`/miniapp/${kind}/${enc(key)}/files`, { method: 'POST', body })
 }

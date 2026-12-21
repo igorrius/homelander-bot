@@ -140,7 +140,8 @@ func indexFolder(dir string) (map[string]string, error) {
 			return err
 		}
 		if !e.IsDir() && (strings.HasPrefix(e.Name(), "homelander-doc-") || strings.HasPrefix(e.Name(), "homelander-pfile-") ||
-			strings.HasPrefix(e.Name(), "homelander-qfile-") || strings.HasPrefix(e.Name(), "homelander-rfile-")) &&
+			strings.HasPrefix(e.Name(), "homelander-qfile-") || strings.HasPrefix(e.Name(), "homelander-rfile-") ||
+			strings.HasPrefix(e.Name(), "homelander-sfile-") || strings.HasPrefix(e.Name(), "homelander-file-")) &&
 			strings.HasSuffix(e.Name(), ".age") {
 			out[e.Name()] = path
 		}

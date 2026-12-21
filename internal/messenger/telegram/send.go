@@ -32,7 +32,12 @@ func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage
 		markup = kb
 	}
 	var msg *gotgbot.Message
-	if m.Image != nil {
+	if m.Document != nil {
+		// A PDF of the file store (#499): a document with a plain caption and the buttons.
+		doc := gotgbot.InputFileByReader(m.Document.Name, bytes.NewReader(m.Document.Data))
+		msg, err = b.api.SendDocument(chatID, doc, &gotgbot.SendDocumentOpts{Caption: m.Text, MessageThreadId: thread, ReplyMarkup: markup,
+			DisableNotification: m.Silent, RequestOpts: &gotgbot.RequestOpts{Timeout: FileTimeout}})
+	} else if m.Image != nil {
 		// The text is a plain caption, like a plain message: no parse mode.
 		photo := gotgbot.InputFileByReader(photoName(m.Image.ContentType), bytes.NewReader(m.Image.Data))
 		msg, err = b.api.SendPhoto(chatID, photo, &gotgbot.SendPhotoOpts{Caption: m.Text, MessageThreadId: thread, ReplyMarkup: markup,
@@ -134,12 +139,17 @@ func (b *Bot) EditMedia(_ context.Context, to domain.Destination, messageID stri
 	if err != nil {
 		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram message id %q: %w", messageID, err)}
 	}
-	if m.Image == nil {
+	kb, _ := keyboard(m)
+	var media gotgbot.InputMedia
+	switch {
+	case m.Document != nil:
+		media = gotgbot.InputMediaDocument{Media: gotgbot.InputFileByReader(m.Document.Name, bytes.NewReader(m.Document.Data)), Caption: m.Text}
+	case m.Image != nil:
+		media = gotgbot.InputMediaPhoto{Media: gotgbot.InputFileByReader(photoName(m.Image.ContentType), bytes.NewReader(m.Image.Data)),
+			Caption: m.Text}
+	default:
 		return &domain.SendError{Kind: domain.SendPermanent, Err: errors.New("a media edit without a picture")}
 	}
-	kb, _ := keyboard(m)
-	media := gotgbot.InputMediaPhoto{Media: gotgbot.InputFileByReader(photoName(m.Image.ContentType), bytes.NewReader(m.Image.Data)),
-		Caption: m.Text}
 	if _, _, err := b.api.EditMessageMedia(media, &gotgbot.EditMessageMediaOpts{ChatId: chatID, MessageId: id, ReplyMarkup: kb,
 		RequestOpts: &gotgbot.RequestOpts{Timeout: b.photoTimeout}}); err != nil {
 		var te *gotgbot.TelegramError

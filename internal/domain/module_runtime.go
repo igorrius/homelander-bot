@@ -48,6 +48,9 @@ type ModuleRuntime struct {
 	Vehicles *VehicleService
 	// Fields serves fields.* (#382); nil: modules cannot.
 	Fields *FieldService
+	// Files is the file store behind form files, page files, files.* and messages with files (#499); nil: modules
+	// have no files.
+	Files *FileService
 	// Bus gets a ModuleTopicEvent for each event on a topic residents may
 	// follow, once the run is saved; nil: none.
 	Bus  *bus.Bus

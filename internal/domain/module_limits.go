@@ -65,6 +65,8 @@ func ModuleLimits() []ModuleLimit {
 		{"msg.send_premise", fmt.Sprintf("≤ %d per event, ≤ %d an hour; in shadow mode the first %d of a run go to the admins", moduleMsgPremisePerRun, moduleMsgPremisePerHour, moduleShadowPerRun)},
 		{"stock.premises", fmt.Sprintf("limit 1–%d (default %d); page with offset", moduleStockMax, moduleStockDefault)},
 		{"people.with_permission", fmt.Sprintf("≤ %d people", peopleMax)},
+		{"Files", fmt.Sprintf("photos (JPEG, PNG, WebP) and PDFs ≤ %s each; a files field takes ≤ %d; a module keeps ≤ %d files and ≤ %s; one person has ≤ %d uploads waiting; an upload no form took is deleted after %s; a message takes ≤ %d files, one file and a text ≤ %d characters go as one message (the text is its caption), otherwise the files go first and the text with the buttons after them; files.list ≤ %d at once",
+			size(MaxDocumentSize), formMaxFiles, moduleFilesMax, size(moduleFilesBytes), filePendingPerPerson, dur(fileOrphanAge), moduleMsgMaxFiles, moduleCaptionMax, moduleFilesPage)},
 		{"Member tags", fmt.Sprintf("≤ %d characters", MemberTagMaxLen)},
 		{"Metrics", fmt.Sprintf("≤ %d names, ≤ %d label sets a name, ≤ %d labels", moduleMetricNames, moduleMetricSeries, moduleMetricLabels)},
 		{"Log", fmt.Sprintf("≤ %d lines a run, ≤ %d characters a line, attributes ≤ %s; the last %d lines or %s are kept", moduleLogLines, moduleLogMessage, size(moduleLogAttrSize), moduleLogKeep, dur(moduleLogMaxAge))},

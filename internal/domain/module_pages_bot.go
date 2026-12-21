@@ -712,6 +712,25 @@ func (r *botPage) walk(blocks []PageBlock, depth int) {
 			if utf8.RuneCountInString(bl.Text) > botPageMaxText/2 {
 				r.rich = true
 			}
+		case "files":
+			if bl.Title != "" {
+				r.lines = append(r.lines, "", "<b>"+esc(bl.Title)+"</b>")
+			}
+			for _, it := range bl.Items {
+				if it.FileInfo == nil {
+					continue
+				}
+				label := it.Text
+				if label == "" {
+					label = it.FileInfo.Name
+				}
+				r.lines = append(r.lines, "📎 "+esc(label))
+				if u := r.b.siteURL(it.FileInfo.URL); u != "" && r.keys < botPageMaxKeys {
+					r.keys++
+					r.rich = true
+					r.add([]LinkButton{{Text: "📎 " + truncateRunes(label, 40), URL: u}})
+				}
+			}
 		case "empty":
 			s := "<i>" + esc(bl.Text) + "</i>"
 			if bl.Title != "" {

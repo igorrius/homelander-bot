@@ -105,6 +105,11 @@
       set: (entity, id, values) => host("fields.set", [entity, id, values]),
       find: (code, value) => host("fields.find", [code, value]),
     },
+    files: {
+      get: (id) => host("files.get", [id]),
+      list: (opts) => host("files.list", [opt(opts)]),
+      delete: (id) => host("files.delete", [id]),
+    },
     http: {
       fetch: (request) => host("http.fetch", [typeof request === "string" ? { url: request } : request]),
       send: (request) => host("http.send", [request]),
