@@ -486,6 +486,11 @@ Read module_guide first and show me the plan.
 - for a "vote now" reminder: `messages.private`, and `msg.dm(id, text)` to each member from
   `people.with_permission("vote")` who has not voted yet. `msg.dm` reaches only holders of the module's own
   permissions, never a plain resident.
+- for an invoice or a scan with the question: a `files` field (`{"key": "docs", "type": "files", "max": 5,
+  "accept": ["image", "pdf"]}`) in the form, a `files` block on the page, and
+  `msg.dm(id, text, {files: d.values.docs, buttons})`. One file with a short text goes as one photo or
+  document with the vote buttons under it; several files go as separate messages, then the text with the
+  buttons. The module keeps a file until it calls `files.delete`.
 
 **The core of the module:**
 

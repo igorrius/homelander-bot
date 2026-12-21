@@ -83,6 +83,8 @@ type ModuleFormView struct {
 	Fields []ModuleSettingField `json:"fields"`
 	// People are the choices of each person field, by the permission it names.
 	People map[string][]PersonRef `json:"people"`
+	// Files are the files the prefilled values of files fields name, by id (#499).
+	Files map[string]FileRef `json:"files,omitempty"`
 }
 
 // PersonRef is a person by id and name, as a module or a person picker sees them.
@@ -254,19 +256,23 @@ func (r *ModuleRuntime) OpenPage(ctx context.Context, code, page, arg string, us
 	if err := json.Unmarshal(out, &c); err != nil {
 		return ModulePageContent{}, err
 	}
-	r.pictures(ctx, m, &c)
+	r.pictures(ctx, m, &c, userID)
 	return c, nil
 }
 
 // pictures gives every picture of a page an address the viewer can load, when the module may read an item that
 // refers to it (its own data or what its manifest reads, of a module that is on); any other picture is left out
 // (no address) and shows as an empty frame.
-func (r *ModuleRuntime) pictures(ctx context.Context, m InstalledModule, c *ModulePageContent) {
+func (r *ModuleRuntime) pictures(ctx context.Context, m InstalledModule, c *ModulePageContent, viewer int64) {
+	r.pageFiles(ctx, m, c, viewer)
 	if r.Data == nil {
 		return
 	}
 	allowed := map[int64]bool{}
 	for _, img := range PageImages(c) {
+		if img.Asset == 0 {
+			continue
+		}
 		ok, seen := allowed[img.Asset]
 		if !seen {
 			ok = r.pictureAllowed(ctx, m, img.Asset)
@@ -299,7 +305,7 @@ func (r *ModuleRuntime) pictureAllowed(ctx context.Context, m InstalledModule, a
 func PageImages(c *ModulePageContent) []*PageImage {
 	var out []*PageImage
 	add := func(img *PageImage) {
-		if img != nil && img.Asset > 0 {
+		if img != nil && (img.Asset > 0 || img.File > 0) {
 			out = append(out, img)
 		}
 	}
@@ -386,6 +392,7 @@ func (r *ModuleRuntime) FormFor(ctx context.Context, code, form string, userID i
 			prefill = p
 		}
 	}
+	view.Files = r.formFiles(ctx, m.Code, f.Fields, prefill, userID)
 	return view, prefill, nil
 }
 
@@ -427,6 +434,10 @@ func (r *ModuleRuntime) SubmitForm(ctx context.Context, code, form, arg string, 
 	if err == nil {
 		err = r.checkPeople(ctx, m, f.Fields, norm)
 	}
+	var take []int64
+	if err == nil {
+		take, err = r.checkFormFiles(ctx, m.Code, f.Fields, norm, userID)
+	}
 	var verr *ValidationError
 	if errors.As(err, &verr) {
 		return ModulePageReply{OK: false, Errors: verr.Fields}, nil
@@ -445,6 +456,13 @@ func (r *ModuleRuntime) SubmitForm(ctx context.Context, code, form, arg string, 
 	reply, err := r.runReply(ctx, m, ModuleEventForm+form, payload, f.Fields)
 	if err != nil {
 		return ModulePageReply{}, err
+	}
+	if reply.OK && reply.Error == "" && len(take) > 0 {
+		// The module took the form: its uploads are its files now; refused, they wait for the next try (a day).
+		if err := r.Files.Attach(ctx, take); err != nil {
+			return ModulePageReply{}, err
+		}
+		details["files"] = len(take)
 	}
 	details["result"] = replyResult(reply)
 	return reply, r.auditPage(ctx, ActModuleForm, code, userID, details)

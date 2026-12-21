@@ -34,6 +34,8 @@ type ModuleSettingField struct {
 	Fields []ModuleSettingField `json:"fields,omitempty"`
 	// Permission names, for a person field, the module permission whose holders it offers.
 	Permission string `json:"permission,omitempty"`
+	// Accept narrows, for a files field, the kinds of files it takes: image, pdf (none: both).
+	Accept []string `json:"accept,omitempty"`
 }
 
 // ModuleOption is a choice of a select or multiselect setting.
@@ -84,7 +86,13 @@ const (
 	// SettingPerson is one of the people who hold the module permission Permission; the module gets their user id. It
 	// needs the manifest's people.read.
 	SettingPerson = "person"
+	// SettingFiles is photos and PDFs the person uploads (forms only, #499): the module gets the ids of its files in the
+	// file store. Max caps how many (default and at most formMaxFiles); Accept narrows the kinds.
+	SettingFiles = "files"
 )
+
+// formMaxFiles is the most files one files field takes.
+const formMaxFiles = 10
 
 var (
 	settingTypes = []string{SettingText, SettingTextarea, SettingLocalizedText, SettingNumber, SettingBool, SettingSelect,
@@ -126,7 +134,22 @@ func checkSettingFields(v validation, prefix string, fields []ModuleSettingField
 		}
 		checkLocalized(v, p+".label", f.Label, 200, true)
 		checkLocalized(v, p+".help", f.Help, 1000, false)
-		if (f.Min != nil || f.Max != nil) && f.Type != SettingNumber && f.Type != SettingList {
+		if f.Type == SettingFiles {
+			if f.Min != nil || (f.Max != nil && (*f.Max < 1 || *f.Max > formMaxFiles || *f.Max != float64(int(*f.Max)))) {
+				v.add(p+".max", "invalid")
+			}
+			for _, k := range f.Accept {
+				if !slices.Contains(FileKinds, k) {
+					v.add(p+".accept", "invalid")
+				}
+			}
+			if len(f.Default) > 0 {
+				v.add(p+".default", "invalid")
+			}
+		} else if len(f.Accept) > 0 {
+			v.add(p+".accept", "invalid")
+		}
+		if (f.Min != nil || f.Max != nil) && f.Type != SettingNumber && f.Type != SettingList && f.Type != SettingFiles {
 			v.add(p+".min", "invalid")
 		}
 		if f.Min != nil && f.Max != nil && *f.Min > *f.Max {
@@ -396,6 +419,8 @@ func (f ModuleSettingField) value(raw json.RawMessage) (json.RawMessage, string)
 		}
 		b, _ := json.Marshal(p)
 		return b, ""
+	case SettingFiles:
+		return f.filesValue(norm)
 	case SettingLabels:
 		var ids []int64
 		if json.Unmarshal(norm, &ids) != nil || len(ids) > 50 {
@@ -586,4 +611,42 @@ func (s ModuleSettingsSchema) withSecrets(raw, saved json.RawMessage) json.RawMe
 	}
 	b, _ := json.Marshal(in)
 	return b
+}
+
+// filesValue checks a files field's value: distinct file ids, at most Max of them.
+func (f ModuleSettingField) filesValue(norm json.RawMessage) (json.RawMessage, string) {
+	var ids []int64
+	if json.Unmarshal(norm, &ids) != nil {
+		return nil, "invalid"
+	}
+	limit := formMaxFiles
+	if f.Max != nil {
+		limit = int(*f.Max)
+	}
+	out := []int64{}
+	for _, id := range ids {
+		if id <= 0 {
+			return nil, "invalid"
+		}
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	if len(out) > limit {
+		return nil, "too_many"
+	}
+	if len(out) == 0 && f.Required {
+		return nil, "required"
+	}
+	b, _ := json.Marshal(out)
+	return b, ""
+}
+
+// fileFields walks fields (forms have no files in lists), calling fn for each files field.
+func fileFields(fields []ModuleSettingField, fn func(f ModuleSettingField)) {
+	for _, f := range fields {
+		if f.Type == SettingFiles {
+			fn(f)
+		}
+	}
 }

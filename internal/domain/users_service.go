@@ -54,6 +54,8 @@ type Repos struct {
 	Questionnaires QuestionnaireRepo
 	// QuestionnaireFiles are the photos and files of questionnaire answers.
 	QuestionnaireFiles QFileRepo
+	// Files is the core's one file store (#499): photos and PDFs by their owner (modules first).
+	Files FileRepo
 	// Property is the property module's owners, records and documents.
 	Property PropertyRepo
 	// Projects are the projects module's projects, stages and teams.

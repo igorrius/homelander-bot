@@ -13,7 +13,7 @@ import (
 // ActModulePersonMessage is the audit action of msg.dm: a module wrote privately to one holder of its permissions.
 const ActModulePersonMessage = "module.person_message"
 
-// msgDM is msg.dm(user, text, {buttons?, silent?}): a private message to one person who holds one of the module's
+// msgDM is msg.dm(user, text, {buttons?, silent?, files?}): a private message to one person who holds one of the module's
 // own permissions through a role (people.with_permission, people.get or a person setting name them). Anyone else is
 // refused: a module never writes to a resident it picked by id, because nobody gave it a purpose for that. Needs
 // messages.private and people.read. Returns {queued, shadow, ref}.
@@ -32,6 +32,10 @@ func (run *moduleRun) msgDM(ctx context.Context, args []json.RawMessage) (json.R
 		return nil, modrt.Refuse("invalid", "msg.dm takes a person id")
 	}
 	text, opts, kb, err := run.privateText(args, 1)
+	if err != nil {
+		return nil, err
+	}
+	files, err := run.messageFiles(ctx, opts.Files)
 	if err != nil {
 		return nil, err
 	}
@@ -70,21 +74,22 @@ func (run *moduleRun) msgDM(ctx context.Context, args []json.RawMessage) (json.R
 	}
 	m := OutMessage{Text: text, Keyboard: kb, Silent: opts.Silent}
 	if run.mod.Shadow {
+		m.Text += filesNote(files)
 		ids, err := run.shadowPrivate(ctx, "bot.modules.shadowPerson", moduleNameOf(u), m)
 		if err != nil {
 			return nil, err
 		}
 		return ok(map[string]any{"queued": false, "shadow": true, "ref": msgRef(ids)})
 	}
-	mid, err := n.SendToUserID(ctx, u.ID, m, ModuleOrigin(run.mod.Code))
+	ids, err := run.sendWithFiles(ctx, u.ID, m, files)
 	if err != nil {
 		return nil, err
 	}
-	if mid == 0 {
+	if len(ids) == 0 {
 		run.log("info", "this person does not get messages from the bot: nothing sent", map[string]any{"user": id})
 		return ok(map[string]any{"queued": false, "shadow": false, "ref": ""})
 	}
-	return ok(map[string]any{"queued": true, "shadow": false, "ref": msgRef([]int64{mid})})
+	return ok(map[string]any{"queued": true, "shadow": false, "ref": msgRef(ids)})
 }
 
 // holdsOwnPermission is whether u is among the people.with_permission holders of one of the module's own

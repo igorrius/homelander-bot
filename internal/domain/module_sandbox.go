@@ -48,6 +48,8 @@ type ModuleTestScenario struct {
 	// HTTP answers the module's http.fetch requests by URL prefix. A GET
 	// without one goes out for real; other methods need one.
 	HTTP []ModuleTestHTTP `json:"http,omitempty"`
+	// Files are files the module keeps for the test (#499): what files.get, files.list and messages with files see.
+	Files []ModuleTestFile `json:"files,omitempty"`
 }
 
 // ModuleTestResult is what a draft would have done: its runs, the writes and
@@ -125,8 +127,9 @@ type moduleTest struct {
 	kinds   map[string]bool            // metric name → counter
 	series  map[string]map[string]bool // metric name → label sets
 	http    []ModuleTestHTTP
-	evHTTP  []ModuleTestHTTP // the current event's own answers, tried first
-	refs    int              // refs msg.send gave so far
+	evHTTP  []ModuleTestHTTP     // the current event's own answers, tried first
+	refs    int                  // refs msg.send gave so far
+	files   map[int64]StoredFile // the files the scenario says the module keeps
 }
 
 type moduleTestKV struct {
@@ -139,7 +142,7 @@ type moduleTestKV struct {
 var moduleTestWrites = map[string]bool{"data.set": true, "table.upsert": true, "table.delete": true, "kv.set": true, "bus.publish": true,
 	"msg.send": true, "msg.send_premise": true, "msg.reply": true, "msg.delete": true, "msg.edit": true, "msg.pin": true, "msg.unpin": true, "msg.delete_group": true,
 	"chat.approve": true, "chat.decline": true, "chat.invite": true, "chat.remove": true, "msg.tag_members": true, "msg.tag_user": true, "vehicles.call": true, "http.fetch": true, "http.send": true,
-	"pages.badge": true}
+	"pages.badge": true, "files.delete": true}
 
 func moduleTestReplayed(call string) bool {
 	return call == "data.set" || call == "table.upsert" || call == "table.delete"
@@ -257,6 +260,10 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 	if err != nil {
 		return ModuleTestResult{}, err
 	}
+	files, err := testFiles(sc.Files)
+	if err != nil {
+		return ModuleTestResult{}, &ValidationError{Fields: map[string]string{"files": err.Error()}}
+	}
 	start := r.Now().UTC().Truncate(time.Second)
 	if sc.Start != nil {
 		start = sc.Start.UTC()
@@ -274,7 +281,8 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 	}
 	mod := InstalledModule{Code: d.Code, Version: d.Version, Manifest: d.Manifest, Source: d.Source, Enabled: true,
 		Settings: settings, InstalledAt: start, UpdatedAt: start, Shadow: shadow, ShadowLabels: shadowLabels}
-	test := &moduleTest{kv: map[string]moduleTestKV{}, kinds: map[string]bool{}, series: map[string]map[string]bool{}, http: sc.HTTP}
+	test := &moduleTest{kv: map[string]moduleTestKV{}, kinds: map[string]bool{}, series: map[string]map[string]bool{}, http: sc.HTTP,
+		files: files}
 	secrets := d.Manifest.Settings.Secrets(settings)
 
 	var cur atomic.Pointer[moduleRun]

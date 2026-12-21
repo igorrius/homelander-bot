@@ -72,6 +72,9 @@ func FileQueues(r domain.Repos) []FileQueue {
 	if r.Signatures != nil {
 		out = append(out, FileQueue{Queue: r.Signatures, Name: domain.SignFileBackupName})
 	}
+	if r.Files != nil {
+		out = append(out, FileQueue{Queue: r.Files, Name: domain.FileBackupName})
+	}
 	return out
 }
 

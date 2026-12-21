@@ -92,7 +92,8 @@ var modPageNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,23}$`)
 // the module (secrets, chats, data keys, schedules).
 var formFieldTypes = []string{SettingText, SettingTextarea, SettingLocalizedText, SettingNumber, SettingBool,
 	SettingSelect, SettingMultiselect, SettingTime, SettingTimeRange, SettingTemplate, SettingLabel, SettingLabels,
-	SettingHouse, SettingEntrance, SettingDate, SettingColor, SettingPeriod, SettingList, SettingDatetime, SettingPerson}
+	SettingHouse, SettingEntrance, SettingDate, SettingColor, SettingPeriod, SettingList, SettingDatetime, SettingPerson,
+	SettingFiles}
 
 // ModulePage is a page a module offers.
 type ModulePage struct {
@@ -360,9 +361,11 @@ type PageLink struct {
 // PageImage is a picture of the community's data space by its asset id; the core checks the module may read it and
 // fills Src with an address the viewer can load. Text is an avatar's letters when there is no picture.
 type PageImage struct {
-	Asset int64  `json:"asset,omitempty"`
-	Src   string `json:"src,omitempty"`
-	Text  string `json:"text,omitempty"`
+	Asset int64 `json:"asset,omitempty"`
+	// File is a photo among the module's own files (#499), instead of an asset.
+	File int64  `json:"file,omitempty"`
+	Src  string `json:"src,omitempty"`
+	Text string `json:"text,omitempty"`
 }
 
 // PageCrumb is one step of a page's crumbs: a label, and the page it opens (none for the page itself).
@@ -397,6 +400,10 @@ type PageItem struct {
 	// Avatar is a list entry's picture or letters; Image is a gallery's picture.
 	Avatar *PageImage `json:"avatar,omitempty"`
 	Image  *PageImage `json:"image,omitempty"`
+	// File is a file of the module, an entry of a files block (#499); FileInfo is filled by the core: its name, kind,
+	// size and a link for the viewer (none when it is not the module's file any more).
+	File     int64    `json:"file,omitempty"`
+	FileInfo *FileRef `json:"fileInfo,omitempty"`
 	// Count is a tab's number; Children the tab's own blocks (tabs switched without asking the module).
 	Count    *int        `json:"count,omitempty"`
 	Children []PageBlock `json:"children,omitempty"`
@@ -557,7 +564,7 @@ type ModulePageReply struct {
 var (
 	pageBlockTypes = []string{"heading", "text", "notice", "stats", "fields", "table", "cards", "progress", "timeline",
 		"chart", "tabs", "buttons", "pager", "form", "divider",
-		"section", "card", "grid", "row", "split", "list", "badge", "image", "gallery", "document", "empty"}
+		"section", "card", "grid", "row", "split", "list", "badge", "image", "gallery", "document", "empty", "files"}
 	pageSizes = []string{"", "xs", "sm", "md", "lg", "xl"}
 	// pageTokenTypes say which blocks take each style token.
 	pageTokenTypes = map[string][]string{
@@ -714,18 +721,21 @@ func validPageURL(u string) bool {
 func (c *pageCheck) image(at string, img *PageImage, required bool) {
 	if img == nil {
 		if required {
-			c.bad(at, "is required: {asset: <id of a picture in the data space>}")
+			c.bad(at, "is required: {asset: <id of a picture in the data space>} or {file: <id of a photo of the module>}")
 		}
 		return
 	}
 	if img.Src != "" {
-		c.bad(at+".src", "is filled by the core: give asset")
+		c.bad(at+".src", "is filled by the core: give asset or file")
 	}
-	if img.Asset < 0 || img.Asset == 0 && required {
+	if img.File < 0 || img.File > 0 && img.Asset != 0 {
+		c.bad(at+".file", "is the id of a photo among the module's files, instead of asset")
+	}
+	if img.Asset < 0 || img.Asset == 0 && img.File == 0 && required {
 		c.bad(at+".asset", "is the id of a picture in the data space")
 	}
 	c.text(at+".text", img.Text, 3, false)
-	if img.Asset > 0 {
+	if img.Asset > 0 || img.File > 0 {
 		c.images = append(c.images, img)
 	}
 }
@@ -965,6 +975,21 @@ func (c *pageCheck) block(at string, b *PageBlock, depth int) {
 	case "document":
 		c.text(at+".title", b.Title, pageMaxLine, false)
 		c.text(at+".text", b.Text, pageMaxDocument, true)
+	case "files":
+		c.text(at+".title", b.Title, pageMaxLine, false)
+		if len(b.Items) == 0 || len(b.Items) > 30 {
+			c.bad(at+".items", "1 to 30 files: {file: <id of a file of the module>, text?}")
+		}
+		for i := range b.Items {
+			p := at + ".items." + strconv.Itoa(i)
+			if b.Items[i].File <= 0 {
+				c.bad(p+".file", "is the id of a file of the module (a files field's value)")
+			}
+			if b.Items[i].FileInfo != nil {
+				c.bad(p+".fileInfo", "is filled by the core: give file")
+			}
+			c.text(p+".text", b.Items[i].Text, pageMaxLine, false)
+		}
 	case "empty":
 		c.text(at+".text", b.Text, pageMaxLine, true)
 		c.text(at+".title", b.Title, pageMaxLine, false)

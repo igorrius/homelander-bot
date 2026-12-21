@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // SetPenaltyStatsCap changes how many rows penalties.stats keeps and returns
 // a function that puts the limit back.
@@ -38,3 +41,6 @@ func ParseDayForTest(s string, today time.Time) (string, bool) { return parseTyp
 
 // MenuBackoff exposes menuBackoff to the tests.
 var MenuBackoff = menuBackoff
+
+// LoadOutboxFile loads the file a queued message carries, as the worker does at send time.
+func LoadOutboxFile(ctx context.Context, w *OutboxWorker, m *OutMessage) error { return w.loadImage(ctx, m) }

@@ -2,10 +2,10 @@ import { Alert, Button, Group, Loader, Stack } from '@mantine/core'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { pickText } from '../../api/installedModules'
-import { type FormOpen, type PageReply, type PageSurface, useOpenForm, useSubmitForm } from '../../api/modulePages'
+import { type FormOpen, type PageReply, type PageSurface, uploadFormFile, useOpenForm, useSubmitForm } from '../../api/modulePages'
 import { errorText } from '../../lib/errors'
 import { FieldInput } from '../../pages/admin/ModuleSettingsForm'
-import { initial, payload, PeopleContext, type Values } from '../../pages/admin/settingsValues'
+import { FormFilesContext, type FormFileRef, initial, payload, PeopleContext, type Values } from '../../pages/admin/settingsValues'
 import { formErrors } from './pageKit'
 
 export interface ModuleFormBodyProps {
@@ -16,16 +16,19 @@ export interface ModuleFormBodyProps {
   failure?: string | null
   onSubmit(values: Values): void
   onCancel?(): void
+  /** Uploads a file for a files field (none: the form can't take files here). */
+  upload?(field: string, file: File): Promise<FormFileRef>
 }
 
 /** A module's form: its fields drawn like settings, the answer's errors at their fields. */
-export function ModuleFormBody({ open, pending, reply, failure, onSubmit, onCancel }: ModuleFormBodyProps) {
+export function ModuleFormBody({ open, pending, reply, failure, onSubmit, onCancel, upload }: ModuleFormBodyProps) {
   const { t, i18n } = useTranslation()
   const fields = open.form.fields
   const [values, setValues] = useState<Values>(() => initial(fields, open.values ?? {}))
   const errs = formErrors(t, reply?.errors)
   const message = failure ?? (reply && !reply.ok && reply.text ? reply.text : null)
   return (
+    <FormFilesContext.Provider value={{ upload, known: open.form.files ?? {} }}>
     <PeopleContext.Provider value={open.form.people ?? {}}>
       <form
         onSubmit={(e) => {
@@ -46,6 +49,7 @@ export function ModuleFormBody({ open, pending, reply, failure, onSubmit, onCanc
         </Stack>
       </form>
     </PeopleContext.Provider>
+    </FormFilesContext.Provider>
   )
 }
 
@@ -80,6 +84,7 @@ export function ModuleForm({ module, form, values, arg, surface, record, onDone,
       : reply?.error ? t('errors.page_failed') : null
   return (
     <ModuleFormBody key={key} open={opener.data} pending={submit.isPending} reply={reply} failure={failure} onCancel={onCancel}
+      upload={(field, file) => uploadFormFile(module, form, field, file)}
       onSubmit={(v) => submit.mutate({ module, form, values: v, arg, surface, record, lang: i18n.language }, {
         onSuccess: (r) => {
           setReply(r)

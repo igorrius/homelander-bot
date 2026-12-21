@@ -26,7 +26,7 @@ export interface InstalledModule {
 export type SettingType =
   | 'text' | 'textarea' | 'localized_text' | 'number' | 'bool' | 'select' | 'multiselect' | 'time' | 'time_range'
   | 'schedule' | 'template' | 'secret' | 'destination' | 'label' | 'labels' | 'data_key' | 'house' | 'entrance'
-  | 'date' | 'color' | 'period' | 'list' | 'datetime' | 'person'
+  | 'date' | 'color' | 'period' | 'list' | 'datetime' | 'person' | 'files'
 
 /** One field of a module's settings schema. */
 export interface SettingField {
@@ -44,6 +44,8 @@ export interface SettingField {
   fields?: SettingField[]
   /** A person field: the module permission whose holders may be chosen. */
   permission?: string
+  /** A files field (forms only): the kinds it takes, image and pdf (none: both); max caps how many. */
+  accept?: ('image' | 'pdf')[]
 }
 
 export interface ModuleManifest {

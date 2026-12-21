@@ -284,7 +284,16 @@ func restoredDocuments(ctx context.Context, dbPath string) ([]domain.Document, e
 		return docs, err
 	}
 	rfiles, err := sqlite.Requests{DB: sqlite.DB{DB: db}}.AllFiles(ctx)
-	return append(docs, rfiles...), err
+	if err != nil {
+		return nil, err
+	}
+	docs = append(docs, rfiles...)
+	// And the one file store (#499): modules' files first.
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'files'`).Scan(&n); err != nil || n == 0 {
+		return docs, err
+	}
+	files, err = sqlite.Files{DB: sqlite.DB{DB: db}}.AllFiles(ctx)
+	return append(docs, files...), err
 }
 
 // afterRestore brings back from S3 the documents of the restored database that are missing on the volume, or

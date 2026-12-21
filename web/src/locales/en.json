@@ -3870,6 +3870,10 @@
         "identity_refuse": "Refused a signer's certificate",
         "identity_forget": "Forgot a person's confirmed certificate",
         "copy": "Opened the copy with stamps (with the signers' tax numbers)"
+      },
+      "file": {
+        "viewed": "File opened",
+        "deleted": "File deleted"
       }
     }
   },
@@ -4982,7 +4986,15 @@
     "copied": "Copied",
     "print": "Print",
     "more": "More",
-    "noPicture": "Picture unavailable"
+    "noPicture": "Picture unavailable",
+    "attach": "Attach files",
+    "attachHint": "{{kinds}}, up to {{max}}, 10 MB each",
+    "kind": {
+      "image": "photos",
+      "pdf": "PDF"
+    },
+    "noUpload": "Files can't be added here.",
+    "noFile": "file not available"
   },
   "requests": {
     "someone": "Someone",
