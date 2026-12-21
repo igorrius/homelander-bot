@@ -16,7 +16,8 @@ type Users struct{ DB DB }
 var _ domain.UserRepo = Users{}
 
 const userColumns = `id, phone, first_name, last_name, locale, is_mcp, status, source,
-	approved_by, approved_at, activated_at, created_at, updated_at, erase_requested_at, erased_at, moved_out_at, rejected_at, application_note`
+	approved_by, approved_at, activated_at, created_at, updated_at, erase_requested_at, erased_at, moved_out_at, rejected_at, application_note,
+	merged_into, merged_at`
 
 // userSelect is the select list of a user, the users row aliased u: its columns, then its roles and residency
 // (userAccess).
@@ -39,12 +40,12 @@ func (r Users) Create(ctx context.Context, u *domain.User) error {
 		t := now()
 		res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO users (phone, first_name, last_name, locale,
 			is_mcp, status, source, approved_by, approved_at, activated_at, created_at, updated_at, search_text,
-			erase_requested_at, erased_at, moved_out_at, rejected_at, application_note)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			erase_requested_at, erased_at, moved_out_at, rejected_at, application_note, merged_into, merged_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsMCP), u.Status, u.Source,
 			nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(t), fmtTime(t), searchText(u),
 			fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt),
-			fmtTimePtr(u.RejectedAt), u.ApplicationNote)
+			fmtTimePtr(u.RejectedAt), u.ApplicationNote, nullInt(u.MergedInto), fmtTimePtr(u.MergedAt))
 		if err != nil {
 			return mapErr(err)
 		}
@@ -71,11 +72,11 @@ func (r Users) Update(ctx context.Context, u *domain.User) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE users SET phone = ?, first_name = ?, last_name = ?, locale = ?,
 		is_mcp = ?, status = ?, source = ?, approved_by = ?, approved_at = ?, activated_at = ?,
 		updated_at = ?, search_text = ?, erase_requested_at = ?, erased_at = ?, moved_out_at = ?,
-		rejected_at = ?, application_note = ? WHERE id = ?`,
+		rejected_at = ?, application_note = ?, merged_into = ?, merged_at = ? WHERE id = ?`,
 		u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsMCP), u.Status, u.Source,
 		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(u.UpdatedAt), searchText(u),
 		fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt),
-		fmtTimePtr(u.RejectedAt), u.ApplicationNote, u.ID)
+		fmtTimePtr(u.RejectedAt), u.ApplicationNote, nullInt(u.MergedInto), fmtTimePtr(u.MergedAt), u.ID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -97,13 +98,15 @@ type userRow struct {
 	createdAt, updatedAt  string
 	eraseAsked, erased    sql.NullString
 	movedOut, rejected    sql.NullString
+	mergedInto            sql.NullInt64
+	mergedAt              sql.NullString
 }
 
 func (r *userRow) dest() []any {
 	u := r.u
 	return append([]any{&u.ID, &u.Phone, &u.FirstName, &u.LastName, &u.Locale, &r.mcp, &u.Status, &u.Source,
 		&r.approvedBy, &r.approvedAt, &r.activated, &r.createdAt, &r.updatedAt, &r.eraseAsked, &r.erased, &r.movedOut,
-		&r.rejected, &u.ApplicationNote}, r.access.dest()...)
+		&r.rejected, &u.ApplicationNote, &r.mergedInto, &r.mergedAt}, r.access.dest()...)
 }
 
 func (r *userRow) finish() error {
@@ -114,6 +117,7 @@ func (r *userRow) finish() error {
 	u.CreatedAt, u.UpdatedAt = parseTime(r.createdAt), parseTime(r.updatedAt)
 	u.EraseRequestedAt, u.ErasedAt = parseTimePtr(r.eraseAsked), parseTimePtr(r.erased)
 	u.MovedOutAt, u.RejectedAt = parseTimePtr(r.movedOut), parseTimePtr(r.rejected)
+	u.MergedInto, u.MergedAt = intPtr(r.mergedInto), parseTimePtr(r.mergedAt)
 	return r.access.fill(u)
 }
 
@@ -217,7 +221,7 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 		where = append(where, `erase_requested_at IS NOT NULL AND erased_at IS NULL`)
 	}
 	if f.Erased != nil {
-		where = append(where, negated(`erased_at IS NOT NULL`, *f.Erased))
+		where = append(where, negated(`(erased_at IS NOT NULL OR merged_into IS NOT NULL)`, *f.Erased))
 	}
 	cond := strings.Join(where, " AND ")
 	q := r.DB.Q(ctx)
@@ -278,10 +282,11 @@ func negated(cond string, yes bool) string {
 	return `NOT ` + cond
 }
 
-// CountByStatus counts the users in status s whose data was not erased: the admin list hides those by default.
+// CountByStatus counts the users in status s whose account was not erased or merged away: the admin list hides those
+// by default.
 func (r Users) CountByStatus(ctx context.Context, s domain.UserStatus) (int, error) {
 	var n int
-	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM users WHERE status = ? AND erased_at IS NULL`, s).Scan(&n)
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM users WHERE status = ? AND erased_at IS NULL AND merged_into IS NULL`, s).Scan(&n)
 	return n, err
 }
 

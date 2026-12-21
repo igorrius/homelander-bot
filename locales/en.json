@@ -1182,6 +1182,7 @@
       "role_save": "change the role «{{.role}}» (permissions to add: {{.added}}, to remove: {{.removed}})",
       "role_delete": "delete the role «{{.role}}»",
       "role_assign": "give the role «{{.role}}» to {{.phone}}",
+      "person_merge": "merge the account with {{.from}} into the account with {{.into}}",
       "requests_process_publish": "publish version {{.version}} of the requests process \"{{.process}}\" (open requests moved: {{.moved}})"
     },
     "visibility": {

@@ -166,7 +166,10 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   through `ModuleRuntime.Admitters` (`domain.ChatAdmitter`, the Telegram `Bot`); `chat.invite` makes a one-person
   link for 7 days and queues the core's own private message with it; `UserService` and `AuthService` publish the core
   events `user.activated`, after an admin changes a person's residencies `user.premises_changed` (#336) and, when
-  an account is disabled, marked moved out or erased (`UserService.MoveOut`, `Erase`, #394), `user.deactivated` through
+  an account is disabled, marked moved out or erased (`UserService.MoveOut`, `Erase`, #394), `user.deactivated`, and when a
+  duplicate account is merged into another (`UserService.Merge`, #497: `Users.MergeRecords` moves the person's rows,
+  `TestMergeCoversUserColumns` makes every new column that names a user take a side; the preview is the same merge in
+  `DB.DryRun`, a rolled-back savepoint) `user.merged` through
   `OnCoreEvent` (with `storage.AfterCommitCtx`: a hook that writes must not use the spent transaction's ctx);
   `chat.remove` (manifest `members.remove`, #394) takes a non-staff person out of a group through the admitter when it
   is also a `domain.ChatRemover` (Telegram `Bot.Kick`: a ban lifted at once), audited `module.member_removed`; an

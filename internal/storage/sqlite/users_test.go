@@ -270,6 +270,9 @@ func TestUserListErased(t *testing.T) {
 	at := time.Now().UTC()
 	kept := mkUser(t, users, "+380500000001", "A", "A", func(u *domain.User) { u.Status = domain.StatusDisabled })
 	gone := mkUser(t, users, "#2", "", "", func(u *domain.User) { u.Status = domain.StatusDisabled; u.ErasedAt = &at })
+	merged := mkUser(t, users, "#3", "M", "M", func(u *domain.User) {
+		u.Status, u.MergedInto, u.MergedAt = domain.StatusDisabled, &kept.ID, &at
+	})
 	ids := func(f domain.UserFilter) []int64 {
 		t.Helper()
 		us, total, err := users.List(ctx, f)
@@ -283,14 +286,18 @@ func TestUserListErased(t *testing.T) {
 		return out
 	}
 	no, yes := false, true
-	if got := ids(domain.UserFilter{}); len(got) != 2 {
-		t.Errorf("no filter = %v, want both", got)
+	if got := ids(domain.UserFilter{}); len(got) != 3 {
+		t.Errorf("no filter = %v, want all three", got)
 	}
 	if got := ids(domain.UserFilter{Erased: &no}); len(got) != 1 || got[0] != kept.ID {
 		t.Errorf("Erased=false = %v, want [%d]", got, kept.ID)
 	}
-	if got := ids(domain.UserFilter{Erased: &yes}); len(got) != 1 || got[0] != gone.ID {
-		t.Errorf("Erased=true = %v, want [%d]", got, gone.ID)
+	if got := ids(domain.UserFilter{Erased: &yes}); len(got) != 2 || !slices.Contains(got, gone.ID) || !slices.Contains(got, merged.ID) {
+		t.Errorf("Erased=true = %v, want [%d %d]", got, gone.ID, merged.ID)
+	}
+	// The search hides them too.
+	if got := ids(domain.UserFilter{Query: "m", Erased: &no}); len(got) != 0 {
+		t.Errorf("search found a merged account: %v", got)
 	}
 	if n, err := users.CountByStatus(ctx, domain.StatusDisabled); err != nil || n != 1 {
 		t.Errorf("CountByStatus(disabled) = %d, %v, want 1", n, err)

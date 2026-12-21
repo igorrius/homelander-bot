@@ -47,9 +47,12 @@ func adminRoutes(h handlerCtx) map[string]adminRoute {
 		"POST /api/v1/admin/users/{id}/move-out": {manage, h.moveOut},
 		// Erasing a person's data is people.erase; the queue of erasure requests (and turning one down) is the
 		// privacy area's.
-		"POST /api/v1/admin/users/{id}/erase":                  {domain.PermPeopleErase, h.userAction(h.api.Users.Erase)},
-		"POST /api/v1/admin/users/{id}/erase/decline":          {domain.PermPrivacyManage, h.userAction(h.api.Users.DeclineErase)},
-		"GET /api/v1/admin/users/erase-requests":               {domain.PermPrivacyManage, h.eraseRequests},
+		"POST /api/v1/admin/users/{id}/erase":         {domain.PermPeopleErase, h.userAction(h.api.Users.Erase)},
+		"POST /api/v1/admin/users/{id}/erase/decline": {domain.PermPrivacyManage, h.userAction(h.api.Users.DeclineErase)},
+		"GET /api/v1/admin/users/erase-requests":      {domain.PermPrivacyManage, h.eraseRequests},
+		// Merging a duplicate account into another (#497) is people.erase too: it closes an account for good.
+		"GET /api/v1/admin/users/{id}/merge":                   {domain.PermPeopleErase, h.mergePreview},
+		"POST /api/v1/admin/users/{id}/merge":                  {domain.PermPeopleErase, h.mergeUser},
 		"DELETE /api/v1/admin/users/{id}/channels/{channelId}": {manage, h.unlink},
 		"DELETE /api/v1/admin/users/{id}/mcp-grants/{grantId}": {domain.PermIntegrationsManage, h.revokeGrant},
 		"PATCH /api/v1/admin/users/{id}/mcp-grants/{grantId}":  {domain.PermIntegrationsManage, h.setGrantScopes},
@@ -355,7 +358,8 @@ func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 			v["status"] = "invalid"
 		}
 	}
-	// The people whose data was erased are hidden unless asked for: erased=include shows them too, erased=only them.
+	// The accounts kept only for the history (data erased, or merged into another) are hidden from the list and its
+	// search unless asked for: erased=include shows them too, erased=only them.
 	switch q.Get("erased") {
 	case "":
 		no := false

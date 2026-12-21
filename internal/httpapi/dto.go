@@ -58,6 +58,9 @@ type userDTO struct {
 	MovedOutAt *time.Time `json:"movedOutAt,omitempty"`
 	// RejectedAt: the person's last application was rejected (#407); on a pending one, they were turned down before.
 	RejectedAt *time.Time `json:"rejectedAt,omitempty"`
+	// MergedInto: this duplicate account was merged into that one at MergedAt (#497, admin cards only).
+	MergedInto *int64     `json:"mergedInto,omitempty"`
+	MergedAt   *time.Time `json:"mergedAt,omitempty"`
 	// ApplicationNote: what the person wrote in the form's "additional information" (admin cards only, #407).
 	ApplicationNote string         `json:"applicationNote,omitempty"`
 	Residencies     []residencyDTO `json:"residencies"`
@@ -241,6 +244,7 @@ func (n *namer) toAdminUser(u domain.User, rs []domain.Residency, hasTelegram bo
 	d.CreatedAt, d.ApprovedAt, d.ActivatedAt = &u.CreatedAt, u.ApprovedAt, u.ActivatedAt
 	d.EraseRequestedAt, d.ErasedAt, d.MovedOutAt = u.EraseRequestedAt, u.ErasedAt, u.MovedOutAt
 	d.RejectedAt, d.ApplicationNote = u.RejectedAt, u.ApplicationNote
+	d.MergedInto, d.MergedAt = u.MergedInto, u.MergedAt
 	return d
 }
 

@@ -170,6 +170,7 @@ export function UsersPage() {
                         <Group gap={4}>
                           <StatusBadge status={u.status} />
                           {u.erasedAt && <Badge variant="light" color="gray">{t('admin.users.erased')}</Badge>}
+                          {u.mergedInto && <Badge variant="light" color="gray">{t('admin.users.merged')}</Badge>}
                         </Group>
                       </Table.Td>
                       <Table.Td>

@@ -93,6 +93,8 @@ type Repos struct {
 	Menus MenuQueueRepo
 	// PageKeys are what the keys under module pages in the bot do (module pages); nil: pages are not in the bot.
 	PageKeys PageKeyRepo
+	// Merger moves a person's records between accounts (#497); nil: no merging.
+	Merger UserMerger
 	// PersonNotes are the staff notes about people (people.notes); nil: none are kept.
 	PersonNotes PersonNoteRepo
 	// OwnerTaxIDs are owners' taxpayer numbers (property.sensitive).
@@ -1023,7 +1025,8 @@ func (s *UserService) Enable(ctx context.Context, id int64, actor Actor) error {
 		if err := s.guardTarget(ctx, actor, u); err != nil {
 			return err
 		}
-		if u.Status != StatusDisabled || u.ErasedAt != nil {
+		// An erased or merged account (#497) stays closed for good.
+		if u.Status != StatusDisabled || u.ErasedAt != nil || u.MergedInto != nil {
 			return ErrConflict
 		}
 		if err := s.roleService().StripAll(ctx, u, actor, StripLegacyDisabled); err != nil {

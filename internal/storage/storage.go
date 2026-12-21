@@ -12,6 +12,12 @@ type TxRunner interface {
 	InTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
+// DryRunner runs fn in a transaction that is always rolled back, also inside an outer transaction (whose own
+// writes stay): to tell what a change would do by doing it. What fn gives to AfterCommit never runs.
+type DryRunner interface {
+	DryRun(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
 type hooksKey struct{}
 
 type commitHooks struct {

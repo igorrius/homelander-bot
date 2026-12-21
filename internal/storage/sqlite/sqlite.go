@@ -136,6 +136,36 @@ func (d DB) InTx(ctx context.Context, fn func(ctx context.Context) error) (err e
 	return nil
 }
 
+var _ storage.DryRunner = DB{}
+
+// DryRun runs fn in a transaction that is always rolled back, a savepoint when ctx is already in one: nothing fn
+// writes is kept, and nothing it gives to AfterCommit ever runs. It returns fn's error.
+func (d DB) DryRun(ctx context.Context, fn func(ctx context.Context) error) (err error) {
+	// Hooks of their own, never run: an outer transaction's commit must not run what the dry run queued.
+	hooked, _ := storage.WithCommitHooks(ctx)
+	if tx, ok := ctx.Value(txKey{}).(*sql.Tx); ok {
+		if _, err := tx.ExecContext(ctx, `SAVEPOINT dry_run`); err != nil {
+			return fmt.Errorf("dry run: %w", err)
+		}
+		defer func() {
+			_, rerr := tx.ExecContext(ctx, `ROLLBACK TO dry_run`)
+			if _, xerr := tx.ExecContext(ctx, `RELEASE dry_run`); rerr == nil {
+				rerr = xerr
+			}
+			if err == nil && rerr != nil {
+				err = fmt.Errorf("dry run: %w", rerr)
+			}
+		}()
+		return fn(hooked)
+	}
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	return fn(context.WithValue(hooked, txKey{}, tx))
+}
+
 // Q returns the transaction stored in ctx by InTx, else the database.
 func (d DB) Q(ctx context.Context) Querier {
 	if tx, ok := ctx.Value(txKey{}).(*sql.Tx); ok {

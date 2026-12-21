@@ -63,6 +63,10 @@ type User struct {
 	// RejectedAt is when the person's last application was rejected (#407). It stays while they apply again, so the
 	// admins see they were turned down before, and is cleared when an application of theirs is approved.
 	RejectedAt *time.Time
+	// MergedInto is the account this one was merged into (#497), and MergedAt when: a duplicate is closed for good and
+	// keeps only its history; everything else moved to MergedInto.
+	MergedInto *int64
+	MergedAt   *time.Time
 	// ApplicationNote is what the person wrote in the form's optional "additional information" field (#407).
 	ApplicationNote string
 }
@@ -98,8 +102,8 @@ type UserFilter struct {
 	Permission Permission
 	// EraseRequested keeps the people who asked to have their data erased and are not erased yet.
 	EraseRequested bool
-	// Erased: nil keeps everyone, false the people whose data was not erased, true only the erased (#394) — the
-	// admin list hides the empty shells an erasure leaves.
+	// Erased: nil keeps everyone, false the accounts kept only for the history left out (data erased, #394, or merged
+	// into another, #497), true only those: the admin list and its search hide them unless asked.
 	Erased *bool
 	// NewestFirst orders by creation time, newest first, instead of by name.
 	NewestFirst bool

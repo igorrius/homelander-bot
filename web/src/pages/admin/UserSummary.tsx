@@ -14,6 +14,7 @@ import { adminRoleKey, can, canAll, coversRoles, holdsRole, roleName, useCan } f
 import { StatusBadge } from './StatusBadge'
 import { RejectApplicationButton } from './RejectApplicationButton'
 import { EraseBlock, MoveOutButton } from './UserLeave'
+import { MergeButton, MergedNote } from './UserMerge'
 
 /** A small copy-to-clipboard icon button. */
 export function Copy({ value, label }: { value: string; label: string }) {
@@ -261,16 +262,20 @@ export function UserControls({ card }: { card: UserCard }) {
               {t('admin.user.activate')}
             </ConfirmButton>
           )}
-          {mayManage && user.status === 'disabled' && !user.erasedAt && (
+          {mayManage && user.status === 'disabled' && !user.erasedAt && !user.mergedInto && (
             <Button loading={busy} onClick={() => run('enable')}>
               {t('admin.user.enable')}
             </Button>
           )}
-          {mayManage && !firstAdmin && !user.erasedAt && !user.movedOutAt && user.status !== 'pending_approval' && user.status !== 'rejected' && (
+          {mayManage && !firstAdmin && !user.erasedAt && !user.mergedInto && !user.movedOutAt && user.status !== 'pending_approval' && user.status !== 'rejected' && (
             <MoveOutButton card={card} disabled={busy} />
           )}
         </Group>}
+        <MergedNote card={card} />
         {!locked && !firstAdmin && <EraseBlock card={card} canErase={can(me, 'people.erase')} canDecline={can(me, 'privacy.manage')} />}
+        {!locked && !firstAdmin && can(me, 'people.erase') && !user.erasedAt && !user.mergedInto && (
+          <Group><MergeButton card={card} disabled={busy} /></Group>
+        )}
         {firstAdmin && (
           <Text size="xs" c="dimmed">
             {t('admin.user.firstAdminLocked')}

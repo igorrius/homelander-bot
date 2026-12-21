@@ -227,8 +227,9 @@
       "telegram": "Telegram",
       "linked": "Telegram linked",
       "empty": "No users found.",
-      "showErased": "Show erased",
+      "showErased": "Show erased and merged",
       "erased": "Erased",
+      "merged": "Merged",
       "tabs": {
         "all": "All",
         "invitations": "Invitations"
@@ -397,7 +398,52 @@
       "addRole": "Add role",
       "addRoleHint": "Choose a role",
       "removeRole": "Take the role {{role}}",
-      "removeRoleConfirm": "Take the role “{{role}}” from {{name}}? They will be logged out at once."
+      "removeRoleConfirm": "Take the role “{{role}}” from {{name}}? They will be logged out at once.",
+      "merge": {
+        "button": "Merge with…",
+        "title": "Merge {{name}} with another account",
+        "text": "This account is a duplicate: the person registered twice. Pick the account to keep. Everything the person has moves there; the kept account keeps its own phone and Telegram, and this one is closed for good.",
+        "pick": "The account to keep",
+        "same": "Pick another account, not this one.",
+        "noUndo": "A merge can't be undone.",
+        "confirm": "Merge",
+        "done": "Accounts merged",
+        "from": "Closed (the duplicate)",
+        "into": "Kept",
+        "moves": "What moves",
+        "nothing": "Nothing to move.",
+        "phoneNote": "The duplicate's number {{phone}} is kept in the audit log.",
+        "note": "The staff note is added to the kept account's note",
+        "noteKept": "The staff note is too long to add: it stays with the duplicate",
+        "mergedAt": "This account was merged into another on {{at}}. It is kept only for the history.",
+        "openKept": "Open account #{{id}}",
+        "channel": {
+          "moved": "The duplicate's {{kind}} moves to the kept account",
+          "unlinked": "The duplicate's {{kind}} is unlinked: the kept account has its own"
+        },
+        "move": {
+          "residencies": "Premises they live in: {{count}}",
+          "residenciesKept": "Premises the kept account already has (the duplicate's stay in its history): {{count}}",
+          "roles": "Roles: {{count}}",
+          "rolesKept": "Roles the kept account already holds: {{count}}",
+          "labels": "Labels: {{count}}",
+          "owners": "Owner cards: {{count}}",
+          "poas": "Powers of attorney: {{count}}",
+          "vehicles": "Cars: {{count}}",
+          "vehiclesKept": "Cars with a plate the kept account already has (they stay with the duplicate): {{count}}",
+          "requests": "Requests: {{count}}",
+          "requestFollows": "Followed requests: {{count}}",
+          "requestAssigned": "Requests assigned to them: {{count}}",
+          "projectTeam": "Project teams: {{count}}",
+          "fieldValues": "Field values: {{count}}",
+          "fieldValuesKept": "Field values the kept account already has (they stay with the duplicate): {{count}}",
+          "signIdentity": "Confirmed qualified signature",
+          "ballots": "Votes in open polls: {{count}}",
+          "ballotsDropped": "Second votes in open polls, taken out (the kept account voted too): {{count}}",
+          "responses": "Answers in open questionnaires: {{count}}",
+          "responsesDropped": "Second answers in open questionnaires, taken out: {{count}}"
+        }
+      }
     },
     "audit": {
       "empty": "No entries.",
@@ -2528,6 +2574,10 @@
         "publish": "It opens for answers: the announcement goes to its labels and everyone who has to answer gets an invitation from the bot. Check the questions on its Preview tab first.",
         "close": "It stops taking answers now. Those in it are told; with the summary on, they can see it.",
         "cancel": "It stops taking answers now, and those in it are told it was cancelled, with the reason. The answers stay for admins."
+      },
+      "merge": {
+        "phones": "Merge the account with {{from}} into the account with {{into}}.",
+        "nobody": "These numbers don't belong to two accounts that can be merged now. Reject the proposal."
       }
     },
     "installed": {
@@ -3461,7 +3511,8 @@
         "erase_cancelled": "Erase request taken back",
         "erase_declined": "Erase request declined",
         "note_changed": "Staff note changed",
-        "erased": "Data erased"
+        "erased": "Data erased",
+        "merged": "Merged with another account"
       },
       "channel": {
         "linked": "Messenger linked",

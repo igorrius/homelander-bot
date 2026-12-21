@@ -128,6 +128,8 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
   updates happens at once);
 - adding permissions to a role someone holds, or that an open invitation or a pending `role_assign` names
   (`role_save`), deleting a role someone holds (`role_delete`) and giving a role to a person (`role_assign`), see [Roles](#roles-scope);
+- merging a person's duplicate account into the one to keep, by two phones (`person_merge`, needs `personal`; see
+  [Merging duplicate accounts](guide/people.md#merge));
 - showing a data item to more people: `admins` → `residents` → `public` (through
   `data_set_visibility` or `data_set_value`). Making an item visible to fewer people, creating items
   and changing values and rows still happen at once. When `data_set_value` changes a value and widens
@@ -287,6 +289,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `requests_category_save`, `requests_urgency_save` | create, change or archive a request category (its team, how new requests are handed out, a label to post them to, whether residents may file) or an urgency level; needs `settings` |
 | `requests_guide`, `requests_process_get`, `requests_process_validate`, `requests_process_save` | how a request process is built (steps, moves, fields, conditions, approvals), read a process with its draft and versions, check a graph, save a draft; saving needs `settings` |
 | `requests_project_list`, `requests_project_link`, `requests_project_unlink`, `requests_project_create` | [requests done in a project](guide/requests.md#projects): list the projects requests can move into or a project's requests, move requests (by number) into a project or a stage, take one out, make a draft project of requests; needs `personal` |
+| `person_merge` | propose to [merge a duplicate account](guide/people.md#merge) into the one to keep, by the two phones the admin gives; always a proposal, the answer never names the people; needs `personal` |
 | `requests_process_publish` | publish a process draft as a new version, optionally moving open requests with a step mapping: a [proposal](#proposals); needs `settings` |
 | `label_list`, `label_save`, `label_delete` | read [labels](guide/chats.md#labels) with the chats and topics they hang on, create and rename them; deleting one is a [proposal](#proposals). Labels with `status_id` are [kept by the system per residency status](guide/chats.md#labels-by-residency-status): they cannot be renamed or deleted |
 | `notifications_save` | choose who gets one kind of the system's notices (new applications, withdrawn consents, module problems): nobody, every admin, or some labels |

@@ -120,7 +120,7 @@ func (s *UserService) MoveOut(ctx context.Context, id int64, in MoveOutInput, ac
 		if err := s.guardTarget(ctx, actor, u); err != nil {
 			return err
 		}
-		if u.ErasedAt != nil {
+		if u.ErasedAt != nil || u.MergedInto != nil {
 			return ErrConflict
 		}
 		if err := s.mayStripRoles(ctx, actor, u); err != nil {

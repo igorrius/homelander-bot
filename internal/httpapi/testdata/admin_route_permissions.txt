@@ -166,6 +166,7 @@ GET /api/v1/admin/users → people.view
 GET /api/v1/admin/users/erase-requests → privacy.manage
 GET /api/v1/admin/users/{id} → people.view
 GET /api/v1/admin/users/{id}/consents → privacy.manage
+GET /api/v1/admin/users/{id}/merge → people.erase
 GET /api/v1/admin/users/{id}/note → people.notes
 GET /api/v1/admin/users/{id}/penalties → penalties.manage
 GET /api/v1/admin/vehicle-calls → vehicles.manage
@@ -322,6 +323,7 @@ POST /api/v1/admin/users/{id}/disable → people.manage
 POST /api/v1/admin/users/{id}/enable → people.manage
 POST /api/v1/admin/users/{id}/erase → people.erase
 POST /api/v1/admin/users/{id}/erase/decline → privacy.manage
+POST /api/v1/admin/users/{id}/merge → people.erase
 POST /api/v1/admin/users/{id}/move-out → people.manage
 POST /api/v1/admin/users/{id}/reject → applications.review
 POST /api/v1/admin/users/{id}/residencies → people.manage
