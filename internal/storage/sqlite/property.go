@@ -474,12 +474,13 @@ func (r Property) PendingCount(ctx context.Context) (int, error) {
 
 // --- documents
 
-const documentSelect = `SELECT d.id, d.premise_id, d.kind, d.file_name, d.content_type, d.size, d.sha256, d.stored_name, d.uploaded_by,
-	d.uploaded_at, d.deleted_by, d.deleted_at, d.delete_reason, d.backup_name, d.backup_dest, d.backup_error, d.backed_up_at,
-	d.backup_attempts, d.next_backup_at,
+// documentSelect joins Property's documents to the file store, which keeps what a file is (#499).
+const documentSelect = `SELECT d.id, d.file_id, d.premise_id, d.kind, f.file_name, f.content_type, f.size, f.sha256, f.stored_name,
+	f.uploaded_by, f.uploaded_at, d.deleted_by, f.deleted_at, d.delete_reason, f.backup_name, f.backup_dest, f.backup_error,
+	f.backed_up_at, f.backup_attempts, f.next_backup_at,
 	(SELECT group_concat(ownership_id) FROM property_document_links WHERE document_id = d.id AND ownership_id IS NOT NULL),
 	(SELECT group_concat(poa_id) FROM property_document_links WHERE document_id = d.id AND poa_id IS NOT NULL)
-	FROM property_documents d`
+	FROM property_documents d JOIN files f ON f.id = d.file_id`
 
 func scanDocument(s scanner) (domain.Document, error) {
 	var (
@@ -488,8 +489,8 @@ func scanDocument(s scanner) (domain.Document, error) {
 		upAt                            string
 		delAt, backedAt, nextAt, oi, pi sql.NullString
 	)
-	if err := s.Scan(&d.ID, &d.PremiseID, &d.Kind, &d.FileName, &d.ContentType, &d.Size, &d.SHA256, &d.StoredName, &upBy, &upAt,
-		&delBy, &delAt, &d.DeleteReason, &d.BackupName, &d.BackupDest, &d.BackupError, &backedAt, &d.BackupAttempts, &nextAt,
+	if err := s.Scan(&d.ID, &d.FileID, &d.PremiseID, &d.Kind, &d.FileName, &d.ContentType, &d.Size, &d.SHA256, &d.StoredName, &upBy,
+		&upAt, &delBy, &delAt, &d.DeleteReason, &d.BackupName, &d.BackupDest, &d.BackupError, &backedAt, &d.BackupAttempts, &nextAt,
 		&oi, &pi); err != nil {
 		return d, mapErr(err)
 	}
@@ -516,24 +517,15 @@ func (r Property) documents(ctx context.Context, q string, args ...any) ([]domai
 	return out, rows.Err()
 }
 
-// CreateDocument inserts a document's row (its file is written by the store).
+// CreateDocument ties d.FileID, a file of the file store, to a premise as a document and sets d.ID.
 func (r Property) CreateDocument(ctx context.Context, d *domain.Document) error {
-	if d.UploadedAt.IsZero() {
-		d.UploadedAt = now()
-	}
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO property_documents (premise_id, kind, file_name, content_type, size, sha256,
-		stored_name, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, d.PremiseID, d.Kind, d.FileName, d.ContentType, d.Size,
-		d.SHA256, d.StoredName, nullInt(d.UploadedBy), fmtTime(d.UploadedAt))
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO property_documents (premise_id, kind, file_id) VALUES (?, ?, ?)`,
+		d.PremiseID, d.Kind, d.FileID)
 	if err != nil {
 		return mapErr(err)
 	}
 	d.ID, err = res.LastInsertId()
 	return err
-}
-
-// SetStoredName records the document's file name in the store.
-func (r Property) SetStoredName(ctx context.Context, id int64, name string) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE property_documents SET stored_name = ? WHERE id = ?`, name, id))
 }
 
 // Document returns a document or domain.ErrNotFound.
@@ -543,7 +535,7 @@ func (r Property) Document(ctx context.Context, id int64) (domain.Document, erro
 
 // DocumentsByPremise returns a premise's documents, newest first, deleted ones too.
 func (r Property) DocumentsByPremise(ctx context.Context, premiseID int64) ([]domain.Document, error) {
-	return r.documents(ctx, documentSelect+` WHERE d.premise_id = ? ORDER BY d.deleted_at IS NOT NULL, d.uploaded_at DESC, d.id DESC`, premiseID)
+	return r.documents(ctx, documentSelect+` WHERE d.premise_id = ? ORDER BY f.deleted_at IS NOT NULL, f.uploaded_at DESC, d.id DESC`, premiseID)
 }
 
 // Link ties a document to a record; linking twice is a no-op.
@@ -560,45 +552,14 @@ func (r Property) Unlink(ctx context.Context, docID int64, ownershipID, poaID *i
 	return err
 }
 
-// MarkDocumentDeleted keeps the fact of a deleted document: who, when and why.
+// MarkDocumentDeleted keeps the fact of a deleted document: who and why; the file store marks its file deleted.
 func (r Property) MarkDocumentDeleted(ctx context.Context, id int64, by *int64, at time.Time, reason string) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE property_documents SET deleted_by = ?, deleted_at = ?, delete_reason = ?,
-		next_backup_at = NULL WHERE id = ? AND deleted_at IS NULL`, nullInt(by), fmtTime(at), reason, id))
-}
-
-// AllDocuments returns every document that is not deleted, oldest first.
-func (r Property) AllDocuments(ctx context.Context) ([]domain.Document, error) {
-	return r.documents(ctx, documentSelect+` WHERE d.deleted_at IS NULL ORDER BY d.id`)
-}
-
-// PendingBackups returns documents waiting for their backup whose next try is due.
-func (r Property) PendingBackups(ctx context.Context, at time.Time, limit int) ([]domain.Document, error) {
-	return r.documents(ctx, documentSelect+` WHERE d.backed_up_at IS NULL AND d.deleted_at IS NULL AND d.stored_name <> ''
-		AND (d.next_backup_at IS NULL OR d.next_backup_at <= ?) ORDER BY d.id LIMIT ?`, fmtTime(at), limit)
-}
-
-// BackupDone records a document's backup copy.
-func (r Property) BackupDone(ctx context.Context, id int64, dest, name string, at time.Time) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE property_documents SET backup_dest = ?, backup_name = ?, backed_up_at = ?,
-		backup_error = '', next_backup_at = NULL WHERE id = ?`, dest, name, fmtTime(at), id))
-}
-
-// BackupFailed records why a document is not backed up yet and when to try again.
-func (r Property) BackupFailed(ctx context.Context, id int64, msg string, next time.Time, counts bool) error {
-	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE property_documents SET backup_error = ?, next_backup_at = ?,
-		backup_attempts = backup_attempts + ? WHERE id = ?`, msg, fmtTime(next), boolInt(counts), id))
-}
-
-// BackupStats counts the documents and their backups.
-func (r Property) BackupStats(ctx context.Context) (domain.DocumentBackupStats, error) {
-	var s domain.DocumentBackupStats
-	var last sql.NullString
-	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*), count(backed_up_at), count(*) - count(backed_up_at),
-		(SELECT backup_error FROM property_documents WHERE deleted_at IS NULL AND backed_up_at IS NULL AND backup_error <> ''
-			ORDER BY id DESC LIMIT 1)
-		FROM property_documents WHERE deleted_at IS NULL`).Scan(&s.Total, &s.BackedUp, &s.Waiting, &last)
-	s.LastError = last.String
-	return s, err
+	if err := affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE files SET deleted_at = ?, next_backup_at = NULL
+		WHERE id = (SELECT file_id FROM property_documents WHERE id = ?) AND deleted_at IS NULL`, fmtTime(at), id)); err != nil {
+		return err
+	}
+	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE property_documents SET deleted_by = ?, delete_reason = ? WHERE id = ?`,
+		nullInt(by), reason, id))
 }
 
 // PremiseStates sums up premises' ownership on day: verified when every held record is verified, pending when one

@@ -253,47 +253,12 @@ func restoredDocuments(ctx context.Context, dbPath string) ([]domain.Document, e
 		return nil, err
 	}
 	defer func() { _ = db.Close() }()
-	var n int
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'property_documents'`).Scan(&n); err != nil || n == 0 {
+	// A database from an older version gets the migrations the server would give it on start, so every private file
+	// is in the one file store (#499) and keeps the name it was backed up under.
+	if err := sqlite.Migrate(ctx, db, sqlite.Migrations); err != nil {
 		return nil, err
 	}
-	docs, err := sqlite.Property{DB: sqlite.DB{DB: db}}.AllDocuments(ctx)
-	if err != nil {
-		return nil, err
-	}
-	// The projects' files (receipts, closing photos) are in the same folder and backed up the same way.
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'project_files'`).Scan(&n); err != nil || n == 0 {
-		return docs, err
-	}
-	files, err := sqlite.Expenses{DB: sqlite.DB{DB: db}}.AllFiles(ctx)
-	if err != nil {
-		return nil, err
-	}
-	docs = append(docs, files...)
-	// And the photos and files of questionnaire answers.
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'questionnaire_files'`).Scan(&n); err != nil || n == 0 {
-		return docs, err
-	}
-	qfiles, err := sqlite.QuestionnaireFiles{DB: sqlite.DB{DB: db}}.AllFiles(ctx)
-	if err != nil {
-		return nil, err
-	}
-	docs = append(docs, qfiles...)
-	// And the photos and files of requests.
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'request_files'`).Scan(&n); err != nil || n == 0 {
-		return docs, err
-	}
-	rfiles, err := sqlite.Requests{DB: sqlite.DB{DB: db}}.AllFiles(ctx)
-	if err != nil {
-		return nil, err
-	}
-	docs = append(docs, rfiles...)
-	// And the one file store (#499): modules' files first.
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'files'`).Scan(&n); err != nil || n == 0 {
-		return docs, err
-	}
-	files, err = sqlite.Files{DB: sqlite.DB{DB: db}}.AllFiles(ctx)
-	return append(docs, files...), err
+	return sqlite.Files{DB: sqlite.DB{DB: db}}.AllFiles(ctx)
 }
 
 // afterRestore brings back from S3 the documents of the restored database that are missing on the volume, or

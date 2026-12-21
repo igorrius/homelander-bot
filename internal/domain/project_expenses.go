@@ -2,8 +2,6 @@ package domain
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -122,20 +120,24 @@ func (s *ProjectService) putFiles(ctx context.Context, p Project, expenseID, sta
 	}
 	out := []ProjectFile{}
 	for _, cf := range files {
-		sum := sha256.Sum256(cf.data)
-		f := ProjectFile{ProjectID: p.ID, ExpenseID: expenseID, StageID: stageID, FileName: cf.name, ContentType: cf.contentType,
-			Size: int64(len(cf.data)), SHA256: hex.EncodeToString(sum[:]), UploadedBy: a.UserID, UploadedAt: s.Now()}
+		var by int64
+		if a.UserID != nil {
+			by = *a.UserID
+		}
+		sf := newFile(FileOwnerProject, by, cf.name, cf.contentType, cf.data, s.Now(), true)
+		err := putFile(ctx, s.R.Files, s.Store, &sf, cf.data)
+		if sf.StoredName != "" {
+			*written = append(*written, sf.StoredName)
+		}
+		if err != nil {
+			return nil, err
+		}
+		f := ProjectFile{FileID: sf.ID, ProjectID: p.ID, ExpenseID: expenseID, StageID: stageID, FileName: sf.FileName,
+			ContentType: sf.ContentType, Size: sf.Size, SHA256: sf.SHA256, StoredName: sf.StoredName, UploadedBy: sf.UploadedBy,
+			UploadedAt: sf.UploadedAt}
 		if err := s.R.Expenses.CreateFile(ctx, &f); err != nil {
 			return nil, err
 		}
-		f.StoredName = StoredProjectFileName(f)
-		if err := s.R.Expenses.SetFileStoredName(ctx, f.ID, f.StoredName); err != nil {
-			return nil, err
-		}
-		if err := s.Store.Put(f.StoredName, cf.data); err != nil {
-			return nil, err
-		}
-		*written = append(*written, f.StoredName)
 		if err := s.audit(ctx, a, ActProjectFileAdded, p.ID, fileDetails(f)); err != nil {
 			return nil, err
 		}

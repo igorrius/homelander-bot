@@ -2,11 +2,8 @@ package domain
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"io"
-	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -547,27 +544,22 @@ func (s *RequestService) Upload(ctx context.Context, u User, in UploadFile) (Req
 	if err := v.err(); err != nil {
 		return RequestFile{}, err
 	}
-	sum := sha256.Sum256(in.Data)
-	f := RequestFile{FileName: name, ContentType: contentType, Size: int64(len(in.Data)), SHA256: hex.EncodeToString(sum[:]),
-		UploadedBy: &u.ID, UploadedAt: s.Now()}
+	var f RequestFile
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		if err := s.R.Requests.CreateFile(ctx, &f); err != nil {
+		sf := newFile(FileOwnerRequest, u.ID, name, contentType, in.Data, s.Now(), false)
+		err := putFile(ctx, s.R.Files, s.Store, &sf, in.Data)
+		f = RequestFile{FileID: sf.ID, FileName: sf.FileName, ContentType: sf.ContentType, Size: sf.Size, SHA256: sf.SHA256,
+			StoredName: sf.StoredName, UploadedBy: sf.UploadedBy, UploadedAt: sf.UploadedAt}
+		if err != nil {
 			return err
 		}
-		f.StoredName = StoredRequestFileName(f)
-		if err := s.R.Requests.SetFileStoredName(ctx, f.ID, f.StoredName); err != nil {
-			return err
-		}
-		return s.Store.Put(f.StoredName, in.Data)
+		return s.R.Requests.CreateFile(ctx, &f)
 	})
 	if err != nil {
 		if f.StoredName != "" {
 			_ = s.Store.Remove(f.StoredName)
 		}
 		return RequestFile{}, err
-	}
-	if s.FileAdded != nil {
-		s.FileAdded()
 	}
 	return f, nil
 }
@@ -577,7 +569,7 @@ func (s *RequestService) OpenFile(ctx context.Context, u User, requestID int64, 
 	if err := s.Modules.Require(ctx, RequestsCode); err != nil {
 		return RequestFile{}, nil, err
 	}
-	if s.Store == nil || !strings.HasPrefix(name, "r") {
+	if s.Store == nil || (!strings.HasPrefix(name, "r") && !strings.HasPrefix(name, "f")) {
 		return RequestFile{}, nil, ErrNotFound
 	}
 	f, err := s.R.Requests.FileByName(ctx, name)
@@ -612,24 +604,6 @@ func (s *RequestService) OpenFile(ctx context.Context, u User, requestID int64, 
 	return f, rc, err
 }
 
-// CleanUploads deletes the uploads no entry took within a day; it returns how many went.
-func (s *RequestService) CleanUploads(ctx context.Context) (int, error) {
-	if s.Store == nil {
-		return 0, nil
-	}
-	fs, err := s.R.Requests.OrphanFiles(ctx, s.Now().Add(-requestOrphanFileAge))
-	if err != nil {
-		return 0, err
-	}
-	for _, f := range fs {
-		if err := s.R.Requests.MarkFileDeleted(ctx, f.ID, s.Now()); err != nil {
-			return 0, err
-		}
-		_ = s.Store.Remove(f.StoredName)
-	}
-	return len(fs), nil
-}
-
 // EraseAuthor removes what an erased person wrote: their entries' texts and files go, the lines stay.
 func (s *RequestService) EraseAuthor(ctx context.Context, userID int64) error {
 	names, err := s.R.Requests.EraseAuthor(ctx, userID, s.Now())
@@ -643,24 +617,6 @@ func (s *RequestService) EraseAuthor(ctx context.Context, userID int64) error {
 		}
 	})
 	return nil
-}
-
-// RunRequestUploadsCleaner deletes, every hour until ctx ends, the uploads no request entry took.
-func RunRequestUploadsCleaner(ctx context.Context, s *RequestService, log *slog.Logger) {
-	t := time.NewTicker(time.Hour)
-	defer t.Stop()
-	for {
-		if n, err := s.CleanUploads(ctx); err != nil {
-			log.Warn("requests: uploads not cleaned", "err", err)
-		} else if n > 0 {
-			log.Info("requests: unused uploads deleted", "count", n)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
 }
 
 // takeEdge is the edge a team member takes a new request by: the first leaving the start node that asks for an

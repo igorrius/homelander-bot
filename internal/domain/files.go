@@ -14,8 +14,9 @@ import (
 	"time"
 )
 
-// The core's one file store (#499): photos and PDFs of every feature, each named by its owner ("module:<code>" first;
-// the older kinds of files move here later). A file is uploaded first and attached when what takes it is saved; an
+// The core's one file store (#499): photos and PDFs of every feature, each named by its owner: "module:<code>" for a
+// module's files, the feature for the core's own ("property", "project", "questionnaire", "request", "sign"; those
+// kinds' tables only tie a file to its record). A file is uploaded first and attached when what takes it is saved; an
 // upload nothing attached within a day is deleted. An attached file lives until its owner deletes it. The bytes are in
 // the document store (DOCUMENTS_DIR, encrypted when DOCUMENTS_KEY is on) and backed up once, encrypted, like the
 // other documents. People open a file through a link the core signs for them (FileURL); each view is journaled.
@@ -24,6 +25,15 @@ import (
 const (
 	ActFileViewed  = "file.viewed"
 	ActFileDeleted = "file.deleted"
+)
+
+// Owners of the core's own files.
+const (
+	FileOwnerProperty      = "property"
+	FileOwnerProject       = "project"
+	FileOwnerQuestionnaire = "questionnaire"
+	FileOwnerRequest       = "request"
+	FileOwnerSign          = "sign"
 )
 
 const (
@@ -65,7 +75,7 @@ type StoredFile struct {
 }
 
 // Ext is the file extension of the file's type.
-func (f StoredFile) Ext() string { return documentExt[f.ContentType] }
+func (f StoredFile) Ext() string { return Document{ContentType: f.ContentType}.Ext() }
 
 // Kind is image or pdf.
 func (f StoredFile) Kind() string {
@@ -175,22 +185,9 @@ func (s *FileService) Upload(ctx context.Context, owner string, userID int64, in
 			return StoredFile{}, &ValidationError{Fields: map[string]string{"file": "quota"}}
 		}
 	}
-	sum := sha256.Sum256(in.Data)
-	by := userID
-	f := StoredFile{Owner: owner, FileName: name, ContentType: contentType, Size: int64(len(in.Data)),
-		SHA256: hex.EncodeToString(sum[:]), UploadedAt: s.Now()}
-	if by > 0 {
-		f.UploadedBy = &by
-	}
+	f := newFile(owner, userID, name, contentType, in.Data, s.Now(), false)
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		if err := s.R.Files.CreateFile(ctx, &f); err != nil {
-			return err
-		}
-		f.StoredName = StoredFileName(f)
-		if err := s.R.Files.SetFileStoredName(ctx, f.ID, f.StoredName); err != nil {
-			return err
-		}
-		return s.Store.Put(f.StoredName, in.Data)
+		return putFile(ctx, s.R.Files, s.Store, &f, in.Data)
 	})
 	if err != nil {
 		if f.StoredName != "" {
@@ -199,6 +196,33 @@ func (s *FileService) Upload(ctx context.Context, owner string, userID int64, in
 		return StoredFile{}, err
 	}
 	return f, nil
+}
+
+// newFile describes a checked upload of owner by a person (0: nobody known), attached now or not.
+func newFile(owner string, userID int64, name, contentType string, data []byte, at time.Time, attached bool) StoredFile {
+	sum := sha256.Sum256(data)
+	f := StoredFile{Owner: owner, FileName: name, ContentType: contentType, Size: int64(len(data)),
+		SHA256: hex.EncodeToString(sum[:]), UploadedAt: at}
+	if userID > 0 {
+		f.UploadedBy = &userID
+	}
+	if attached {
+		f.AttachedAt = &at
+	}
+	return f
+}
+
+// putFile records f in the file store, names it f<id>-… and writes its bytes: the one way a file gets into the store.
+// Call it in a transaction; when it fails after naming the file, the caller removes f.StoredName.
+func putFile(ctx context.Context, r FileRepo, store DocumentStore, f *StoredFile, data []byte) error {
+	if err := r.CreateFile(ctx, f); err != nil {
+		return err
+	}
+	f.StoredName = StoredFileName(*f)
+	if err := r.SetFileStoredName(ctx, f.ID, f.StoredName); err != nil {
+		return err
+	}
+	return store.Put(f.StoredName, data)
 }
 
 // Live returns a live file of owner; ErrNotFound for any other.

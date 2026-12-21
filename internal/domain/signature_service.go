@@ -220,16 +220,19 @@ func (s *SignatureService) Create(ctx context.Context, in SignDocInput, a Actor)
 	return s.View(ctx, d.ID)
 }
 
+// storeFile puts f's bytes in the file store and ties them to document docID.
 func (s *SignatureService) storeFile(ctx context.Context, f *SignFile, docID int64, data []byte) error {
-	f.DocumentID = docID
-	if err := s.R.Signatures.CreateFile(ctx, f); err != nil {
+	var by int64
+	if f.UploadedBy != nil {
+		by = *f.UploadedBy
+	}
+	sf := newFile(FileOwnerSign, by, f.FileName, f.ContentType, data, f.UploadedAt, true)
+	err := putFile(ctx, s.R.Files, s.Store, &sf, data)
+	f.FileID, f.DocumentID, f.StoredName = sf.ID, docID, sf.StoredName
+	if err != nil {
 		return err
 	}
-	f.StoredName = StoredSignFileName(*f)
-	if err := s.R.Signatures.SetFileStoredName(ctx, f.ID, f.StoredName); err != nil {
-		return err
-	}
-	return s.Store.Put(f.StoredName, data)
+	return s.R.Signatures.CreateFile(ctx, f)
 }
 
 func (s *SignatureService) fileAdded() {

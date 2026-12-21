@@ -474,7 +474,8 @@ func TestDeleteOnlyDocumentOfVerified(t *testing.T) {
 	p := newProp(t)
 	o := p.verified(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
 	first := o.DocumentIDs[0]
-	p.must(p.r.Property.BackupDone(ctx, first, "s3", "homelander-doc-x.age", p.clock.Now()))
+	doc, _ := p.r.Property.Document(ctx, first)
+	p.must(p.r.Files.BackupDone(ctx, doc.FileID, "s3", "homelander-doc-x.age", p.clock.Now()))
 	if err := p.s.DeleteDocument(ctx, first, "passport by mistake", p.a); !field(err, "document", "last_of_verified") {
 		t.Fatalf("delete only = %v", err)
 	}

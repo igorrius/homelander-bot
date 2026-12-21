@@ -20,8 +20,6 @@ const (
 	MaxRequestFilesPerAdd = 10
 	// MaxResidentRequestsDay is how many requests one resident files in 24 hours.
 	MaxResidentRequestsDay = 10
-	// requestOrphanFileAge is how long an upload waits for an entry to take it before it is deleted.
-	requestOrphanFileAge = 24 * time.Hour
 )
 
 // Where a request is: one premise, an entrance (a section), a house, or the whole community (a yard, a roof).
@@ -171,11 +169,12 @@ type RequestEntry struct {
 	ErasedAt *time.Time
 }
 
-// RequestFile is a photo or PDF on a request's timeline. It is uploaded first (RequestID nil) and attached when the
-// entry that names it is saved; an upload nobody attaches within a day is deleted. Its bytes are in the document
-// store as r<id>-<sha256[:16]>.<ext>, backed up once, encrypted, like the other documents.
+// RequestFile is a photo or PDF on a request's timeline: a file of the file store (owner "request"). It is uploaded
+// first (RequestID nil) and attached when the entry that names it is saved; the file store deletes an upload nobody
+// attaches within a day.
 type RequestFile struct {
 	ID          int64
+	FileID      int64
 	RequestID   *int64
 	EntryID     *int64
 	FileName    string
@@ -196,18 +195,8 @@ func (f RequestFile) Ext() string { return documentExt[f.ContentType] }
 
 // Document is the file as the document backup and restore see it.
 func (f RequestFile) Document() Document {
-	return Document{ID: f.ID, FileName: f.FileName, ContentType: f.ContentType, Size: f.Size, SHA256: f.SHA256,
+	return Document{ID: f.FileID, FileName: f.FileName, ContentType: f.ContentType, Size: f.Size, SHA256: f.SHA256,
 		StoredName: f.StoredName, BackupName: f.BackupName, BackupDest: f.BackupDest, BackedUpAt: f.BackedUpAt}
-}
-
-// StoredRequestFileName is a request file's name in the document store: "r<id>-<sha256[:16]>.<ext>".
-func StoredRequestFileName(f RequestFile) string {
-	return "r" + strconv.FormatInt(f.ID, 10) + "-" + f.SHA256[:16] + "." + f.Ext()
-}
-
-// RequestFileBackupName is the name of a request file's encrypted copy: "homelander-rfile-<id>-<sha256[:16]>.<ext>.age".
-func RequestFileBackupName(d Document) string {
-	return "homelander-rfile-" + strconv.FormatInt(d.ID, 10) + "-" + d.SHA256[:16] + "." + d.Ext() + ".age"
 }
 
 // RequestQuery filters requests. Visible narrows to what one person may see; nil is everything (a dispatcher).
@@ -263,7 +252,6 @@ type RequestStats struct {
 
 // RequestRepo stores the requests module's catalog, requests, timelines, followers and files.
 type RequestRepo interface {
-	FileBackupQueue
 	Categories(ctx context.Context, withArchived bool) ([]RequestCategory, error)
 	Category(ctx context.Context, id int64) (RequestCategory, error)
 	// SaveCategory inserts (ID 0) or updates c with its team.
@@ -297,18 +285,13 @@ type RequestRepo interface {
 	Unfollow(ctx context.Context, requestID, userID int64) error
 	Followers(ctx context.Context, requestID int64) ([]int64, error)
 
+	// CreateFile ties f.FileID, an upload of the file store, to requests and sets f.ID.
 	CreateFile(ctx context.Context, f *RequestFile) error
-	SetFileStoredName(ctx context.Context, id int64, name string) error
 	File(ctx context.Context, id int64) (RequestFile, error)
 	// FileByName returns a live file by its stored name.
 	FileByName(ctx context.Context, name string) (RequestFile, error)
 	// AttachFile ties an upload to a request's entry.
-	AttachFile(ctx context.Context, fileID, requestID, entryID int64) error
-	// OrphanFiles returns the live uploads no entry took, uploaded before t.
-	OrphanFiles(ctx context.Context, before time.Time) ([]RequestFile, error)
-	MarkFileDeleted(ctx context.Context, id int64, at time.Time) error
-	// AllFiles returns every live attached file, as documents.
-	AllFiles(ctx context.Context) ([]Document, error)
+	AttachFile(ctx context.Context, fileID, requestID, entryID int64, at time.Time) error
 
 	// ProcessRows returns the stored processes; ProcessRow one, ErrNotFound when it has no row.
 	ProcessRows(ctx context.Context) ([]ProcessRow, error)

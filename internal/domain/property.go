@@ -179,9 +179,11 @@ func (p PowerOfAttorney) HeldOn(day string) bool {
 	return p.ValidFrom <= day && (p.ValidTo == nil || day <= *p.ValidTo)
 }
 
-// Document is a scanned paper of a premise; its bytes are a file in the document store.
+// Document is a scanned paper of a premise: a file of the file store (owner "property") tied to the premise. The
+// backup and the restore see every file of the store as a Document too (ID is then the file's id).
 type Document struct {
 	ID           int64
+	FileID       int64
 	PremiseID    int64
 	Kind         DocumentKind
 	FileName     string
@@ -219,11 +221,6 @@ func (d Document) Ext() string {
 
 // documentExt maps the allowed content types to file extensions.
 var documentExt = map[string]string{"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
-
-// StoredDocumentName is a document's file name in the store: "<id>-<sha256[:16]>.<ext>".
-func StoredDocumentName(d Document) string {
-	return strconv.FormatInt(d.ID, 10) + "-" + d.SHA256[:16] + "." + d.Ext()
-}
 
 // OwnerFilter narrows the owners list.
 type OwnerFilter struct {
@@ -330,23 +327,14 @@ type PropertyRepo interface {
 	Queue(ctx context.Context, f QueueFilter) ([]QueueEntry, int, error)
 	PendingCount(ctx context.Context) (int, error)
 
+	// CreateDocument ties d.FileID to its premise as a document and sets d.ID.
 	CreateDocument(ctx context.Context, d *Document) error
-	SetStoredName(ctx context.Context, id int64, name string) error
 	Document(ctx context.Context, id int64) (Document, error)
 	DocumentsByPremise(ctx context.Context, premiseID int64) ([]Document, error)
 	// Link and Unlink tie a document to exactly one of an ownership and a power of attorney.
 	Link(ctx context.Context, docID int64, ownershipID, poaID *int64) error
 	Unlink(ctx context.Context, docID int64, ownershipID, poaID *int64) error
 	MarkDocumentDeleted(ctx context.Context, id int64, by *int64, at time.Time, reason string) error
-	// AllDocuments returns every document that is not deleted.
-	AllDocuments(ctx context.Context) ([]Document, error)
-
-	// PendingBackups returns not deleted documents without a backup whose next try is due, oldest first.
-	PendingBackups(ctx context.Context, now time.Time, limit int) ([]Document, error)
-	BackupDone(ctx context.Context, id int64, dest, name string, at time.Time) error
-	// BackupFailed records why a document is not backed up yet and when to try again; counts adds an attempt.
-	BackupFailed(ctx context.Context, id int64, msg string, next time.Time, counts bool) error
-	BackupStats(ctx context.Context) (DocumentBackupStats, error)
 
 	// PremiseStates sums up the ownership of the premises of a house (0 = community premises; nil = all) on day.
 	PremiseStates(ctx context.Context, houseID *int64, day string) (map[int64]OwnershipState, error)

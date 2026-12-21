@@ -32,12 +32,22 @@ func (c catalog) ownership(t *testing.T, premise, owner int64, share domain.Shar
 
 func (c catalog) document(t *testing.T, premise int64) domain.Document {
 	t.Helper()
-	d := domain.Document{PremiseID: premise, Kind: domain.DocExtract, FileName: "a.pdf", ContentType: "application/pdf", Size: 10,
-		SHA256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+	f := domain.StoredFile{Owner: domain.FileOwnerProperty, FileName: "a.pdf", ContentType: "application/pdf", Size: 10,
+		SHA256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", UploadedAt: time.Now()}
+	f.AttachedAt = &f.UploadedAt
+	files := sqlite.Files{DB: c.users.DB}
+	if err := files.CreateFile(ctx, &f); err != nil {
+		t.Fatal(err)
+	}
+	if err := files.SetFileStoredName(ctx, f.ID, domain.StoredFileName(f)); err != nil {
+		t.Fatal(err)
+	}
+	d := domain.Document{PremiseID: premise, Kind: domain.DocExtract, FileID: f.ID}
 	if err := c.property().CreateDocument(ctx, &d); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.property().SetStoredName(ctx, d.ID, domain.StoredDocumentName(d)); err != nil {
+	d, err := c.property().Document(ctx, d.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
 	return d
@@ -198,34 +208,37 @@ func TestPendingBackupsHonoursNextAt(t *testing.T) {
 	p := c.apt(t, h, 1)
 	d1, d2, d3 := c.document(t, p.ID), c.document(t, p.ID), c.document(t, p.ID)
 	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	r := c.property()
-	if err := r.BackupFailed(ctx, d1.ID, "S3 upload: boom", at.Add(time.Hour), true); err != nil {
+	r, files := c.property(), sqlite.Files{DB: c.users.DB}
+	if err := files.BackupFailed(ctx, d1.FileID, "S3 upload: boom", at.Add(time.Hour), true); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.BackupDone(ctx, d2.ID, "s3", "homelander-doc-x.age", at); err != nil {
+	if err := files.BackupDone(ctx, d2.FileID, "s3", "homelander-doc-x.age", at); err != nil {
 		t.Fatal(err)
 	}
-	got, err := r.PendingBackups(ctx, at, 10)
-	if err != nil || len(got) != 1 || got[0].ID != d3.ID {
+	got, err := files.PendingBackups(ctx, at, 10)
+	if err != nil || len(got) != 1 || got[0].ID != d3.FileID {
 		t.Fatalf("PendingBackups now = %+v, %v", got, err)
 	}
-	later, _ := r.PendingBackups(ctx, at.Add(2*time.Hour), 10)
+	later, _ := files.PendingBackups(ctx, at.Add(2*time.Hour), 10)
 	if len(later) != 2 {
 		t.Errorf("later = %+v", later)
 	}
 	if err := r.MarkDocumentDeleted(ctx, d3.ID, nil, at, "wrong file"); err != nil {
 		t.Fatal(err)
 	}
-	if again, _ := r.PendingBackups(ctx, at.Add(2*time.Hour), 10); len(again) != 1 || again[0].ID != d1.ID || again[0].BackupAttempts != 1 {
+	if again, _ := files.PendingBackups(ctx, at.Add(2*time.Hour), 10); len(again) != 1 || again[0].ID != d1.FileID || again[0].BackupAttempts != 1 {
 		t.Errorf("after delete = %+v", again)
 	}
-	s, err := r.BackupStats(ctx)
+	s, err := files.BackupStats(ctx)
 	if err != nil || s.Total != 2 || s.BackedUp != 1 || s.Waiting != 1 || s.LastError != "S3 upload: boom" {
 		t.Errorf("BackupStats = %+v, %v", s, err)
 	}
-	all, _ := r.AllDocuments(ctx)
+	all, _ := files.AllFiles(ctx)
 	if len(all) != 2 {
-		t.Errorf("AllDocuments = %d", len(all))
+		t.Errorf("AllFiles = %d", len(all))
+	}
+	if d, _ := r.Document(ctx, d3.ID); !d.Deleted() || d.DeleteReason != "wrong file" {
+		t.Errorf("deleted document = %+v", d)
 	}
 }
 

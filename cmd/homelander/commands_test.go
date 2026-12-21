@@ -206,7 +206,7 @@ func TestRestoreDocumentsCommand(t *testing.T) {
 	if err := os.MkdirAll(export, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	f, _ := os.Create(filepath.Join(export, backup.DocumentBackupName(d)))
+	f, _ := os.Create(filepath.Join(export, domain.FileBackupName(domain.Document{ID: d.FileID, SHA256: d.SHA256, ContentType: d.ContentType})))
 	rcp, _ := age.ParseX25519Recipient(pub) //nolint:staticcheck // SA1019: the key format the panel uses
 	w, _ := age.Encrypt(f, rcp)
 	_, _ = w.Write([]byte(body))

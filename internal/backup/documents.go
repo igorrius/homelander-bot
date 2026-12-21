@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"strconv"
 	"sync"
 	"time"
 
@@ -43,39 +42,18 @@ type ObjectStore interface {
 
 var _ ObjectStore = (*S3)(nil)
 
-// DocumentBackupName is the name of a document's encrypted copy: "homelander-doc-<id>-<sha256[:16]>.<ext>.age".
-func DocumentBackupName(d domain.Document) string {
-	return "homelander-doc-" + strconv.FormatInt(d.ID, 10) + "-" + d.SHA256[:16] + "." + d.Ext() + ".age"
-}
-
-// FileQueue is one kind of file the document backup copies: its queue and how its copies are named.
+// FileQueue is a queue of files the document backup copies and how its copies are named.
 type FileQueue struct {
 	Queue domain.FileBackupQueue
 	Name  func(domain.Document) string
 }
 
-// FileQueues are the kinds of files backed up like documents: Property's documents and the projects' files.
+// FileQueues are the queues the document backup copies: the one file store (#499), which holds every private file.
 func FileQueues(r domain.Repos) []FileQueue {
-	out := []FileQueue{}
-	if r.Property != nil {
-		out = append(out, FileQueue{Queue: r.Property, Name: DocumentBackupName})
+	if r.Files == nil {
+		return nil
 	}
-	if r.Expenses != nil {
-		out = append(out, FileQueue{Queue: r.Expenses, Name: domain.ProjectFileBackupName})
-	}
-	if r.QuestionnaireFiles != nil {
-		out = append(out, FileQueue{Queue: r.QuestionnaireFiles, Name: domain.QuestionnaireFileBackupName})
-	}
-	if r.Requests != nil {
-		out = append(out, FileQueue{Queue: r.Requests, Name: domain.RequestFileBackupName})
-	}
-	if r.Signatures != nil {
-		out = append(out, FileQueue{Queue: r.Signatures, Name: domain.SignFileBackupName})
-	}
-	if r.Files != nil {
-		out = append(out, FileQueue{Queue: r.Files, Name: domain.FileBackupName})
-	}
-	return out
+	return []FileQueue{{Queue: r.Files, Name: domain.FileBackupName}}
 }
 
 // DocumentBackup copies each new document (and each project file), once, encrypted with the backup public key: to

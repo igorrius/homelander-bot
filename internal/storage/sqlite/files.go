@@ -170,9 +170,9 @@ func (r Files) BackupStats(ctx context.Context) (domain.DocumentBackupStats, err
 	var s domain.DocumentBackupStats
 	var last sql.NullString
 	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*), count(backed_up_at), count(*) - count(backed_up_at),
-		(SELECT backup_error FROM files WHERE deleted_at IS NULL AND attached_at IS NOT NULL AND backed_up_at IS NULL
+		(SELECT backup_error FROM files WHERE deleted_at IS NULL AND attached_at IS NOT NULL AND stored_name <> '' AND backed_up_at IS NULL
 			AND backup_error <> '' ORDER BY id DESC LIMIT 1)
-		FROM files WHERE deleted_at IS NULL AND attached_at IS NOT NULL`).Scan(&s.Total, &s.BackedUp, &s.Waiting, &last)
+		FROM files WHERE deleted_at IS NULL AND attached_at IS NOT NULL AND stored_name <> ''`).Scan(&s.Total, &s.BackedUp, &s.Waiting, &last)
 	s.LastError = last.String
 	return s, err
 }
