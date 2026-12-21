@@ -403,6 +403,9 @@ func (r *ModuleRuntime) runSync(ctx context.Context, m InstalledModule, kind str
 	now := r.Now()
 	ev := QueuedModuleEvent{Module: m.Code, Kind: kind, Payload: body, CreatedAt: now}
 	run := &moduleRun{rt: r, mod: m, ev: ev, id: newRunID()}
+	if strings.HasPrefix(kind, ModuleEventForm) {
+		run.claim, _ = ctx.Value(formClaimKey{}).(*formClaim)
+	}
 	event, err := json.Marshal(map[string]any{"type": kind, "id": 0, "at": now.UTC().Format(time.RFC3339Nano), "attempt": 1,
 		"hops": 0, "data": ev.Payload})
 	if err != nil {
@@ -423,8 +426,10 @@ func (r *ModuleRuntime) runSync(ctx context.Context, m InstalledModule, kind str
 		if err != nil {
 			return err
 		}
-		out, err = parse(raw)
-		return err
+		if out, err = parse(raw); err != nil {
+			return err
+		}
+		return run.claim.commit(ctx, r, out)
 	})
 	if runErr == nil && run.sends > 0 && !m.Shadow {
 		r.wakeSends()
