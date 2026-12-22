@@ -3,6 +3,8 @@ package mcpserver_test
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -162,5 +164,47 @@ func TestMCPProposals(t *testing.T) {
 	}
 	if got := ok(t, s, "proposal_get", map[string]any{"id": prop["id"]}); got["status"] != "rejected" || got["comment"] != "not yet" {
 		t.Errorf("after reject = %v", got)
+	}
+}
+
+// TestMCPSchemasHaveNoBytes: a json.RawMessage in a tool's input or output is declared as an array of bytes, so the
+// server refuses the real value (an object, a text). Such a field must be any instead.
+func TestMCPSchemasHaveNoBytes(t *testing.T) {
+	e := newReportEnv(t).env
+	res, err := e.session(e.tokenWith(e.admin, domain.ScopeString(domain.MCPScopes), domain.MCPScopes)).ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var walk func(path string, v any)
+	walk = func(path string, v any) {
+		switch x := v.(type) {
+		case map[string]any:
+			if x["type"] == "integer" && x["minimum"] == float64(0) && x["maximum"] == float64(255) {
+				t.Errorf("%s is declared as bytes", path)
+			}
+			for k, c := range x {
+				walk(path+"."+k, c)
+			}
+		case []any:
+			for i, c := range x {
+				walk(fmt.Sprintf("%s[%d]", path, i), c)
+			}
+		}
+	}
+	for _, tl := range res.Tools {
+		for side, schema := range map[string]any{"input": tl.InputSchema, "output": tl.OutputSchema} {
+			raw, err := json.Marshal(schema)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var v any
+			if err := json.Unmarshal(raw, &v); err != nil {
+				t.Fatal(err)
+			}
+			walk(tl.Name+" "+side, v)
+		}
+	}
+	if len(res.Tools) < 50 {
+		t.Errorf("only %d tools checked", len(res.Tools))
 	}
 }
