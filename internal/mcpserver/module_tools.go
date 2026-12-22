@@ -111,9 +111,15 @@ type (
 		Message string `json:"message"`
 		Attrs   any    `json:"attrs,omitempty"`
 	}
+	// moduleTestRun is a run whose answer is any JSON: a button's values in it are raw JSON, which the output schema
+	// would declare as bytes and refuse.
+	moduleTestRun struct {
+		domain.ModuleTestRun
+		Answer any `json:"answer,omitempty" jsonschema:"what an action:<name> or message:<name> event answered: ok, text, state, buttons"`
+	}
 	moduleTestOut struct {
 		Passed      bool                      `json:"passed" jsonschema:"every event ran without an error"`
-		Runs        []domain.ModuleTestRun    `json:"runs"`
+		Runs        []moduleTestRun           `json:"runs"`
 		Actions     []moduleTestAction        `json:"actions" jsonschema:"what the module would have done; nothing was done"`
 		Log         []moduleTestLine          `json:"log"`
 		Metrics     []domain.ModuleTestMetric `json:"metrics"`
@@ -294,8 +300,15 @@ func (t tools) addModules(s *mcp.Server) {
 			if err != nil {
 				return moduleTestOut{}, err
 			}
-			out := moduleTestOut{Passed: res.Passed, Runs: res.Runs, Actions: make([]moduleTestAction, 0, len(res.Actions)),
+			out := moduleTestOut{Passed: res.Passed, Runs: make([]moduleTestRun, 0, len(res.Runs)), Actions: make([]moduleTestAction, 0, len(res.Actions)),
 				Log: make([]moduleTestLine, 0, len(res.Log)), Metrics: res.Metrics, MemoryBytes: res.MemoryBytes, Hash: res.Hash}
+			for _, r := range res.Runs {
+				run := moduleTestRun{ModuleTestRun: r}
+				if r.Answer != nil {
+					run.Answer = asJSON(r.Answer)
+				}
+				out.Runs = append(out.Runs, run)
+			}
 			for _, a := range res.Actions {
 				out.Actions = append(out.Actions, moduleTestAction{Event: a.Event, Call: a.Call, Args: decodeJSON(a.Args), Result: decodeJSON(a.Result)})
 			}

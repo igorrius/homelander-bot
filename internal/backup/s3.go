@@ -154,6 +154,29 @@ func (s *S3) ReadObject(ctx context.Context, key string) ([]byte, error) {
 	return data, nil
 }
 
+// ReadObjectStart returns at most the first n bytes of the object at key (below the prefix), without downloading the
+// rest; a missing object is fs.ErrNotExist.
+func (s *S3) ReadObjectStart(ctx context.Context, key string, n int) ([]byte, error) {
+	var opts minio.GetObjectOptions
+	if err := opts.SetRange(0, int64(n)-1); err != nil {
+		return nil, err
+	}
+	obj, err := s.c.GetObject(ctx, s.bucket, s.prefix+key, opts)
+	if err != nil {
+		return nil, s3ReadErr(err)
+	}
+	defer func() { _ = obj.Close() }()
+	// The limit is for a storage that ignores the range and sends the whole object.
+	data, err := io.ReadAll(io.LimitReader(obj, int64(n)))
+	if minio.ToErrorResponse(err).Code == "InvalidRange" {
+		return nil, nil // an empty object has no first byte
+	}
+	if err != nil {
+		return nil, s3ReadErr(err)
+	}
+	return data, nil
+}
+
 // ObjectExists says whether there is an object at key (below the prefix).
 func (s *S3) ObjectExists(ctx context.Context, key string) (bool, error) {
 	_, err := s.c.StatObject(ctx, s.bucket, s.prefix+key, minio.StatObjectOptions{})
@@ -166,15 +189,16 @@ func (s *S3) ObjectExists(ctx context.Context, key string) (bool, error) {
 	return false, s3Err("check", err)
 }
 
-// ListObjects returns the keys below prefix (itself below the storage's prefix), without it, at any depth.
-func (s *S3) ListObjects(ctx context.Context, prefix string) ([]string, error) {
+// ListObjects returns the keys below prefix (itself below the storage's prefix), without it, at any depth, each with
+// its ETag, which changes when the object does.
+func (s *S3) ListObjects(ctx context.Context, prefix string) (map[string]string, error) {
 	full := s.prefix + prefix
-	var out []string
+	out := map[string]string{}
 	for o := range s.c.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: full, Recursive: true}) {
 		if o.Err != nil {
 			return nil, s3Err("list", o.Err)
 		}
-		out = append(out, strings.TrimPrefix(o.Key, full))
+		out[strings.TrimPrefix(o.Key, full)] = o.ETag
 	}
 	return out, nil
 }
