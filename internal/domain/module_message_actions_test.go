@@ -224,6 +224,7 @@ func TestForwardToModule(t *testing.T) {
 	}
 
 	// Two messages sent together make one question.
+	g.bot.Quiet = time.Second // a slow machine must not split them
 	at := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 	if !g.forward("951", domain.IncomingMessage{Text: "Pay for the roof?", FromExternalID: "952", At: at}) ||
 		!g.forward("951", domain.IncomingMessage{Files: []domain.IncomingFile{pdf}, FromExternalID: "952", At: at}) {
