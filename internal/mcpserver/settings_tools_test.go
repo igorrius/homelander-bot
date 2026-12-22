@@ -2,6 +2,7 @@ package mcpserver_test
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -294,5 +295,59 @@ func TestMCPStatusLabels(t *testing.T) {
 		if m := l.(map[string]any); m["id"] == label["id"] && m["status_id"] != nil {
 			t.Errorf("still kept by the system: %v", m)
 		}
+	}
+}
+
+func TestMCPInstalledModuleSettings(t *testing.T) {
+	e := newEnv(t)
+	raw, _ := json.Marshal(map[string]any{
+		"code": "board", "version": "1.0.0", "api": "homelander/v1", "name": map[string]any{"en": "Board"}, "events": []any{"install"},
+		"settings": map[string]any{"fields": []any{
+			map[string]any{"key": "work_chats", "type": "destinations", "label": map[string]any{"en": "Work chats"}, "help": map[string]any{"en": "Where the command works"}},
+			map[string]any{"key": "days", "type": "number", "label": map[string]any{"en": "Days to vote"}, "default": 3},
+			map[string]any{"key": "token", "type": "secret", "label": map[string]any{"en": "Token"}}}},
+	})
+	var m domain.ModuleManifest
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.deps.Runtime.Install(ctx, m, `export function on_event() {}`, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.deps.Runtime.SaveSettings(ctx, "board", json.RawMessage(`{"token": "s3cret", "days": 5}`), domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	s := e.session(e.tokenWith(e.admin, "read settings", nil))
+
+	got := ok(t, s, "module_settings_get", map[string]any{"code": "board"})
+	about := got["about"].(string)
+	if !strings.Contains(about, "work_chats (destinations") || !strings.Contains(about, "Where the command works") || strings.Contains(about, "s3cret") ||
+		got["settings"].(map[string]any)["token"] != "••••" {
+		t.Errorf("settings = %v", got)
+	}
+
+	// Only the settings given change; the secret stays, and is never shown.
+	saved := ok(t, s, "module_settings_save", map[string]any{"code": "board", "settings": map[string]any{"work_chats": []any{"chat:2", "chat:3:7"}}})
+	set := saved["settings"].(map[string]any)
+	if len(set["work_chats"].([]any)) != 2 || set["days"] != float64(5) || set["token"] != "••••" {
+		t.Errorf("saved = %v", saved)
+	}
+	im, err := e.deps.Runtime.Get(ctx, "board")
+	if err != nil || !strings.Contains(string(im.Settings), "s3cret") || !strings.Contains(string(im.Settings), "chat:3:7") {
+		t.Errorf("stored = %s, %v", im.Settings, err)
+	}
+
+	for name, bad := range map[string]map[string]any{
+		"nope": {"nope": 1}, "work_chats": {"work_chats": []any{"everyone"}}, "token": {"token": "other"},
+	} {
+		if res := call(t, s, "module_settings_save", map[string]any{"code": "board", "settings": bad}); !res.IsError || !strings.Contains(text(res), name) {
+			t.Errorf("%s = %q", name, text(res))
+		}
+	}
+	if im, _ := e.deps.Runtime.Get(ctx, "board"); !strings.Contains(string(im.Settings), "s3cret") {
+		t.Error("an agent changed a secret")
+	}
+	if res := call(t, s, "module_settings_get", map[string]any{"code": "missing"}); !res.IsError {
+		t.Error("read the settings of a module that is not there")
 	}
 }

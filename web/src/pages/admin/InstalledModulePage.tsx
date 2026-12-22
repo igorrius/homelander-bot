@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   pickText, useInstalledModule, useModuleKV, useModuleKVValue, useModuleLogs, useModuleMetrics, useModuleVersion, useRemoveModule, useRollbackModule, useRunModule, useSetInstalledModule,
-  type InstalledModule, type InstalledModuleView, type ModuleAction, type ModuleLogLine,
+  type InstalledModule, type InstalledModuleView, type ModuleLogLine,
 } from '../../api/installedModules'
 import { useServiceAccounts, type ServiceAccountsView } from '../../api/serviceAccounts'
 import { BackLink } from '../../components/BackLink'
@@ -64,11 +64,19 @@ function Controls({ view }: { view: InstalledModuleView }) {
 }
 
 /** Who may use an action: the roles holding the module's permission it needs (a link to the roles). */
-function ActionWho({ view, action }: { view: InstalledModuleView; action: ModuleAction }) {
+function ActionWho({ view, action }: { view: InstalledModuleView; action: { permission: string } }) {
   const { t, i18n } = useTranslation()
   const perm = (view.manifest.permissions ?? []).find((p) => p.key === action.permission)
   const text = t('admin.installed.actionWhoPermission', { permission: pickText(perm?.name, i18n.language) || action.permission })
   return <Text size="xs" c="dimmed"><PageLink to="/admin/roles" size="xs">{text}</PageLink></Text>
+}
+
+/** Everything a person can do with the module by one press or command, by its name in actionsOff and the last calls. */
+function allActions(view: InstalledModuleView) {
+  return [
+    ...(view.manifest.actions ?? []),
+    ...(view.manifest.message_actions ?? []).map((a) => ({ name: `message:${a.name}`, label: a.title, permission: a.permission, command: a.command, message: true })),
+  ] as { name: string; label: Record<string, string>; permission: string; command?: string; message?: boolean }[]
 }
 
 /** The module's resident actions: who may use each, a switch per action and for all, and the last calls. */
@@ -76,7 +84,7 @@ function Actions({ view }: { view: InstalledModuleView }) {
   const { t, i18n } = useTranslation()
   const m = view.module
   const set = useSetInstalledModule(m.code)
-  const actions = view.manifest.actions ?? []
+  const actions = allActions(view)
   const off = m.actionsOff ?? []
   const allOff = off.includes('*')
   const toggle = (name: string, on: boolean) => set.mutate({ actionsOff: on ? off.filter((n) => n !== name) : [...off, name] })
@@ -95,6 +103,7 @@ function Actions({ view }: { view: InstalledModuleView }) {
                   <Table.Tr key={a.name}>
                     <Table.Td>
                       <Text fw={500}>{pickText(a.label, i18n.language) || a.name}</Text>
+                      {a.message && <Text size="xs" c="dimmed">{a.command ? t('admin.installed.messageCommand', { command: `/${a.command}` }) : t('admin.installed.messageForward')}</Text>}
                       <ActionWho view={view} action={a} />
                     </Table.Td>
                     <Table.Td w={1}>
@@ -534,7 +543,7 @@ export function InstalledModulePage() {
           <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'settings' }, { replace: true })} keepMounted={false}>
             <Tabs.List mb="lg">
               <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.installed.tabs.settings')}</Tabs.Tab>
-              {(q.data.manifest.actions ?? []).length > 0 && <Tabs.Tab value="actions" leftSection={<IconClick size={16} />}>{t('admin.installed.tabs.actions')}</Tabs.Tab>}
+              {allActions(q.data).length > 0 && <Tabs.Tab value="actions" leftSection={<IconClick size={16} />}>{t('admin.installed.tabs.actions')}</Tabs.Tab>}
               <Tabs.Tab value="log" leftSection={<IconList size={16} />}>{t('admin.installed.tabs.log')}</Tabs.Tab>
               {q.data.metrics && <Tabs.Tab value="metrics" leftSection={<IconChartLine size={16} />}>{t('admin.installed.tabs.metrics')}</Tabs.Tab>}
               <Tabs.Tab value="data" leftSection={<IconDatabase size={16} />}
@@ -548,7 +557,7 @@ export function InstalledModulePage() {
               {/* A new version brings a new schema: the form starts again from it. */}
               <ModuleSettingsForm key={q.data.module.version} view={q.data} />
             </Tabs.Panel>
-            {(q.data.manifest.actions ?? []).length > 0 && <Tabs.Panel value="actions"><Actions view={q.data} /></Tabs.Panel>}
+            {allActions(q.data).length > 0 && <Tabs.Panel value="actions"><Actions view={q.data} /></Tabs.Panel>}
             <Tabs.Panel value="log"><Logs code={code} /></Tabs.Panel>
             {q.data.metrics && <Tabs.Panel value="metrics"><Metrics code={code} /></Tabs.Panel>}
             <Tabs.Panel value="data"><Data view={q.data} /></Tabs.Panel>

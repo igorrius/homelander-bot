@@ -63,7 +63,9 @@ const (
 	SettingTemplate      = "template"
 	SettingSecret        = "secret"
 	SettingDestination   = "destination"
-	SettingLabel         = "label"
+	// SettingDestinations is a list of destinations: where a message action's command works, and where msg.send may post.
+	SettingDestinations = "destinations"
+	SettingLabel        = "label"
 	// SettingLabels is a list of label ids: msg.send may post to all of them at once.
 	SettingLabels   = "labels"
 	SettingDataKey  = "data_key"
@@ -97,7 +99,7 @@ const formMaxFiles = 10
 var (
 	settingTypes = []string{SettingText, SettingTextarea, SettingLocalizedText, SettingNumber, SettingBool, SettingSelect,
 		SettingMultiselect, SettingTime, SettingTimeRange, SettingSchedule, SettingTemplate, SettingSecret,
-		SettingDestination, SettingLabel, SettingLabels, SettingDataKey, SettingHouse, SettingEntrance,
+		SettingDestination, SettingDestinations, SettingLabel, SettingLabels, SettingDataKey, SettingHouse, SettingEntrance,
 		SettingDate, SettingColor, SettingPeriod, SettingList, SettingDatetime, SettingPerson}
 	// listColumnTypes are what a list's columns may be: one value each, no nested lists.
 	listColumnTypes = []string{SettingText, SettingTextarea, SettingNumber, SettingBool, SettingSelect, SettingTime,
@@ -421,6 +423,22 @@ func (f ModuleSettingField) value(raw json.RawMessage) (json.RawMessage, string)
 		return b, ""
 	case SettingFiles:
 		return f.filesValue(norm)
+	case SettingDestinations:
+		var ds []string
+		if json.Unmarshal(norm, &ds) != nil || len(ds) > 50 {
+			return nil, "invalid"
+		}
+		out := []string{}
+		for _, d := range ds {
+			if !settingDestRe.MatchString(d) {
+				return nil, "invalid"
+			}
+			if !slices.Contains(out, d) {
+				out = append(out, d)
+			}
+		}
+		b, _ := json.Marshal(out)
+		return b, ""
 	case SettingLabels:
 		var ids []int64
 		if json.Unmarshal(norm, &ids) != nil || len(ids) > 50 {

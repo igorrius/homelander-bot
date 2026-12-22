@@ -283,7 +283,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `module_remove` | propose removing an installed module (its data waits hidden for 30 days) |
 | `module_logs`, `module_metrics` | an installed module's log (masked) and its metrics of the last minutes |
 | `module_kv` | an installed module's own storage (kv), read only: keys with sizes, totals and limits, or one key's value (phones, e-mails, tokens and secret settings in it masked unless the agent has the personal scope) |
-| `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects, vehicles) |
+| `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects, vehicles, and every module you installed; a secret setting is filled only in the panel) |
 | `vehicles_stats` | the [Vehicles](guide/vehicles.md#modules) module's numbers: cars, owners, plates and the "call the owner" calls by day with the answer rate; never names, phones or plates |
 | `requests_setup_get`, `requests_stats` | the [Requests](guide/requests.md#mcp) module's setup (categories with their teams, urgency levels, processes) and numbers: open and closed requests by category, urgency and step; never a request, a name or a text |
 | `requests_category_save`, `requests_urgency_save` | create, change or archive a request category (its team, how new requests are handed out, a label to post them to, whether residents may file) or an urgency level; needs `settings` |

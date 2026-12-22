@@ -166,7 +166,13 @@ type Translator interface {
 	Pick(candidates ...string) string
 }
 
-// IncomingFile is a file someone sent the bot in private: the messenger's id to fetch it by, its name, the type the
+// MessageHandler takes a message someone sent the bot in private that nothing else waited for: a forwarded one, or a
+// photo or document of theirs; false means not taken (the bot answers with its help).
+type MessageHandler interface {
+	OnMessage(ctx context.Context, messenger, fromExternalID, chatID string, m IncomingMessage) (bool, error)
+}
+
+// IncomingFile is a file someone sent the bot, or in a group it reads: the messenger's id to fetch it by, its name, the type the
 // messenger reports and its size in bytes (0 when unknown). Photo says it came as a photo (compressed JPEG).
 type IncomingFile struct {
 	ID    string

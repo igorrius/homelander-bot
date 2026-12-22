@@ -50,8 +50,8 @@ function FilesField({ f, common, value, onChange }: PickerProps & { f: SettingFi
   )
 }
 
-/** Destinations: every accepted chat, and each forum topic of one. */
-function DestinationSelect({ common, value, onChange }: PickerProps) {
+/** The places a destination may name: every accepted chat, and each forum topic of one. */
+function useDestinations() {
   const { t } = useTranslation()
   const chats = useChats()
   const data: { value: string; label: string }[] = []
@@ -62,7 +62,19 @@ function DestinationSelect({ common, value, onChange }: PickerProps) {
       if (!tp.gone) data.push({ value: `chat:${c.id}:${tp.id}`, label: `${c.title} / ${tp.title || t('admin.installed.topic', { id: tp.id })}` })
     }
   }
+  return data
+}
+
+function DestinationSelect({ common, value, onChange }: PickerProps) {
+  const { t } = useTranslation()
+  const data = useDestinations()
   return <Select {...common} searchable clearable data={data} value={typeof value === 'string' ? value : null} onChange={onChange} nothingFoundMessage={t('admin.installed.noChats')} />
+}
+
+function DestinationsSelect({ common, value, onChange }: PickerProps) {
+  const { t } = useTranslation()
+  const data = useDestinations()
+  return <MultiSelect {...common} searchable clearable data={data} value={Array.isArray(value) ? (value as string[]) : []} onChange={onChange} nothingFoundMessage={t('admin.installed.noChats')} />
 }
 
 function LabelSetting({ common, value, onChange }: PickerProps) {
@@ -228,6 +240,8 @@ export function FieldInput({ f, value, onChange, error, secretSet }: { f: Settin
       )
     case 'destination':
       return <DestinationSelect {...picker} />
+    case 'destinations':
+      return <DestinationsSelect {...picker} />
     case 'label':
       return <LabelSetting {...picker} />
     case 'labels':

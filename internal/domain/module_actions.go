@@ -71,6 +71,17 @@ type ModuleActionResult struct {
 	Buttons []PageButton `json:"buttons,omitempty"`
 }
 
+// outcome is the answer's result in the audit log.
+func (r ModuleActionResult) outcome() string {
+	switch {
+	case r.Error != "":
+		return r.Error
+	case r.OK:
+		return "ok"
+	}
+	return "not_ok"
+}
+
 // Errors of RunAction a surface turns into a message.
 var (
 	ErrActionForbidden   = errors.New("the person may not use this action")
@@ -359,14 +370,7 @@ func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID
 	if err != nil {
 		return res, err
 	}
-	result := res.Error
-	switch {
-	case result != "":
-	case res.OK:
-		result = "ok"
-	default:
-		result = "not_ok"
-	}
+	result := res.outcome()
 	r.actionOutcome(ctx, m, name, result)
 	return refuse(result, nil, res)
 }
@@ -403,7 +407,7 @@ func (r *ModuleRuntime) runSync(ctx context.Context, m InstalledModule, kind str
 	now := r.Now()
 	ev := QueuedModuleEvent{Module: m.Code, Kind: kind, Payload: body, CreatedAt: now}
 	run := &moduleRun{rt: r, mod: m, ev: ev, id: newRunID()}
-	if strings.HasPrefix(kind, ModuleEventForm) {
+	if strings.HasPrefix(kind, ModuleEventForm) || strings.HasPrefix(kind, ModuleEventMessage) {
 		run.claim, _ = ctx.Value(formClaimKey{}).(*formClaim)
 	}
 	event, err := json.Marshal(map[string]any{"type": kind, "id": 0, "at": now.UTC().Format(time.RFC3339Nano), "attempt": 1,

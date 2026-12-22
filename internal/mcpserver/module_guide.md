@@ -127,6 +127,8 @@ Walk the admin through these steps. Do not skip the plan.
   minute and an action take 60 a minute from everybody (the resident sees "too many calls, try later"); the
   admin can switch any action, or all of them, off without turning the module off; five failures in a row
   tell the admins. So an action that drives something physical needs no limits of its own.
+- `message_actions`: what it does with a **message** a person hands it, at most 10: turn an invoice someone sent in the
+  work chat into a question to the board, a complaint into a task. See **Messages people hand over** below.
 - `permissions`: rights of its own that an admin gives to roles, such as "reset the boiler":
   `[{"key": "boiler.reset", "name": {…}, "description"?: {…}, "risk"?: true}]`, at most 20. `key` matches
   `^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$`, ≤ 32 characters, unique in the manifest; the full key, as the admin sees it
@@ -168,8 +170,9 @@ field and no others. An empty schema takes any object.
 
 ### Settings
 
-The admin fills the settings in the panel; `homelander.settings.get()` returns them checked, with defaults
-filled in. Each field: `key` (`[a-z][a-z0-9_]*`), `type`, `label` (by language), optional `help`,
+The admin fills the settings in the panel, or asks you to: `module_settings_get` and `module_settings_save` work
+for an installed module too, except its `secret` settings, which only the panel takes.
+`homelander.settings.get()` returns them checked, with defaults filled in. Each field: `key` (`[a-z][a-z0-9_]*`), `type`, `label` (by language), optional `help`,
 `required`, `default`.
 
 | Type | Value the module gets | Extra |
@@ -189,6 +192,7 @@ filled in. Each field: `key` (`[a-z][a-z0-9_]*`), `type`, `label` (by language),
 | `template` | text with `{{var}}` | `vars`: the variables it may use |
 | `secret` | string; never shown back, masked in logs | no default |
 | `destination` | `"chat:<id>"` or `"chat:<id>:<topic>"`: a chat, or a forum topic of one, by Homelander's ids | the admin picks it from the accepted chats |
+| `destinations` | a list of such places; a chosen chat stands for all its topics | the chats a `message_actions` command works in; `msg.send` may post to each of them, and to any topic of a chosen chat |
 | `label` | a label's id: `msg.send` may post to the chats, topics and people carrying it | the admin picks it from the labels |
 | `labels` | a list of label ids: `msg.send` posts to all of them at once, each chat, topic and person once | the admin picks any number of labels; prefer it to `label` when a message may go to several places (a channel and a group) |
 | `house`, `entrance` | an id | |
@@ -227,6 +231,7 @@ export function on_event(event) {
 | `bus:vehicle.added`, `bus:vehicle.changed`, `bus:vehicle.removed` | a resident (or an admin) added, changed or removed a car; `publisher` is `core`. Needs `vehicles.read` | payload `{"vehicle", "user", "plate", "plate_norm"}`: `plate` as typed, `plate_norm` the normalised form |
 | `bus:vehicle.call` | a "call the owner" was made, answered, declined, escalated (nobody answered in time, or an owner can't come) or ended; `publisher` is `core`. Needs `vehicles.read` | payload `{"call", "plate_norm", "reason", "event", "state", "answer", "by"?, "owners", "module"}`: `event` is `created`, `answered`, `escalated` or `expired`; `state` is `open`, `answered`, `declined` or `expired`; `answer` (`coming`, `phone`, `cant`, `spam`) and `by` (the owner's user id) come with `answered`; `owners` are user ids; `module` is the module that called, `""` for a person. Never names or phones |
 | `action:<name>` | a person holding the action's `permission` called one of its `actions`, in the bot or the cabinet. The module does not list it in `events` | `{"action", "user", "surface", "request", "permissions", "resident", "premises"?}`: `user` the caller's Homelander user id, `surface` `bot` or `cabinet`, `request` a unique id; `permissions` and `resident` as in `button`; `premises` as in `button`, with `stock.read`. **Return the answer** the resident sees, within the run's time: `{text, ok?, state?}` (`text` ≤ 1000 characters; `ok: false` when it did not work, say, the controller did not answer; `state` a short line such as `"open"`), or a plain string. Anything else, an error or running out of time shows the resident "it didn't work" and goes to the log; it is not retried and does not count towards pausing the module. Writes and messages of the run happen as in any event |
+| `message:<name>` | a person handed the module a message, by one of its `message_actions`. Not listed in `events` | see "Messages people hand over"; answered like `action:<name>` |
 | `button` | someone pressed a button with `data` the module sent | `{"data", "user", "permissions", "resident", "premises"?}`: `user` is a Homelander user id, `null` for someone not registered. `permissions` lists the short keys (`boiler.reset`, as in the manifest, in its order) of **this module's own** permissions the presser holds through their roles (an Administrator holds them all); it never lists a core permission or another module's, and it is `[]` for a module without `permissions`. `resident` is true when the presser is an active resident. For someone not registered or not active, `permissions` is `[]` and `resident` is `false`. Anyone can press a button that reached them, so the module must check `permissions` itself before it does or tells anything privileged on a press. With `stock.read`, `premises` are the premises the presser (an active resident) lives in, as at the press: `[{id, status}]`, `status` the code of their residency status there (`owner`, `tenant`, …; a checked power of attorney makes it the owner's); `[]` for someone not registered or with no premise |
 | `bus:fields.changed` | additional field values of a record changed (in the panel, by an import, by MCP or by a module, this one too); `publisher` is `core`. Needs at least one field in `fields` | payload `{"entity", "id", "fields", "premise", "by_module"?}`: `entity` is `ownership`, `id` the record's id, `fields` the codes that changed (never the values: read the ones you may with `fields.get`), `premise` the record's premise id, `by_module` the module that wrote them |
 | `webhook:<name>` | an outside system called the webhook | `{"body", "service": {"id", "name"}}`: `body` matches the webhook's schema; `service` is the service account that called |
@@ -258,7 +263,7 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `kv.list({prefix?, after?, limit?})` | the module's own keys that have not expired, in key order, without values: `{keys: [{key, size, expires_at?, updated_at?}], next}`; `size` is the bytes of the value's JSON, `expires_at` is missing for a key kept forever; `next` is the key to pass as `after` for the next page, `null` on the last one; `limit` 1–500 (default 100). Read a value with `kv.get` |
 | `settings.get()` | the settings |
 | `bus.publish(topic, payload)` | an event for the modules listening to it; checked against the topic's schema; returns `{delivered}` |
-| `msg.send(destination, text, {buttons?, silent?, pin?, files?})` | posts `text` (≤ 4000 characters, plain) through the bot's outbox to a chat or forum topic, or to everyone carrying a label: its accepted chats and topics and the people an admin gave it (privately; the module never learns who); `destination` must be the value of one of the module's `destination` settings (`"chat:<id>"` or `"chat:<id>:<topic>"`), of its `label` settings (the label's id) or of its `labels` settings (a list of ids), which the admin chooses. A label that reaches nobody sends nothing, and the module's log says so. `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, or to whoever carries the labels the admin chose for the module's shadow mode, saying where it would have gone. `silent: true` sends it without a notification (people see it, their phones stay quiet), such as a schedule posted at night. `pin: true` pins it in the chats it goes to (not in people's private chats, not in shadow mode), silently; the bot needs the right to pin messages there, and the "… pinned a message" line the chat shows is deleted when the bot may delete messages. Deleting a pinned message takes its pin off too. Returns `{queued, shadow, ref}`: keep `ref` (in `kv`) to edit or delete the message later. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
+| `msg.send(destination, text, {buttons?, silent?, pin?, files?, reply_to?})` | posts `text` (≤ 4000 characters, plain) through the bot's outbox to a chat or forum topic, or to everyone carrying a label: its accepted chats and topics and the people an admin gave it (privately; the module never learns who); `destination` must be the value of one of the module's `destination` settings (`"chat:<id>"` or `"chat:<id>:<topic>"`), of a `destinations` setting (one of its places, or a topic of a chosen chat), of its `label` settings (the label's id) or of its `labels` settings (a list of ids), which the admin chooses. A label that reaches nobody sends nothing, and the module's log says so. `reply_to` (a chat or topic only, not labels) is the id of a message there (`message` of `group.message` or `message:<name>`) this one answers; if that message is gone it is sent anyway. `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, or to whoever carries the labels the admin chose for the module's shadow mode, saying where it would have gone. `silent: true` sends it without a notification (people see it, their phones stay quiet), such as a schedule posted at night. `pin: true` pins it in the chats it goes to (not in people's private chats, not in shadow mode), silently; the bot needs the right to pin messages there, and the "… pinned a message" line the chat shows is deleted when the bot may delete messages. Deleting a pinned message takes its pin off too. Returns `{queued, shadow, ref}`: keep `ref` (in `kv`) to edit or delete the message later. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
 | `msg.send_premise(premise, text, {buttons?, statuses?, silent?, files?})` | writes privately to the active residents of a premise (an id from `stock.premises`, a `button` event's `premises`, `bus:questionnaire.response`, …) who use the bot; `statuses` limits it to residency status codes there (`["owner"]`; a checked power of attorney counts as the owner's). The core finds the people: the module never learns who they are or how many. `text`, `buttons` and `silent` as in `msg.send`. Nobody to reach: nothing is sent and the module's log says so. Each call is in the audit log as module → premise. In **shadow mode** the first 10 of a run go to the admins (or the shadow labels) naming the premise; the rest are only logged. Returns `{queued, shadow, ref}`: `queued` is whether anyone gets it; `msg.delete(ref)` takes it back. Throws `not_found` for a premise that does not exist. Needs `messages.private`; ≤ 200 per event, ≤ 1000 an hour |
 | `msg.reply(text, {buttons?, silent?, files?})` | in a `button` event only: writes privately to the person who pressed, in the bot (they get it once they have started the bot). The module does not need to know who it is. In **shadow mode** it goes to the admins instead. Returns `{queued, shadow, ref}`. Needs `messages.private`; counts towards `msg.send`'s ≤ 10 per event and 120 an hour |
 | `msg.dm(person, text, {buttons?, silent?, files?})` | writes privately, in the bot, to one person who holds one of the module's own permissions through a role: the people `people.with_permission` lists (a vote reminder to the board members who have not voted yet, a task to the person a `person` setting names). Anyone else, a plain resident or an Administrator only for being one, is refused with `not_a_holder`: to reach residents use `msg.send_premise`. Each call is in the audit log as module → person. In **shadow mode** the admins see the first 10 of a run, naming the person. Returns `{queued, shadow, ref}`; `queued` is false when the person has not started the bot. Needs `messages.private` and `people.read`; ≤ 200 per event, ≤ 1000 private messages an hour |
@@ -342,6 +347,65 @@ people, fields) is read from the core, never copied into kv.
   `kv.set` is refused with `too_large`: split it per item or per bucket. Check `module_test`'s `kv` for
   sizes and TTLs, and `module_kv` for an installed module.
 
+## Messages people hand over
+
+`group.message` never says who wrote a message or what it replied to, and private messages to the bot never reach a
+module. When a person should be able to give the module one particular message, declare a message action:
+
+```json
+"message_actions": [{"name": "question", "title": {"en": "Question to the board"}, "permission": "propose",
+                     "accept": ["text", "image", "pdf"], "command": "vote", "chats": "work_chats"}],
+"settings": {"fields": [{"key": "work_chats", "type": "destinations", "label": {"en": "Work chats"}}]}
+```
+
+- `name` as an action's; `title` ≤ 40 characters (it is a button); optional `description`; `permission` one of the
+  module's own, required; `accept` any of `text`, `image`, `pdf` (default all three).
+- **Forwarding.** Anyone who holds the permission forwards a message (or several, or sends a photo or PDF) to the
+  bot in private. The bot asks "What should I do with this?" with a button per message action the person may use, of
+  every module. This works for every message action; no setting is needed. Do not build an entrance of your own.
+- **Command.** With `command` (`[a-z][a-z0-9_]*` ≤ 32) the person may instead reply to a message in a group with
+  `/vote`, optionally with words after it. It works only in the chats an admin chose in the `destinations` setting
+  named by `chats` (both are required together); while none is chosen, nowhere. Not one of the bot's own commands or
+  the penalties' (`warn`, `mute`, `media`, `del`, `purge`, `kick`, `ban`, `lift`), not another installed module's
+  (`taken`). Without a reply the command takes the text after it and the file it came with.
+
+The core checks the permission before it reads anything of the message, then the module gets **that one message**:
+
+| `message:<name>` data | |
+|---|---|
+| `action`, `via` | the action's name; `forward` or `command` |
+| `request` | a unique id of this handing over: a ready key for what you make of it |
+| `user`, `permissions`, `resident`, `locale`, `premises?` | who handed it over, as in `action:<name>` |
+| `text` | the message's text or caption (several forwarded together: joined by an empty line); `""` when there is none |
+| `files` | its photos and PDFs, as `files.get` describes them: already uploads among the module's files |
+| `args` | the words after the command |
+| `messages` | how many messages were forwarded together (≤ 20) |
+| `author` | the user id of who first wrote it, only with `people.read` and only when they hold one of the module's own permissions through a role; otherwise `null`. Never a name: do not write "from someone unknown", ask in the form |
+| `at` | when it was first written |
+| `place`, `message` | for a command: where it was given, ready for `msg.send`, and the id of the message there it is about; `null` for a forward, and in a chat where the bot may not write (muted): then answer without posting |
+
+**Return the answer** as for an action: `{text, ok?, buttons?}` or a string. The person who handed it over reads it in
+private, also after a command in a group; what the chat should see, post there with `msg.send(e.data.place, …,
+{reply_to: e.data.message})`. The best answer is usually a button with the module's own form, prefilled, so the person
+checks before anything is created:
+
+```js
+if (e.type === "message:question") {
+  return {text: "Check the question and send it.", buttons: [{label: "New question", form: "question",
+    values: {title: e.data.text.slice(0, 200), docs: e.data.files.map((f) => f.id)}}]};
+}
+```
+
+Files: when the module accepts the message (`ok` is not false) they are its files, except those it prefilled into a
+form of its answer: they become the module's with that form, or are deleted after a day. A file the core does not
+keep (Word, Excel, video, more than 10 MB) is left out and the person is told which.
+
+Every message handed over is in the audit log and among the module's last calls; the admin can switch a message action
+off (alone, or with all the actions). What to tell the admin: a new chat starts muted; Telegram gives the bot only
+**one** file of an album a command replies to (forward the album to hand over all of it); a bot that is not an admin
+of the group sees `/vote@bot_name` always, but a bare `/vote` surely only with privacy mode off in BotFather; an
+admin who posts anonymously cannot use the command.
+
 ## Pages and forms
 
 A module may have **pages** of its own: a menu item in the admin panel, the cabinet and the bot for the people whose
@@ -371,7 +435,7 @@ and Homelander draws them on every surface in its own look (the bot as one messa
   `projects`, `car`, `services`, `metrics`, `help`, `settings`, `register`, `menu`, `stop`, `cancel`), not another
   installed module's page command (`taken`). Pick a short word people will type: `board`, `meters`.
 - `forms` (≤ 20): `name`, `title`, `permission`, optional `submit` (the button's text), `fields` (≤ 30) of the
-  settings' types except `secret`, `destination`, `data_key` and `schedule`.
+  settings' types except `secret`, `destination`, `destinations`, `data_key` and `schedule`.
 - `people.read: true` allows `people.*` and `person` fields.
 
 **Files** (`files` fields). A person attaches photos (JPEG, PNG, WebP) and PDFs, ≤ 10 MB each, in the panel, the
@@ -575,6 +639,9 @@ the key count passes 80% of its limit. Admins see the module's kv in its **Data*
 - An `action:<name>` event runs like any other; its run shows the `answer` the resident would see. Give it the data a
   call would: `{"type": "action:open", "data": {"action": "open", "user": 7, "surface": "bot", "request": "t1"}}`. Who may
   call it is the core's to check: the test does not.
+- A `message:<name>` event is answered like an action. What you leave out is empty: `{"type": "message:question", "data":
+  {"text": "Pay for the roof?", "user": 7, "permissions": ["propose"], "files": [{"id": 5, "name": "invoice.pdf", "kind": "pdf"}]}}`;
+  give the same files in the test's `files` when the module sends them.
 - A `button` or `action:<name>` test event may carry `permissions` (short keys) and `resident` to try both sides of
   a check: `{"type": "button", "data": {"data": "details", "user": 7, "permissions": ["boiler.view"], "resident": true}}`.
   Without them the event has `[]` and `false`.

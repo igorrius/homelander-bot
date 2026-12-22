@@ -80,7 +80,7 @@ type (
 		Source   string         `json:"source" jsonschema:"the module's JavaScript: an ES module that exports on_event(event)"`
 	}
 	moduleTestEventIn struct {
-		Type  string             `json:"type" jsonschema:"an event the manifest listens to: install, upgrade, settings.changed, group.message, bus:<topic>, data.changed:<key>, schedule:<cron>, schedule:$<setting>, button, webhook:<name>"`
+		Type  string             `json:"type" jsonschema:"an event the manifest listens to: install, upgrade, settings.changed, group.message, bus:<topic>, data.changed:<key>, schedule:<cron>, schedule:$<setting>, button, webhook:<name>; also the module's own action:<name>, message:<name>, view:<page>, call:<page>, form:<form>"`
 		Data  any                `json:"data,omitempty" jsonschema:"the event's data as the module will get it (see module_guide, Events); install, upgrade and settings.changed get theirs when left out"`
 		After string             `json:"after,omitempty" jsonschema:"how long after the previous event (or the start) it comes, as 90s, 5m or 36h; none: at once"`
 		HTTP  []moduleTestHTTPIn `json:"http,omitempty" jsonschema:"answers to this event's http.fetch requests, tried before the scenario's own: a site that answers differently later"`
@@ -190,13 +190,16 @@ func asJSON(v any) any {
 	return decodeJSON(b)
 }
 
+// maskedValue stands for a saved secret setting.
+const maskedValue = "••••"
+
 // hideSecrets replaces the secret settings of a module with ••••.
 func hideSecrets(m domain.InstalledModule) any {
 	var s map[string]any
 	_ = json.Unmarshal(m.Settings, &s)
 	for _, f := range m.Manifest.Settings.Fields {
 		if _, ok := s[f.Key]; ok && f.Type == domain.SettingSecret {
-			s[f.Key] = "••••"
+			s[f.Key] = maskedValue
 		}
 	}
 	if s == nil {

@@ -73,6 +73,8 @@ func ModuleLimits() []ModuleLimit {
 		{"Manifest", fmt.Sprintf("≤ %d events, ≤ %d published topics, ≤ %d webhooks, ≤ %d hosts, ≤ %d permissions; module_draft_save names any other field it refuses",
 			moduleMaxEvents, moduleMaxPublishes, moduleMaxWebhooks, moduleMaxHosts, moduleMaxPermissions)},
 		{"Actions", fmt.Sprintf("≤ %d; an answer ≤ %d characters, state ≤ %s, cooldown ≤ %s", moduleMaxActions, moduleActionMaxText, size(moduleActionMaxState), dur(moduleActionMaxCool*time.Second))},
+		{"Message actions", fmt.Sprintf("≤ %d; one forward takes ≤ %d messages sent together and ≤ %d files, photos and PDFs ≤ %s each; a person hands over ≤ %d a minute (actions included)",
+			moduleMaxMessageActions, messageMaxParts, moduleMsgMaxFiles, size(MaxDocumentSize), actionPerPersonMinute)},
 		{"Pages", fmt.Sprintf("≤ %d pages, ≤ %d forms of ≤ %d fields; an answer ≤ %d blocks at the top, ≤ %d in all, nesting ≤ %d, ≤ %s, a table ≤ %d rows, ≤ %d buttons (≤ %d a row), an arg ≤ %d characters, a text ≤ %d characters; in the bot ≤ %d characters and ≤ %d buttons",
 			moduleMaxPages, moduleMaxForms, moduleMaxFormField, pageMaxBlocks, pageMaxNodes, pageMaxDepth, size(pageMaxBytes), pageMaxRows, pageMaxButtons, pageMaxRowButtons, pageMaxArg, pageMaxText, botPageMaxText, botPageMaxKeys)},
 		{"Page use", fmt.Sprintf("one person opens ≤ %d pages and makes ≤ %d calls or forms a minute", pageOpensPerMinute, pageCallsPerMinute)},

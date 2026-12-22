@@ -449,7 +449,7 @@ func (r *ModuleRuntime) ModuleFiles(ctx context.Context, code string, offset, li
 // formClaimKey carries a submitted form's uploads into the run of its handler.
 type formClaimKey struct{}
 
-// formClaim is a submitted form's own uploads while its handler runs. The handler may send them in its messages at
+// formClaim is the uploads of a submitted form, or of a message handed over, while the handler runs. The handler may send them in its messages at
 // once. When the run commits, in the same transaction, they become the module's files: all of them when the handler
 // took the form (ok, no error), otherwise only those its messages sent, so nothing sent is ever cleaned away; the
 // rest wait for the next try (a day).
@@ -458,6 +458,8 @@ type formClaim struct {
 	used map[int64]bool
 	// attached is how many the run attached; it counts only once the run commits.
 	attached int
+	// forms, for a handed message, are the module's forms: a file its answer prefills into one waits for that form.
+	forms []ModuleForm
 }
 
 func newFormClaim(ids []int64) *formClaim {
@@ -480,17 +482,39 @@ func (c *formClaim) use(id int64) bool {
 // taken is what the run claims, given the handler's reply.
 func (c *formClaim) taken(reply json.RawMessage) []int64 {
 	var rep struct {
-		OK    bool   `json:"ok"`
-		Error string `json:"error"`
+		OK      bool         `json:"ok"`
+		Error   string       `json:"error"`
+		Buttons []PageButton `json:"buttons"`
 	}
 	all := json.Unmarshal(reply, &rep) == nil && rep.OK && rep.Error == ""
+	later := c.prefilled(rep.Buttons)
 	var out []int64
 	for id := range c.ids {
-		if all || c.used[id] {
+		if (all && !later[id]) || c.used[id] {
 			out = append(out, id)
 		}
 	}
 	slices.Sort(out)
+	return out
+}
+
+// prefilled are the files the answer's form buttons carry.
+func (c *formClaim) prefilled(btns []PageButton) map[int64]bool {
+	out := map[int64]bool{}
+	for _, b := range btns {
+		i := slices.IndexFunc(c.forms, func(f ModuleForm) bool { return f.Name == b.Form })
+		vals := map[string]json.RawMessage{}
+		if i < 0 || json.Unmarshal(b.Values, &vals) != nil {
+			continue
+		}
+		fileFields(c.forms[i].Fields, func(f ModuleSettingField) {
+			var ids []int64
+			_ = json.Unmarshal(vals[f.Key], &ids)
+			for _, id := range ids {
+				out[id] = true
+			}
+		})
+	}
 	return out
 }
 

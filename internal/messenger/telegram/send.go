@@ -31,19 +31,23 @@ func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage
 	if kb, ok := keyboard(m); ok {
 		markup = kb
 	}
+	var reply *gotgbot.ReplyParameters
+	if id, err := strconv.ParseInt(m.ReplyTo, 10, 64); err == nil {
+		reply = &gotgbot.ReplyParameters{MessageId: id, AllowSendingWithoutReply: true}
+	}
 	var msg *gotgbot.Message
 	if m.Document != nil {
 		// A PDF of the file store (#499): a document with a plain caption and the buttons.
 		doc := gotgbot.InputFileByReader(m.Document.Name, bytes.NewReader(m.Document.Data))
-		msg, err = b.api.SendDocument(chatID, doc, &gotgbot.SendDocumentOpts{Caption: m.Text, MessageThreadId: thread, ReplyMarkup: markup,
+		msg, err = b.api.SendDocument(chatID, doc, &gotgbot.SendDocumentOpts{Caption: m.Text, MessageThreadId: thread, ReplyMarkup: markup, ReplyParameters: reply,
 			DisableNotification: m.Silent, RequestOpts: &gotgbot.RequestOpts{Timeout: FileTimeout}})
 	} else if m.Image != nil {
 		// The text is a plain caption, like a plain message: no parse mode.
 		photo := gotgbot.InputFileByReader(photoName(m.Image.ContentType), bytes.NewReader(m.Image.Data))
-		msg, err = b.api.SendPhoto(chatID, photo, &gotgbot.SendPhotoOpts{Caption: m.Text, MessageThreadId: thread, ReplyMarkup: markup,
+		msg, err = b.api.SendPhoto(chatID, photo, &gotgbot.SendPhotoOpts{Caption: m.Text, MessageThreadId: thread, ReplyMarkup: markup, ReplyParameters: reply,
 			DisableNotification: m.Silent, RequestOpts: &gotgbot.RequestOpts{Timeout: b.photoTimeout}})
 	} else {
-		msg, err = b.api.SendMessage(chatID, m.Text, &gotgbot.SendMessageOpts{MessageThreadId: thread, ReplyMarkup: markup,
+		msg, err = b.api.SendMessage(chatID, m.Text, &gotgbot.SendMessageOpts{MessageThreadId: thread, ReplyMarkup: markup, ReplyParameters: reply,
 			ParseMode: parseMode(m), DisableNotification: m.Silent, RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}})
 	}
 	if err != nil {

@@ -65,6 +65,9 @@ type OutMessage struct {
 	// sending anything, unless they have a tag already (#329). A tag equal
 	// to TagReplace, a tag the module set before, is replaced (#336).
 	TagMember, Tag, TagReplace string
+	// ReplyTo is the id of a message in the same chat this one answers ("": none); when that message is gone it is sent
+	// without.
+	ReplyTo string
 	// Silent sends the message without a notification (Telegram:
 	// disable_notification), such as a schedule a module posts at night.
 	Silent bool

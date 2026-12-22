@@ -271,7 +271,7 @@ func TestOutboxUnpinPayloadRoundTrip(t *testing.T) {
 
 func TestOutboxPayloadEditHTMLKeyboard(t *testing.T) {
 	r := sqlite.Outbox{DB: sqlitetest.New(t)}
-	m := domain.OutMessage{Text: "<b>x</b>", HTML: true, Edit: "12",
+	m := domain.OutMessage{Text: "<b>x</b>", HTML: true, Edit: "12", ReplyTo: "7",
 		Keyboard: [][]domain.LinkButton{{{Text: "A", Data: "poll:v:1"}, {Text: "B", Data: "poll:v:2"}}, {{Text: "C", URL: "https://x"}}}}
 	it := domain.OutboxItem{Messenger: "telegram", To: domain.Destination{ChatID: "1"}, Msg: m, Origin: "poll:1",
 		State: domain.OutboxPending, NextAttemptAt: t0, CreatedAt: t0}

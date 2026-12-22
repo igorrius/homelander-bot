@@ -152,6 +152,16 @@
       "actionFailing": "⚠️ The action «{{.Action}}» of the module «{{.Module}}» has failed {{.Failures}} times in a row (last: {{.Error}}). You can switch it off on the module's page in the admin panel.",
       "pressed": "Got it"
     },
+    "messages": {
+      "ask": "What should I do with this?",
+      "taken": "➡️ {{.Action}}",
+      "cancelled": "All right, nothing was done with it.",
+      "expired": "This message is no longer waiting. Please forward it again.",
+      "nothing": "I can't take this. Text, photos and PDFs up to 10 MB work.",
+      "needsReply": "Reply with {{.Command}} to the message it is about, or write the text after the command.",
+      "left": "📎 Not taken: {{.Files}}. Photos and PDFs up to 10 MB work, 10 at a time.",
+      "more": "I took only the first {{.Max}} messages."
+    },
     "actions": {
       "title": "What you can do:",
       "moduleState": "• {{.Module}}: {{.State}}",
