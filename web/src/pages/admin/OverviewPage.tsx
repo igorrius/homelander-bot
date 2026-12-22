@@ -483,8 +483,8 @@ function OpenQuestionnaires() {
   )
 }
 
-/** Admin home: setup reminders, what waits for an admin, the community at a glance and how it goes, what is
- * running, the registration link and the latest applications. */
+/** Admin home: setup reminders, what waits for an admin beside the registration link, the community at a glance and
+ * how it goes, what is running and the latest applications. */
 export function OverviewPage() {
   const { t } = useTranslation()
   const summary = useSummary()
@@ -512,7 +512,17 @@ export function OverviewPage() {
       {can(me, 'privacy.manage') && <EraseRequests />}
       {can(me, 'privacy.manage') && <ConsentsEnded />}
       {can(me, 'privacy.manage') && <ConsentRenewals />}
-      <NeedsAttention />
+      <SimpleGrid cols={{ base: 1, lg: 2 }}>
+        <NeedsAttention />
+        <Card data-testid="overview-invite">
+          <Stack gap="sm">
+            <Title order={3} size="h4">
+              {t('admin.invite.title')}
+            </Title>
+            {site.data ? <InviteLink url={site.data.registerUrl} sendToChats compact /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <Loader size="sm" />}
+          </Stack>
+        </Card>
+      </SimpleGrid>
       <CommunityNow />
       <CommunityLife />
       <OverviewModuleCards />
@@ -522,17 +532,7 @@ export function OverviewPage() {
           {can(me, 'questionnaires.manage') && <OpenQuestionnaires />}
         </SimpleGrid>
       )}
-      <SimpleGrid cols={{ base: 1, lg: 2 }}>
-        <Card>
-          <Stack gap="sm">
-            <Title order={3} size="h4">
-              {t('admin.invite.title')}
-            </Title>
-            {site.data ? <InviteLink url={site.data.registerUrl} sendToChats /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <Loader size="sm" />}
-          </Stack>
-        </Card>
-        {can(me, 'applications.review') && <LatestApplications />}
-      </SimpleGrid>
+      {can(me, 'applications.review') && <LatestApplications />}
     </Stack>
   )
 }

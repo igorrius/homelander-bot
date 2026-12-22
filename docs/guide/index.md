@@ -110,6 +110,7 @@ least one house and one residency status.
   contributions to confirm, AI agent proposals, site and simple page drafts written by AI agents
   (an agent can't publish them) and modules paused after errors. Only rows with
   something waiting appear (and none of a module that is off); when nothing waits, it says so.
+- **Invite residents**: the registration link and its QR code, beside the queue.
 - **Community now**: **Active accounts**, people **Waiting for the bot** (approved but not linked
   to Telegram yet), **Houses**, **Apartments with residents** (from the housing stock) and
   **Confirmed ownership** (while Property is on), each linking to its list or report.
@@ -128,7 +129,7 @@ least one house and one residency status.
 - **From the modules**: cards that [installed modules](modules.md#module-pages) draw, when there are any.
 - **Open polls** and **Open advanced polls** with their turnout and end date, while the Polls module
   is on and something is open.
-- **Invite residents** with the registration link and a QR code, and the **Latest applications**.
+- **Latest applications**.
 
 The page has no settings: what does not apply to the community is simply not shown.
 

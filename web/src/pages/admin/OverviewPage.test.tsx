@@ -61,6 +61,15 @@ describe('OverviewPage', () => {
     expect(screen.queryByText(uk.admin.overview.attention.none)).toBeNull()
   })
 
+  it('keeps the registration link at the top, right after what needs attention', async () => {
+    mockApi(adminRoutes)
+    renderApp('/admin')
+    const invite = await screen.findByTestId('overview-invite')
+    expect(await within(invite).findByRole('button', { name: uk.admin.invite.download })).toBeInTheDocument()
+    const now = await screen.findByRole('heading', { name: uk.admin.overview.community.title })
+    expect(invite.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('says all is clear when nothing waits', async () => {
     mockApi(adminRoutes)
     renderApp('/admin')

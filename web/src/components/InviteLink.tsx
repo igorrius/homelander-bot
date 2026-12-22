@@ -38,19 +38,20 @@ function downloadPng(svg: SVGSVGElement | null, onFail: () => void) {
 
 /**
  * The public registration link as a QR code and text, with copy and "download QR" (PNG for printing or chats), and,
- * in the admin panel, "send to chats": the invitation to join, with a button that opens the bot.
+ * in the admin panel, "send to chats": the invitation to join, with a button that opens the bot. Compact: a smaller
+ * code, so it stays beside the text in half a page.
  */
-export function InviteLink({ url, sendToChats = false }: { url: string; sendToChats?: boolean }) {
+export function InviteLink({ url, sendToChats = false, compact = false }: { url: string; sendToChats?: boolean; compact?: boolean }) {
   const { t } = useTranslation()
   // POST /admin/invite/post needs invite.send.
   const mayInvite = useCan('invite.send')
   const svg = useRef<SVGSVGElement>(null)
   return (
-    <Group align="center" gap="lg" wrap="wrap">
+    <Group align="center" gap={compact ? 'md' : 'lg'} wrap="wrap">
       <Paper withBorder p={6} bg="white" style={{ lineHeight: 0 }}>
-        <QRCodeSVG value={url} size={168} title={t('qr.title')} marginSize={1} />
+        <QRCodeSVG value={url} size={compact ? 116 : 168} title={t('qr.title')} marginSize={1} />
       </Paper>
-      <Stack gap="sm" style={{ flex: '1 1 260px', minWidth: 0 }}>
+      <Stack gap="sm" style={{ flex: compact ? '1 1 150px' : '1 1 260px', minWidth: 0 }}>
         <Text size="sm" c="dimmed">
           {t('admin.invite.hint')}
         </Text>
@@ -68,7 +69,7 @@ export function InviteLink({ url, sendToChats = false }: { url: string; sendToCh
             )}
           </CopyButton>
         </Group>
-        <Group>
+        <Group gap={compact ? 'xs' : 'md'}>
           <Button variant="default" size="xs" leftSection={<IconDownload size={16} />} onClick={() => downloadPng(svg.current, () => notifications.show({ color: 'red', message: t('admin.invite.downloadFailed') }))}>
             {t('admin.invite.download')}
           </Button>
