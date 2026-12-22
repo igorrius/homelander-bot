@@ -5,10 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"time"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
@@ -20,11 +24,15 @@ type Remote interface {
 	PutObject(ctx context.Context, key string, data []byte) error
 	// ReadObject returns an object's bytes; a missing one is fs.ErrNotExist.
 	ReadObject(ctx context.Context, key string) ([]byte, error)
+	// ReadObjectStart returns at most an object's first n bytes without downloading the rest; a missing one is
+	// fs.ErrNotExist.
+	ReadObjectStart(ctx context.Context, key string, n int) ([]byte, error)
 	// RemoveObject deletes an object; a missing one is not an error.
 	RemoveObject(ctx context.Context, key string) error
 	ObjectExists(ctx context.Context, key string) (bool, error)
-	// ListObjects returns the keys below prefix, without it.
-	ListObjects(ctx context.Context, prefix string) ([]string, error)
+	// ListObjects returns the keys below prefix, without it, each with its ETag: a tag that changes with the object's
+	// content ("" when the storage gives none).
+	ListObjects(ctx context.Context, prefix string) (map[string]string, error)
 }
 
 // RemotePrefix is where the files are in S3, below the storage's prefix.
@@ -79,8 +87,8 @@ func (d *Dir) remoteExists(name string) (bool, error) {
 	return call(func(ctx context.Context) (bool, error) { return d.remote.ObjectExists(ctx, RemotePrefix+name) })
 }
 
-// remoteNames lists the files in S3; none without it.
-func (d *Dir) remoteNames(ctx context.Context) ([]string, error) {
+// remoteFiles lists the files in S3 with their ETags; none without it.
+func (d *Dir) remoteFiles(ctx context.Context) (map[string]string, error) {
 	if d.remote == nil {
 		return nil, nil
 	}
@@ -88,13 +96,78 @@ func (d *Dir) remoteNames(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := keys[:0]
-	for _, k := range keys {
-		if validName.MatchString(k) {
-			out = append(out, k)
+	maps.DeleteFunc(keys, func(k, _ string) bool { return !validName.MatchString(k) })
+	return keys, nil
+}
+
+// remoteNames lists the files in S3, sorted; none without it.
+func (d *Dir) remoteNames(ctx context.Context) ([]string, error) {
+	files, err := d.remoteFiles(ctx)
+	return slices.Sorted(maps.Keys(files)), err
+}
+
+// remoteHead is the first bytes of a file in S3, true for as long as the file has this ETag.
+type remoteHead struct {
+	etag string
+	head []byte
+}
+
+// remoteHeadReads is how many files' first bytes are read from S3 at a time.
+const remoteHeadReads = 16
+
+func (d *Dir) readRemoteHead(ctx context.Context, name string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, remoteTimeout)
+	defer cancel()
+	return d.remote.ReadObjectStart(ctx, RemotePrefix+name, headerLen)
+}
+
+// remoteHeads returns the first bytes of the files in S3 (files: names with ETags, all there are). Each file is read
+// once and remembered until its ETag changes, so asking again costs no request per file. A file removed meanwhile is
+// left out.
+func (d *Dir) remoteHeads(ctx context.Context, files map[string]string) (map[string][]byte, error) {
+	out := make(map[string][]byte, len(files))
+	var missing []string
+	d.headsMu.Lock()
+	maps.DeleteFunc(d.heads, func(name string, h remoteHead) bool {
+		etag, ok := files[name]
+		return !ok || etag != h.etag
+	})
+	for name := range files {
+		if h, ok := d.heads[name]; ok {
+			out[name] = h.head
+		} else {
+			missing = append(missing, name)
 		}
 	}
-	return out, nil
+	d.headsMu.Unlock()
+
+	var mu sync.Mutex // guards out
+	g, ctx := errgroup.WithContext(ctx)
+	g.SetLimit(remoteHeadReads)
+	for _, name := range missing {
+		g.Go(func() error {
+			head, err := d.readRemoteHead(ctx, name)
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			mu.Lock()
+			out[name] = head
+			mu.Unlock()
+			if etag := files[name]; etag != "" {
+				d.headsMu.Lock()
+				if d.heads == nil {
+					d.heads = map[string]remoteHead{}
+				}
+				d.heads[name] = remoteHead{etag: etag, head: head}
+				d.headsMu.Unlock()
+			}
+			return nil
+		})
+	}
+	return out, g.Wait()
 }
 
 // PlaceStats counts the files in the folder and in S3.

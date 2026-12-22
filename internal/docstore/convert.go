@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,22 +18,39 @@ import (
 
 var _ domain.DocumentCipher = (*Dir)(nil)
 
-// names lists the files in the folder and in S3.
-func (d *Dir) names(ctx context.Context) ([]string, error) {
+// states tells how each file, in the folder and in S3, is kept. A file in both is told by the folder's copy, the one
+// that is read. A file removed meanwhile is left out.
+func (d *Dir) states(ctx context.Context) (map[string]fileState, error) {
 	local, err := d.localNames()
 	if err != nil {
 		return nil, err
 	}
-	remote, err := d.remoteNames(ctx)
+	remote, err := d.remoteFiles(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for _, n := range remote {
-		if !slices.Contains(local, n) {
-			local = append(local, n)
-		}
+	heads, err := d.remoteHeads(ctx, remote)
+	if err != nil {
+		return nil, err
 	}
-	return local, nil
+	out := make(map[string]fileState, len(local)+len(heads))
+	for n, head := range heads {
+		out[n] = d.Crypt.stateOf(head)
+	}
+	for _, n := range local {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		s, err := d.state(n)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[n] = s
+	}
+	return out, nil
 }
 
 // localNames lists the folder's document files.
@@ -53,15 +71,15 @@ func (d *Dir) localNames() ([]string, error) {
 	return out, nil
 }
 
-// state reads a file's first bytes (all of a file in S3).
+// state tells how a file is kept by its first bytes.
 func (d *Dir) state(name string) (fileState, error) {
 	f, err := os.Open(filepath.Clean(filepath.Join(d.path, name)))
 	if errors.Is(err, fs.ErrNotExist) && d.remote != nil {
-		data, rerr := d.remoteRead(name)
+		head, rerr := d.readRemoteHead(context.Background(), name)
 		if rerr != nil {
 			return 0, rerr
 		}
-		return d.Crypt.stateOf(data[:min(len(data), headerLen)]), nil
+		return d.Crypt.stateOf(head), nil
 	}
 	if err != nil {
 		return 0, err
@@ -84,21 +102,11 @@ func (d *Dir) SetEncrypt(on bool) { d.Crypt.SetEncrypt(on) }
 // EncryptionStats counts the files by state, reading only their first bytes.
 func (d *Dir) EncryptionStats(ctx context.Context) (domain.DocumentCryptStats, error) {
 	var st domain.DocumentCryptStats
-	names, err := d.names(ctx)
+	states, err := d.states(ctx)
 	if err != nil {
 		return st, err
 	}
-	for _, n := range names {
-		if err := ctx.Err(); err != nil {
-			return st, err
-		}
-		s, err := d.state(n)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue // removed meanwhile
-		}
-		if err != nil {
-			return st, err
-		}
+	for _, s := range states {
 		switch s {
 		case statePlain:
 			st.Plain++
@@ -121,21 +129,15 @@ func (d *Dir) Convert(ctx context.Context, encrypt bool, done func()) error {
 	if encrypt && d.Crypt.KeyID() == "" {
 		return errors.New("no documents key is set")
 	}
-	names, err := d.names(ctx)
+	states, err := d.states(ctx)
 	if err != nil {
 		return err
 	}
-	for _, n := range names {
+	for _, n := range slices.Sorted(maps.Keys(states)) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		s, err := d.state(n)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
+		s := states[n]
 		if s == stateUnknown || (encrypt && s == stateCurrent) || (!encrypt && s == statePlain) {
 			continue
 		}
