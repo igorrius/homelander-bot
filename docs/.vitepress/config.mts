@@ -64,6 +64,7 @@ function sidebarEn(): DefaultTheme.SidebarItem[] {
       items: [
         { text: 'What is Homelander', link: '/introduction' },
         { text: 'Getting started', link: '/getting-started' },
+        { text: "What's new", link: '/whats-new' },
       ],
     },
     {
@@ -133,6 +134,7 @@ function sidebarUk(): DefaultTheme.SidebarItem[] {
       items: [
         { text: 'Що таке Homelander', link: '/uk/introduction' },
         { text: 'З чого почати', link: '/uk/getting-started' },
+        { text: 'Що нового', link: '/uk/whats-new' },
       ],
     },
     {
@@ -255,7 +257,7 @@ export default defineConfig({
         nav: [
           { text: 'Get started', link: '/getting-started' },
           { text: 'Admin guide', link: '/guide/' },
-          { text: 'Releases', link: `${repo}/releases` },
+          { text: "What's new", link: '/whats-new' },
         ],
         sidebar: sidebarEn(),
         editLink: { pattern: `${repo}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
@@ -272,7 +274,7 @@ export default defineConfig({
         nav: [
           { text: 'З чого почати', link: '/uk/getting-started' },
           { text: 'Посібник', link: '/uk/guide/' },
-          { text: 'Релізи', link: `${repo}/releases` },
+          { text: 'Що нового', link: '/uk/whats-new' },
         ],
         sidebar: sidebarUk(),
         editLink: { pattern: `${repo}/edit/main/docs/:path`, text: 'Редагувати сторінку на GitHub' },
