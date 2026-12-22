@@ -40,6 +40,9 @@ type moduleButton struct {
 	Data string `json:"data"`
 }
 
+// msgIDRe is a messenger's message id.
+var msgIDRe = regexp.MustCompile(`^[1-9][0-9]{0,18}$`)
+
 // moduleSendRate counts each module's messages in the current hour.
 type moduleSendRate struct {
 	mu    sync.Mutex
@@ -73,23 +76,33 @@ func parseDestination(d string) (chat, topic int64, ok bool) {
 	return chat, topic, true
 }
 
-// destinations are the values of the module's destination settings: the
-// only places msg.send may write to.
-func (run *moduleRun) destinations() map[string]bool {
-	norm, err := run.mod.Manifest.Settings.Normalize(run.mod.Settings)
-	out := map[string]bool{}
-	if err != nil {
-		return out
-	}
-	var s map[string]json.RawMessage
-	_ = json.Unmarshal(norm, &s)
-	for _, f := range run.mod.Manifest.Settings.Fields {
-		var v string
-		if f.Type == SettingDestination && json.Unmarshal(s[f.Key], &v) == nil && v != "" {
-			out[v] = true
-		}
+// settingValues are the module's settings by key, checked and with defaults; none when they do not fit its schema.
+func (m InstalledModule) settingValues() map[string]json.RawMessage {
+	out := map[string]json.RawMessage{}
+	if norm, err := m.Manifest.Settings.Normalize(m.Settings); err == nil {
+		_ = json.Unmarshal(norm, &out)
 	}
 	return out
+}
+
+// mayPost says whether dest is a place an admin chose in the module's settings: the value of a destination setting, or
+// one of a destinations setting, where a chosen chat stands for its topics too. msg.send writes nowhere else.
+func (run *moduleRun) mayPost(dest string) bool {
+	chat, topic, valid := parseDestination(dest)
+	if !valid {
+		return false
+	}
+	s := run.mod.settingValues()
+	for _, f := range run.mod.Manifest.Settings.Fields {
+		var v string
+		if f.Type == SettingDestination && json.Unmarshal(s[f.Key], &v) == nil && v == dest {
+			return true
+		}
+		if f.Type == SettingDestinations && inPlaces(s[f.Key], chat, topic) {
+			return true
+		}
+	}
+	return false
 }
 
 func (run *moduleRun) buttons(raw [][]moduleButton) ([][]LinkButton, error) {
@@ -147,6 +160,7 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 			Silent  bool             `json:"silent"`
 			Pin     bool             `json:"pin"`
 			Files   []int64          `json:"files"`
+			ReplyTo string           `json:"reply_to"`
 		}
 	)
 	if err := arg(args, 1, &text); err != nil {
@@ -161,6 +175,9 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 	}
 	if strings.TrimSpace(text) == "" || utf8.RuneCountInString(text) > moduleMsgMaxText {
 		return nil, modrt.Refuse("invalid", "a message has 1 to %d characters", moduleMsgMaxText)
+	}
+	if opts.ReplyTo != "" && (labels != nil || !msgIDRe.MatchString(opts.ReplyTo)) {
+		return nil, modrt.Refuse("invalid", "reply_to is the id of a message in the chat the message goes to, not with labels")
 	}
 	kb, err := run.buttons(opts.Buttons)
 	if err != nil {
@@ -242,6 +259,9 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 	}
 	// Shadow-mode messages go to admins privately: they are not pinned.
 	m := OutMessage{Text: text, Keyboard: kb, Silent: opts.Silent, Pin: opts.Pin && !run.mod.Shadow}
+	if !run.mod.Shadow {
+		m.ReplyTo = opts.ReplyTo
+	}
 	var ids []int64
 	if run.mod.Shadow {
 		m.Text += filesNote(files)
@@ -313,7 +333,7 @@ func (run *moduleRun) msgTarget(args []json.RawMessage) (string, []int64, error)
 	if err := json.Unmarshal(raw, &dest); err != nil {
 		return "", nil, modrt.Refuse("invalid", "argument 1 is a destination, label or labels setting's value")
 	}
-	if !run.destinations()[dest] {
+	if !run.mayPost(dest) {
 		return "", nil, modrt.Refuse("forbidden", "%q is not a destination an admin chose in the module's settings", dest)
 	}
 	return dest, nil, nil
@@ -323,12 +343,7 @@ func (run *moduleRun) msgTarget(args []json.RawMessage) (string, []int64, error)
 // may post to.
 func (run *moduleRun) labels() map[int64]bool {
 	out := map[int64]bool{}
-	norm, err := run.mod.Manifest.Settings.Normalize(run.mod.Settings)
-	if err != nil {
-		return out
-	}
-	var s map[string]json.RawMessage
-	_ = json.Unmarshal(norm, &s)
+	s := run.mod.settingValues()
 	for _, f := range run.mod.Manifest.Settings.Fields {
 		var v int64
 		if f.Type == SettingLabel && json.Unmarshal(s[f.Key], &v) == nil && v > 0 {

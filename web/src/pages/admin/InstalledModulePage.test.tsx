@@ -265,6 +265,43 @@ describe('InstalledModulePage', () => {
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power')[1]?.body).toEqual({ actionsOff: ['status', '*'] }))
   })
 
+  it('lists what the module does with messages, each with its own switch', async () => {
+    const v = view()
+    v.manifest.permissions = [{ key: 'vote', name: { uk: 'Голосувати' } }]
+    v.manifest.message_actions = [{ name: 'vote', title: { uk: 'На голосування' }, permission: 'vote', command: 'vote', chats: 'work' }]
+    v.activity = [{ at: '2026-12-04T10:00:00Z', user: { id: 7, name: 'Аліса' }, action: 'message:vote', surface: 'command', result: 'ok' }]
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/installed-modules/power': { body: v },
+      'PUT /admin/installed-modules/power': { body: v },
+    })
+    const { user } = renderApp('/admin/modules/installed/power')
+    await user.click(await screen.findByRole('tab', { name: uk.admin.installed.tabs.actions }))
+    expect(screen.getByText(uk.admin.installed.messageCommand.replace('{{command}}', '/vote'))).toBeInTheDocument()
+    expect(screen.getByTestId('action-activity')).toHaveTextContent('На голосування')
+    expect(screen.getByTestId('action-activity')).toHaveTextContent(uk.admin.installed.surface.command)
+    await user.click(screen.getByRole('switch', { name: 'На голосування' }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power')[0]?.body).toEqual({ actionsOff: ['message:vote'] }))
+  })
+
+  it('chooses several chats for a destinations setting', async () => {
+    const v = view()
+    v.manifest.settings.fields = [{ key: 'work', type: 'destinations', label: { uk: 'Робочі чати' } }]
+    v.settings = { work: ['chat:3'] }
+    v.secretsSet = []
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/chats': { body: chats },
+      'GET /admin/installed-modules/power': { body: v },
+      'PUT /admin/installed-modules/power/settings': { body: v },
+    })
+    const { user } = renderApp('/admin/modules/installed/power')
+    await user.click(await screen.findByLabelText('Робочі чати', { selector: 'input' }))
+    await user.click(await screen.findByRole('option', { name: 'Будинок 1 / Світло' }))
+    await user.click(screen.getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power/settings')[0]?.body).toEqual({ settings: { work: ['chat:3', 'chat:3:9'] } }))
+  })
+
   it("names an action's permission and links to the roles for a viewer who may change them", async () => {
     const v = view()
     v.manifest.permissions = [{ key: 'open', name: { en: 'Open the barrier' } }]

@@ -221,6 +221,9 @@ func (r *ModuleRuntime) Check(ctx context.Context, m ModuleManifest, source stri
 	if err := r.checkPageCommands(ctx, m); err != nil {
 		return err
 	}
+	if err := r.checkMessageCommands(ctx, m); err != nil {
+		return err
+	}
 	items, err := r.R.Data.List(ctx)
 	if err != nil {
 		return err

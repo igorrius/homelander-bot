@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 
@@ -192,7 +193,7 @@ func (t tools) addCommunity(s *mcp.Server) {
 		t.addChats(s)
 	}
 	table := t.moduleSettingsTable()
-	if len(table) == 0 {
+	if len(table) == 0 && d.Runtime == nil {
 		return
 	}
 	codes := make([]string, 0, len(table))
@@ -200,12 +201,28 @@ func (t tools) addCommunity(s *mcp.Server) {
 		codes = append(codes, c)
 	}
 	slices.Sort(codes)
-	which := "Modules with settings: " + strings.Join(codes, ", ") + "."
+	which := "Built-in modules with settings: " + strings.Join(codes, ", ") + "."
+	if d.Runtime != nil {
+		which += " An installed module's code (module_list) works too."
+	}
+	find := func(ctx context.Context, code string) (moduleSettings, error) {
+		if m, ok := table[code]; ok {
+			return m, nil
+		}
+		if d.Runtime != nil {
+			if m, err := d.Runtime.Get(ctx, code); err == nil && len(m.Manifest.Settings.Fields) > 0 {
+				return t.installedSettings(m), nil
+			} else if err != nil && !isNotFound(err) {
+				return moduleSettings{}, err
+			}
+		}
+		return moduleSettings{}, inputError("module %q has no settings; %s", code, which)
+	}
 	mcp.AddTool(s, &mcp.Tool{Name: "module_settings_get", Description: "Read a module's settings and what each means. " + which},
 		handler(t, func(ctx context.Context, _ domain.Actor, in moduleCodeIn) (moduleSettingsOut, error) {
-			m, ok := table[in.Code]
-			if !ok {
-				return moduleSettingsOut{}, inputError("module %q has no settings; %s", in.Code, which)
+			m, err := find(ctx, in.Code)
+			if err != nil {
+				return moduleSettingsOut{}, err
 			}
 			v, err := m.get(ctx)
 			if err != nil {
@@ -214,11 +231,11 @@ func (t tools) addCommunity(s *mcp.Server) {
 			return moduleSettingsOut{Code: in.Code, About: m.about, Settings: asMap(v)}, nil
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "module_settings_save", Description: "Change a module's settings: only the settings given change. The module must be on. " + which},
+	mcp.AddTool(s, &mcp.Tool{Name: "module_settings_save", Description: "Change a module's settings: only the settings given change (null: back to the default). A built-in module must be on; an installed one's secret settings are filled only in the panel. " + which},
 		handler(t, func(ctx context.Context, a domain.Actor, in moduleSettingsIn) (moduleSettingsOut, error) {
-			m, ok := table[in.Code]
-			if !ok {
-				return moduleSettingsOut{}, inputError("module %q has no settings; %s", in.Code, which)
+			m, err := find(ctx, in.Code)
+			if err != nil {
+				return moduleSettingsOut{}, err
 			}
 			cur, err := m.get(ctx)
 			if err != nil {
@@ -241,6 +258,86 @@ func (t tools) addCommunity(s *mcp.Server) {
 			}
 			return moduleSettingsOut{Code: in.Code, About: m.about, Settings: asMap(v)}, nil
 		}))
+}
+
+// installedSettings reads and saves the settings of a module an admin installed, by the module's own schema. Its secrets
+// are never shown and never taken: a secret given to an agent would stay in its chat.
+func (t tools) installedSettings(m domain.InstalledModule) moduleSettings {
+	fields := m.Manifest.Settings.Fields
+	shown := func(m domain.InstalledModule) map[string]any {
+		out := asMap(hideSecrets(m))
+		for _, f := range fields {
+			if _, ok := out[f.Key]; !ok {
+				out[f.Key] = nil
+			}
+		}
+		return out
+	}
+	return moduleSettings{about: aboutFields(fields),
+		get: func(context.Context) (any, error) { return shown(m), nil },
+		save: func(ctx context.Context, raw []byte, a domain.Actor) (any, error) {
+			in := map[string]any{}
+			if err := json.Unmarshal(raw, &in); err != nil {
+				return nil, inputError("settings: %v", err)
+			}
+			for _, f := range fields {
+				if f.Type != domain.SettingSecret {
+					continue
+				}
+				if v := in[f.Key]; v != nil && v != maskedValue {
+					return nil, inputError("settings: %q is a secret; an admin fills it in the panel, on the module's page", f.Key)
+				}
+				delete(in, f.Key)
+			}
+			raw, err := json.Marshal(in)
+			if err != nil {
+				return nil, err
+			}
+			saved, err := t.d.Runtime.SaveSettings(ctx, m.Manifest.Code, raw, a)
+			if err != nil {
+				return nil, err
+			}
+			next := m
+			next.Settings = saved
+			return shown(next), nil
+		}}
+}
+
+// aboutFields says what each setting of an installed module is: its key, type, choices, label and help.
+func aboutFields(fields []domain.ModuleSettingField) string {
+	lines := make([]string, 0, len(fields))
+	for _, f := range fields {
+		kind := f.Type
+		if f.Required {
+			kind += ", required"
+		}
+		if len(f.Options) > 0 {
+			values := make([]string, len(f.Options))
+			for i, o := range f.Options {
+				values[i] = o.Value
+			}
+			kind += ": " + strings.Join(values, " | ")
+		}
+		line := f.Key + " (" + kind + ") " + anyText(f.Label)
+		if h := anyText(f.Help); h != "" {
+			line += ". " + h
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n") + "\nThe value of each type is described in module_guide, Settings; chat ids are in chat_list, label ids in label_list."
+}
+
+// anyText is a text by language in English, else in the first language it has.
+func anyText(m map[string]string) string {
+	if s := m["en"]; s != "" {
+		return s
+	}
+	for _, l := range slices.Sorted(maps.Keys(m)) {
+		if m[l] != "" {
+			return m[l]
+		}
+	}
+	return ""
 }
 
 // asMap turns settings into their JSON object.

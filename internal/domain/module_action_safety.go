@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -64,7 +65,7 @@ func (f *actionFailures) add(key string, failed bool) bool {
 	return f.runs[key] == actionFailAlert
 }
 
-// SetActionsOff switches a module's actions off (the names given; "*" all of them) and every other one on. A switched
+// SetActionsOff switches a module's actions off (the names given, "message:<name>" for a message action; "*" all of them) and every other one on. A switched
 // off action disappears from the bot and the cabinet and is refused.
 func (r *ModuleRuntime) SetActionsOff(ctx context.Context, code string, off []string, a Actor) (InstalledModule, error) {
 	var out InstalledModule
@@ -76,7 +77,11 @@ func (r *ModuleRuntime) SetActionsOff(ctx context.Context, code string, off []st
 		names := []string{}
 		for _, n := range off {
 			if n != "*" {
-				if _, ok := m.Manifest.Action(n); !ok {
+				_, ok := m.Manifest.Action(n)
+				if msg, isMsg := strings.CutPrefix(n, ModuleEventMessage); isMsg {
+					_, ok = m.Manifest.MessageAction(msg)
+				}
+				if !ok {
 					return &ValidationError{Fields: map[string]string{"off": "unknown_action"}}
 				}
 			}
@@ -141,6 +146,8 @@ func (r *ModuleRuntime) actionOutcome(ctx context.Context, m InstalledModule, na
 		label := name
 		if a, ok := m.Manifest.Action(name); ok {
 			label = moduleName(a.Label, loc, name)
+		} else if a, ok := m.Manifest.MessageAction(strings.TrimPrefix(name, ModuleEventMessage)); ok {
+			label = moduleName(a.Title, loc, name)
 		}
 		return OutMessage{Text: r.I18n.T(loc, "bot.modules.actionFailing", map[string]any{"Module": moduleName(m.Manifest.Name, loc, m.Code),
 			"Action": label, "Failures": actionFailAlert, "Error": result}, nil)}, nil

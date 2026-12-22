@@ -16,6 +16,8 @@ step.
 - It **reacts to events**: it was installed, its settings changed, a schedule (every 30 minutes, every
   day at the time you choose), a message in a group, a change of a data item, another module's event,
   a press of a button it sent, a call of its webhook by a device in the building.
+- It can **take a message a person hands it**: forwarded to the bot, or by a command in reply to it in a chat you choose.
+  See [Handing a message to a module](modules.md#messages).
 - It **keeps its data in the data space** under its own code (`weather.*`), where the site, pages and
   other modules read it with the usual visibility (everyone, residents, admins).
 - It may **post** to the chats, forum topics and [labels](chats.md) you choose in its settings (a label

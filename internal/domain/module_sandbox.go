@@ -86,7 +86,7 @@ type ModuleTestRun struct {
 	Error      string    `json:"error,omitempty"`
 	DurationMS float64   `json:"duration_ms"`
 	HostCalls  int       `json:"host_calls"`
-	// Answer is what an action:<name> event answered: what the resident would see.
+	// Answer is what an action:<name> or message:<name> event answered: what the resident would see.
 	Answer *ModuleActionResult `json:"answer,omitempty"`
 	// Page is what a view:, call: or form: event answered, as the core checked it: a page's blocks, or a reply.
 	Page any `json:"page,omitempty"`
@@ -140,7 +140,7 @@ type moduleTestKV struct {
 // moduleTestWrites are the host calls a test records; data writes are also
 // replayed before the next event, so the module reads what it wrote.
 var moduleTestWrites = map[string]bool{"data.set": true, "table.upsert": true, "table.delete": true, "kv.set": true, "bus.publish": true,
-	"msg.send": true, "msg.send_premise": true, "msg.reply": true, "msg.delete": true, "msg.edit": true, "msg.pin": true, "msg.unpin": true, "msg.delete_group": true,
+	"msg.send": true, "msg.send_premise": true, "msg.dm": true, "msg.reply": true, "msg.delete": true, "msg.edit": true, "msg.pin": true, "msg.unpin": true, "msg.delete_group": true,
 	"chat.approve": true, "chat.decline": true, "chat.invite": true, "chat.remove": true, "msg.tag_members": true, "msg.tag_user": true, "vehicles.call": true, "http.fetch": true, "http.send": true,
 	"pages.badge": true, "files.delete": true}
 
@@ -217,12 +217,22 @@ func (d ModuleDraft) eventData(ev ModuleTestEvent) json.RawMessage {
 			return mustJSON(map[string]any{"version": d.Version, "previous": "0.0.0"})
 		}
 	}
-	if _, _, page := pageEvent(ev.Type); ev.Type != ModuleEventButton && !strings.HasPrefix(ev.Type, ModuleEventAction) && !page {
+	message := strings.HasPrefix(ev.Type, ModuleEventMessage)
+	if _, _, page := pageEvent(ev.Type); ev.Type != ModuleEventButton && !strings.HasPrefix(ev.Type, ModuleEventAction) && !page && !message {
 		return data
 	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil || fields == nil {
 		return data // not an object: the module gets what the test gave
+	}
+	if message {
+		for k, v := range map[string]string{"via": `"forward"`, "text": `""`, "args": `""`, "files": "[]", "messages": "1",
+			"author": "null", "at": "null", "place": "null", "message": "null"} {
+			if _, given := fields[k]; !given {
+				fields[k] = json.RawMessage(v)
+			}
+		}
+		data = mustJSON(fields)
 	}
 	_, hasPerms := fields["permissions"]
 	_, hasResident := fields["resident"]
@@ -335,7 +345,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 			if err != nil {
 				return err
 			}
-			if strings.HasPrefix(ev.Type, ModuleEventAction) {
+			if strings.HasPrefix(ev.Type, ModuleEventAction) || strings.HasPrefix(ev.Type, ModuleEventMessage) {
 				res, ok := parseActionResult(out, d.Manifest)
 				if !ok {
 					return fmt.Errorf("%s returned %s: an action answers {ok?, text, state?, buttons?}", ev.Type, clip(string(out), 200))

@@ -25,7 +25,7 @@ export interface InstalledModule {
 
 export type SettingType =
   | 'text' | 'textarea' | 'localized_text' | 'number' | 'bool' | 'select' | 'multiselect' | 'time' | 'time_range'
-  | 'schedule' | 'template' | 'secret' | 'destination' | 'label' | 'labels' | 'data_key' | 'house' | 'entrance'
+  | 'schedule' | 'template' | 'secret' | 'destination' | 'destinations' | 'label' | 'labels' | 'data_key' | 'house' | 'entrance'
   | 'date' | 'color' | 'period' | 'list' | 'datetime' | 'person' | 'files'
 
 /** One field of a module's settings schema. */
@@ -60,6 +60,8 @@ export interface ModuleManifest {
   settings: { fields?: SettingField[] }
   /** What it offers residents in the bot and the cabinet, each guarded by one of its permissions. */
   actions?: ModuleAction[]
+  /** What it does with a message a person hands it: forwarded to the bot, or by a command in reply to it in a chat. */
+  message_actions?: ModuleMessageAction[]
   /** Its own permissions roles may hold (module:<code>.<key>); a risky one is as sensitive as a core one. */
   permissions?: ModuleRolePermission[]
   /** A data key it keeps its current state in, shown next to its actions. */
@@ -83,6 +85,18 @@ export interface ModuleAction {
   cooldown_s?: number
 }
 
+/** Something a module does with a message; in actionsOff and the last calls it is "message:<name>". */
+export interface ModuleMessageAction {
+  name: string
+  title: Record<string, string>
+  description?: Record<string, string>
+  permission: string
+  accept?: ('text' | 'image' | 'pdf')[]
+  /** The group command, such as "vote", in the chats of the settings field chats. */
+  command?: string
+  chats?: string
+}
+
 /** A permission a module declares for roles; key is short ("cameras.view"). */
 export interface ModuleRolePermission {
   key: string
@@ -96,7 +110,7 @@ export interface ActionCall {
   at: string
   user: { id: number; name: string } | null
   action: string
-  surface: 'bot' | 'cabinet' | string
+  surface: 'bot' | 'cabinet' | 'forward' | 'command' | string
   result: string
 }
 

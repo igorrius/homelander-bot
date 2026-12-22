@@ -22,8 +22,10 @@ type GroupEvent struct {
 	// Joined are the people who joined or were added (Kind member_joined).
 	Joined     []GroupMember
 	Text, Kind string // Kind: text, photo, video, sticker, voice, document, member_joined, member_left, other
-	At         time.Time
-	Reply      *GroupEvent // the replied message, one level deep
+	// Files are the photo or document it carries, to fetch from the messenger.
+	Files []IncomingFile
+	At    time.Time
+	Reply *GroupEvent // the replied message, one level deep
 }
 
 // GroupMember is someone in a group, by their messenger account.

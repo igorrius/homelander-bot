@@ -388,6 +388,11 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleButtons(domain.PageButtonPrefix, moduleActions.Pages(), "")
 	bot.HandleCommand("services", moduleActions)
 	bot.HandleDynamicCommands(moduleActions)
+	// Messages people hand to modules: forwarded to the bot, or by a command in reply to one in a chat.
+	moduleMessages := &domain.ModuleMessagesBot{ModuleActionsBot: moduleActions, BotUsername: bot.Username()}
+	bot.HandleMessages(moduleMessages)
+	bot.HandleButtons(domain.MessageButtonPrefix, moduleMessages, "")
+	bus.Subscribe(events, "modules-message", moduleMessages.OnGroupEvent)
 	bot.HandleStart("home", reportCards)
 	// Invitations (roles and access §6): the link claims the invitation, the shared phone accepts it.
 	bot.HandleStart(domain.InvitationStartPrefix, invitations)

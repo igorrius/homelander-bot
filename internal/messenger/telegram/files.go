@@ -81,7 +81,7 @@ func (b *Bot) FetchFile(ctx context.Context, fileID string, limit int64) ([]byte
 	return b.files.Fetch(ctx, fileID, limit)
 }
 
-// incomingFile is the photo (its largest size) or document of a private message; false when it has none.
+// incomingFile is the photo (its largest size) or document of a message; false when it has none.
 func incomingFile(m *gotgbot.Message) (domain.IncomingFile, bool) {
 	switch {
 	case len(m.Photo) > 0:

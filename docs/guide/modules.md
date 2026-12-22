@@ -142,6 +142,33 @@ A form or a setting may ask for a **person**: the list offers only the people wh
 module names (never Administrators by the mere fact of being one, never all residents), so "the chair" or "a board
 member" is set by giving roles, not by typing names.
 
+### Handing a message to a module {#messages}
+
+Work often starts in another chat: someone posts an invoice, a neighbour describes a problem. A module can take such a
+message as it is, so nobody retypes it. There are two ways, both only for people whose roles hold the module's
+permission:
+
+- **Forward it to the bot** in private: one message, several at once, or just send a photo or a PDF. The bot asks
+  **What should I do with this?** and lists what this person's modules can do with it, such as "Question to the
+  board". Nothing is kept until they choose.
+- **Reply to it with the module's command** in a group, such as `/vote`. The command works only in the chats an admin
+  chose in the module's settings, and until they choose one, nowhere. Whoever gave the command gets the answer in
+  private; the module may post in that chat itself, for example a message with voting buttons.
+
+The module gets the text and the files of that message only. It never learns the name of who wrote it; if they hold a
+role with the module's permission too, it learns which person it was. All other messages in groups stay anonymous
+to modules, as before. Photos and PDFs up to 10 MB are taken; the bot names any file it left out.
+
+An admin sees every such call on the module's page under **Resident actions** and can switch each off there.
+
+Worth knowing about Telegram:
+
+- The chat must not be [muted](chats.md#active-or-muted) if the module is to post there.
+- A reply to an album gives the bot only one of its files. Forward the album to hand over all of it.
+- If the bot is not an admin of the group, turn privacy mode off for it in BotFather, then remove it from the group and
+  add it again. Otherwise it may see only `/vote@name_of_the_bot`.
+- An admin who writes on behalf of the group cannot use the command: the bot does not see who it is.
+
 ### A removed module's data {#removed}
 
 A removed module's own data (`<code>.*`) is not deleted at once. It is hidden from the site, residents

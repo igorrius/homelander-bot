@@ -53,6 +53,9 @@ type ModuleManifest struct {
 	// Actions are what it offers residents in the bot and the cabinet, each guarded by one of its own permissions
 	// (#236).
 	Actions []ModuleAction `json:"actions,omitempty"`
+	// MessageActions are what it does with a message a person hands it: forwarded to the bot, or by a command in reply
+	// to it in a chat an admin chose.
+	MessageActions []ModuleMessageAction `json:"message_actions,omitempty"`
 	// Status is a data key it owns whose value (a string, or an object's "text") the bot and the cabinet show as the
 	// current state next to its actions ("Barrier: closed").
 	Status string `json:"status,omitempty"`
@@ -271,6 +274,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 	m.Settings.check(v)
 	checkRolePermissions(v, m)
 	checkActions(v, m)
+	checkMessageActions(v, m)
 	checkPages(v, m)
 	return v.err()
 }
@@ -423,6 +427,10 @@ func (m *ModuleManifest) CanWrite(key string) bool {
 func (m *ModuleManifest) Listens(kind string) bool {
 	if name, ok := strings.CutPrefix(kind, ModuleEventAction); ok {
 		_, declared := m.Action(name)
+		return declared
+	}
+	if name, ok := strings.CutPrefix(kind, ModuleEventMessage); ok {
+		_, declared := m.MessageAction(name)
 		return declared
 	}
 	if k, name, ok := pageEvent(kind); ok {

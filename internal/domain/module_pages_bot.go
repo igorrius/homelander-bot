@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -187,8 +188,12 @@ func (b *ModuleActionsBot) AfterForm(ctx context.Context, messenger, chatID stri
 		}
 		arg = rep.Goto.Arg
 	}
-	reply, err := b.page(ctx, u, loc, k.Module, page, arg, replyLine(t, rep))
-	if err != nil {
+	line := replyLine(t, rep)
+	var reply ButtonReply
+	var err error
+	if page == "" { // the form was opened from a message, not a page
+		reply = ButtonReply{Text: cmp.Or(line, "✅"), HTML: true}
+	} else if reply, err = b.page(ctx, u, loc, k.Module, page, arg, line); err != nil {
 		return err
 	}
 	ms, err := b.Messengers.Get(messenger)

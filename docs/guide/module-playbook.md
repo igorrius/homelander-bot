@@ -20,6 +20,7 @@ your languages and with your settings, and you change whatever does not fit.
 | [Call the owner from a plate camera](#plate-camera) | a webhook, `vehicles.call` | A car standing in the way of the gate |
 | [Staff-only controls](#staff-controls) | module permissions, an action, a button | A reset only the boiler room's staff may press |
 | [A board's own pages](#board-pages) | pages, forms, people by permission | A journal and a new-question form only the board sees |
+| [A vote from a chat message](#message-vote) | a message action, a command, buttons | An invoice in the work chat becomes a vote in one reply |
 | [Weather forecast](build-a-module.md#steps) | a schedule, `http.fetch`, warnings | Morning forecast, frost and wind warnings |
 
 ## Clean up join and leave notices {#join-cleaner}
@@ -533,6 +534,67 @@ export function on_event(e) {
 
 **Watch out.** The journal stays in the module's data, visible to admins only: residents never receive it. A row's
 **Close** button reaches every member, so the module must check `chair` itself.
+
+## A vote from a chat message {#message-vote}
+
+**Problem.** The manager posts an invoice in the work chat and the board has to decide. Today someone retypes it into
+a form, or people answer "+" and nobody counts.
+
+**Ask your agent:**
+
+```text
+Extend our board module: a board member replies /vote to a
+message in the work chat, and the module posts it there as
+a vote with buttons, with the invoice attached. The same
+from a message forwarded to the bot should open the new
+question form, already filled in. Read module_guide first
+and show me the plan before you write code.
+```
+
+**The plan should say:**
+
+- one or two `message_actions`, each with a permission of the module, and a `destinations` setting for the work chats;
+- `messages.send` and the `button` event for the vote; no `group.message` and no `people.read` unless it needs them.
+
+**The heart of it:**
+
+```json
+"permissions": [{"key": "propose", "name": {"en": "Put a question to the board"}},
+                {"key": "vote", "name": {"en": "Vote on the board"}}],
+"messages": {"send": true}, "events": ["button"],
+"message_actions": [{"name": "vote", "title": {"en": "Put to the vote"}, "permission": "propose",
+                     "command": "vote", "chats": "work_chats"}],
+"settings": {"fields": [{"key": "work_chats", "type": "destinations", "label": {"en": "Work chats"}}]}
+```
+
+```js
+export function on_event(e) {
+  const d = e.data, kv = homelander.kv;
+  if (e.type === "message:vote") {
+    if (!d.place) return {ok: false, text: "Reply with /vote in a work chat where the bot may write."};
+    const id = d.request;
+    const text = d.text || "See the file";
+    const sent = homelander.msg.send(d.place, "Vote: " + text, {reply_to: d.message, files: d.files.map((f) => f.id),
+      buttons: [[{text: "For", data: "for:" + id}, {text: "Against", data: "no:" + id}]]});
+    kv.set("q:" + id, {text, ref: sent.ref, votes: {}});
+    return "The vote is in the chat.";
+  }
+  if (e.type === "button") {
+    if (!d.permissions.includes("vote")) return;
+    const [choice, id] = d.data.split(":");
+    const q = kv.get("q:" + id);
+    if (!q) return;
+    q.votes[d.user] = choice;
+    kv.set("q:" + id, q);
+  }
+}
+```
+
+**Set it up.** Give the two permissions to roles, choose the work chats in the module's settings and let the bot write
+there (a new chat is muted). [What Telegram allows](modules.md#messages) says what else to check.
+
+**Watch out.** Buttons in a group reach everybody in it, so the module checks `vote` on each press. The command's answer
+goes to the person in private; only what the module posts with `msg.send` is seen in the chat.
 
 ## Patterns that come up in every module {#patterns}
 

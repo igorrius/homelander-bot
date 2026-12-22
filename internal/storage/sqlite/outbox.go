@@ -51,6 +51,7 @@ type payloadJSON struct {
 	Tag       string `json:"tag,omitempty"`
 	// TagReplace is the member's tag that Tag may replace.
 	TagReplace string `json:"tag_replace,omitempty"`
+	ReplyTo    string `json:"reply_to,omitempty"` // the message id this one answers
 }
 
 type buttonJSON struct {
@@ -63,7 +64,7 @@ type buttonJSON struct {
 func encodePayload(m domain.OutMessage) (string, error) {
 	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID, Pin: m.Pin, Unpin: m.Unpin, HTML: m.HTML, Edit: m.Edit,
 		File: m.ImageFileID, Stored: m.StoredFileID, Resend: m.Resend, Silent: m.Silent, DeleteOf: m.DeleteOf, DeleteMessage: m.DeleteMessage,
-		TagMember: m.TagMember, Tag: m.Tag, TagReplace: m.TagReplace}
+		TagMember: m.TagMember, Tag: m.Tag, TagReplace: m.TagReplace, ReplyTo: m.ReplyTo}
 	for _, b := range m.Buttons {
 		p.Buttons = append(p.Buttons, buttonJSON(b))
 	}
@@ -96,6 +97,7 @@ func scanOutbox(s scanner) (domain.OutboxItem, error) {
 	it.Msg.Text, it.Msg.ImageAssetID, it.Msg.Pin, it.Msg.Unpin = p.Text, p.Image, p.Pin, p.Unpin
 	it.Msg.HTML, it.Msg.Edit, it.Msg.ImageFileID, it.Msg.Resend = p.HTML, p.Edit, p.File, p.Resend
 	it.Msg.StoredFileID = p.Stored
+	it.Msg.ReplyTo = p.ReplyTo
 	it.Msg.DeleteOf, it.Msg.DeleteMessage, it.Msg.Silent = p.DeleteOf, p.DeleteMessage, p.Silent
 	it.Msg.TagMember, it.Msg.Tag, it.Msg.TagReplace = p.TagMember, p.Tag, p.TagReplace
 	for _, b := range p.Buttons {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/igorrius/homelander-bot/internal/modrt"
@@ -45,7 +46,7 @@ func (run *moduleRun) msgDM(ctx context.Context, args []json.RawMessage) (json.R
 	}
 	holder := false
 	if err == nil && u.Status == StatusActive {
-		if holder, err = run.holdsOwnPermission(ctx, u); err != nil {
+		if holder, err = run.rt.holdsOwnPermission(ctx, run.mod, u.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -92,18 +93,16 @@ func (run *moduleRun) msgDM(ctx context.Context, args []json.RawMessage) (json.R
 	return ok(map[string]any{"queued": true, "shadow": false, "ref": msgRef(ids)})
 }
 
-// holdsOwnPermission is whether u is among the people.with_permission holders of one of the module's own
+// holdsOwnPermission is whether a person is among the people.with_permission holders of one of the module's own
 // permissions: through a role that is neither the automatic Residents role nor Administrator.
-func (run *moduleRun) holdsOwnPermission(ctx context.Context, u User) (bool, error) {
-	for _, p := range run.mod.Manifest.Permissions {
-		hs, err := run.rt.holders(ctx, run.mod.Code, p.Key)
+func (r *ModuleRuntime) holdsOwnPermission(ctx context.Context, m InstalledModule, userID int64) (bool, error) {
+	for _, p := range m.Manifest.Permissions {
+		hs, err := r.holders(ctx, m.Code, p.Key)
 		if err != nil {
 			return false, err
 		}
-		for _, h := range hs {
-			if h.ID == u.ID {
-				return true, nil
-			}
+		if slices.ContainsFunc(hs, func(h PersonRef) bool { return h.ID == userID }) {
+			return true, nil
 		}
 	}
 	return false, nil

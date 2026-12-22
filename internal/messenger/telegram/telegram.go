@@ -68,11 +68,12 @@ type GroupMessage struct {
 	ChatID, ChatTitle, MessageID, ThreadID               string // ThreadID: forum topic, "" outside topics
 	FromExternalID, FromUsername, FromName, LanguageCode string
 	FromBot                                              bool
-	AnonymousAdmin                                       bool                 // posted on behalf of the chat
-	FromTag                                              string               // the sender's member tag or custom title in the group, "" = none
-	Joined                                               []domain.GroupMember // who joined or was added (member_joined)
-	Text                                                 string               // the text, or a media caption
-	Kind                                                 string               // text, photo, video, sticker, voice, document, member_joined, member_left, other
+	AnonymousAdmin                                       bool                  // posted on behalf of the chat
+	FromTag                                              string                // the sender's member tag or custom title in the group, "" = none
+	Joined                                               []domain.GroupMember  // who joined or was added (member_joined)
+	Text                                                 string                // the text, or a media caption
+	Kind                                                 string                // text, photo, video, sticker, voice, document, member_joined, member_left, other
+	Files                                                []domain.IncomingFile // the photo or document it carries
 	At                                                   time.Time
 	Reply                                                *GroupMessage // the replied message, one level deep
 }
@@ -81,7 +82,7 @@ type GroupMessage struct {
 func (g GroupMessage) Event() domain.GroupEvent {
 	e := domain.GroupEvent{Messenger: Type, ChatID: g.ChatID, MessageID: g.MessageID, ThreadID: g.ThreadID,
 		FromExternalID: g.FromExternalID, FromName: g.FromName, FromUsername: g.FromUsername, FromBot: g.FromBot,
-		AnonymousAdmin: g.AnonymousAdmin, FromTag: g.FromTag, Joined: g.Joined, Text: g.Text, Kind: g.Kind, At: g.At}
+		AnonymousAdmin: g.AnonymousAdmin, FromTag: g.FromTag, Joined: g.Joined, Text: g.Text, Kind: g.Kind, Files: g.Files, At: g.At}
 	if g.Reply != nil {
 		r := g.Reply.Event()
 		e.Reply = &r
@@ -130,6 +131,7 @@ type Bot struct {
 	// fileHandlers take private photos and documents; files reads them.
 	fileHandlers []domain.FileHandler
 	files        Files
+	messages     domain.MessageHandler
 	members      Members
 	joins        JoinRequests
 	guard        JoinGuard
@@ -280,6 +282,9 @@ func groupMessage(m *gotgbot.Message) GroupMessage {
 	if g.Text == "" {
 		g.Text = m.Caption
 	}
+	if f, ok := incomingFile(m); ok {
+		g.Files = []domain.IncomingFile{f}
+	}
 	if m.From != nil {
 		g.FromExternalID, g.FromUsername = strconv.FormatInt(m.From.Id, 10), m.From.Username
 		g.FromName = strings.TrimSpace(m.From.FirstName + " " + m.From.LastName)
@@ -336,7 +341,7 @@ func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {
 			b.askContact(ctx, m.Chat.Id, lang)
 		}
 	case m.Text == "" && (len(m.Photo) > 0 || m.Document != nil):
-		if !b.takePrivateFile(ctx, m) {
+		if !b.takePrivateFile(ctx, m) && !b.takePrivateMessage(ctx, m) {
 			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
 		}
 	case b.isCommand(m.Text, "cabinet"):
@@ -359,7 +364,7 @@ func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {
 			}
 			return
 		}
-		if !b.takePrivateText(ctx, m) {
+		if !b.takePrivateText(ctx, m) && (m.ForwardOrigin == nil || !b.takePrivateMessage(ctx, m)) {
 			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
 		}
 	}
@@ -389,6 +394,40 @@ func (b *Bot) takePrivateText(ctx context.Context, m *gotgbot.Message) bool {
 		return false
 	}
 	return taken
+}
+
+// HandleMessages offers h the private messages nothing waited for: forwarded ones, and photos and documents.
+func (b *Bot) HandleMessages(h domain.MessageHandler) { b.messages = h }
+
+func (b *Bot) takePrivateMessage(ctx context.Context, m *gotgbot.Message) bool {
+	if b.messages == nil {
+		return false
+	}
+	taken, err := b.messages.OnMessage(ctx, Type, strconv.FormatInt(m.From.Id, 10), strconv.FormatInt(m.Chat.Id, 10), incomingMessage(m))
+	if err != nil {
+		b.log.Warn("telegram private message not handled", "err", err)
+	}
+	return taken
+}
+
+// incomingMessage is a private message as something to hand over: who first wrote a forwarded one (not when they hide
+// their account), or the person who sent it.
+func incomingMessage(m *gotgbot.Message) domain.IncomingMessage {
+	out := domain.IncomingMessage{Text: m.Text, FromExternalID: strconv.FormatInt(m.From.Id, 10), At: time.Unix(m.Date, 0).UTC()}
+	if out.Text == "" {
+		out.Text = m.Caption
+	}
+	if f, ok := incomingFile(m); ok {
+		out.Files = []domain.IncomingFile{f}
+	}
+	if m.ForwardOrigin != nil {
+		o := m.ForwardOrigin.MergeMessageOrigin()
+		out.FromExternalID, out.At = "", time.Unix(o.Date, 0).UTC()
+		if o.SenderUser != nil && !o.SenderUser.IsBot {
+			out.FromExternalID = strconv.FormatInt(o.SenderUser.Id, 10)
+		}
+	}
+	return out
 }
 
 // isCommand reports whether text is /name, /name@<this bot> or either
