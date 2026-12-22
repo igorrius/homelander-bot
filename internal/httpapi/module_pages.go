@@ -37,12 +37,12 @@ func pageLocale(lang string, u domain.User) string {
 	return u.Locale
 }
 
-// pageSurface is where a page is opened: admin (staff only), cabinet or card.
+// pageSurface is where a page is opened: cabinet, card, or a place in the admin panel (staff only).
 func pageSurface(s string, u domain.User) (string, bool) {
 	switch s {
 	case domain.PageSurfaceCabinet, domain.PageSurfaceCard:
 		return s, true
-	case domain.PageSurfaceAdmin, domain.PageSurfacePremise, domain.PageSurfaceOwner, domain.PageSurfacePerson:
+	case domain.PageSurfaceAdmin, domain.PageSurfaceOverview, domain.PageSurfacePremise, domain.PageSurfaceOwner, domain.PageSurfacePerson:
 		return s, u.HasRole()
 	}
 	return "", false

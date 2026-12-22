@@ -6,7 +6,7 @@ import { i18n } from '../../i18n'
 import { callsTo, mockApi } from '../../test/api'
 import { renderWithProviders } from '../../test/render'
 import { usePremise } from '../../api/stock'
-import { RecordSections } from './RecordSections'
+import { OverviewModuleCards, RecordSections } from './RecordSections'
 
 /** The card's own data, as the premise card reads it. */
 function Card() {
@@ -55,6 +55,22 @@ describe('module sections on record cards', () => {
     expect(await screen.findByText('Saved')).toBeInTheDocument()
     // The module may have changed what the card shows, so the card's own data is read again.
     await waitFor(() => expect(callsTo(calls, 'GET /admin/premises/37')).toHaveLength(2))
+  })
+
+  it('draws the cards of the Overview without a record, with a link to the whole page', async () => {
+    const power: MyPage = { ...journal, module: 'power', name: 'now', title: { en: 'Power' }, surfaces: ['admin', 'overview'] }
+    const { calls } = mockApi({
+      'GET /me/pages': { body: [register, journal, power] },
+      'GET /me/pages/power/now': { body: { blocks: [{ type: 'text', text: 'The power is on' }] } },
+    })
+    renderWithProviders(<OverviewModuleCards />)
+    const card = await screen.findByTestId('record-section-power-now')
+    expect(await within(card).findByText('The power is on')).toBeInTheDocument()
+    expect(within(card).getByRole('link')).toHaveAttribute('href', '/admin/m/power/now')
+    const open = callsTo(calls, 'GET /me/pages/power/now')[0]
+    expect(open.query.get('surface')).toBe('overview')
+    expect(open.query.has('record')).toBe(false)
+    expect(screen.queryByTestId('record-section-register-register')).not.toBeInTheDocument()
   })
 
   it('draws nothing when no module adds a section', async () => {

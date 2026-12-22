@@ -125,6 +125,7 @@ least one house and one residency status.
 
   A card is there only while its module is on, it has something to show, and your role opens its page.
   An AI agent reads the same numbers with `community_life` ([MCP](../mcp.md)).
+- **From the modules**: cards that [installed modules](modules.md#module-pages) draw, when there are any.
 - **Open polls** and **Open advanced polls** with their turnout and end date, while the Polls module
   is on and something is open.
 - **Invite residents** with the registration link and a QR code, and the **Latest applications**.

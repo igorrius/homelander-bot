@@ -43,11 +43,19 @@ const (
 	PageSurfacePerson  = "person"
 )
 
+// PageSurfaceOverview is a page drawn as a card on the panel's Overview (staff only), with no record.
+const PageSurfaceOverview = "overview"
+
 // RecordSurfaces are the cards a module page can add a section to.
 var RecordSurfaces = []string{PageSurfacePremise, PageSurfaceOwner, PageSurfacePerson}
 
 // IsRecordSurface says whether a surface is a record's card.
 func IsRecordSurface(s string) bool { return slices.Contains(RecordSurfaces, s) }
+
+// staffSurface says whether a surface is in the admin panel, for people with a role only.
+func staffSurface(s string) bool {
+	return s == PageSurfaceAdmin || s == PageSurfaceOverview || IsRecordSurface(s)
+}
 
 type pageRecordKey struct{}
 
@@ -214,7 +222,7 @@ func checkPages(v validation, m *ModuleManifest) {
 			v.add(f+".surfaces", "required")
 		}
 		for j, s := range p.Surfaces {
-			if (s != PageSurfaceAdmin && s != PageSurfaceCabinet && s != PageSurfaceBot && !IsRecordSurface(s)) || slices.Index(p.Surfaces, s) != j {
+			if (s != PageSurfaceCabinet && s != PageSurfaceBot && !staffSurface(s)) || slices.Index(p.Surfaces, s) != j {
 				v.add(f+".surfaces", "invalid")
 			}
 		}

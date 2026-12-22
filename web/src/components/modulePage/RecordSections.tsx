@@ -1,9 +1,9 @@
-import { Alert, Badge, Button, Card, Group, Loader, Modal, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { pickText } from '../../api/installedModules'
-import { type MyPage, type PageButton, type PageReply, type RecordSurface, useCallPage, useModulePage, useRecordPages } from '../../api/modulePages'
+import { type MyPage, type PageButton, type PageReply, type PanelSurface, type RecordSurface, useCallPage, useModulePage, useRecordPages } from '../../api/modulePages'
 import { errorText } from '../../lib/errors'
 import { ModuleForm } from './ModuleForm'
 import { ModuleSource } from './ModuleSource'
@@ -12,9 +12,10 @@ import { pageIcon, pagePath, toneColor } from './pageKit'
 
 /**
  * One module page drawn as a section of a record's card: the module gets the record ({kind, id}) and answers blocks;
- * tabs and pages of a table stay in the section, calls and forms run here, other pages open in the panel.
+ * tabs and pages of a table stay in the section, calls and forms run here, other pages open in the panel. On the
+ * Overview it is a card of its own, with no record and a link to the whole page when the panel has it.
  */
-export function RecordSection({ p, surface, record, bare }: { p: MyPage; surface: RecordSurface; record: number; bare?: boolean }) {
+export function RecordSection({ p, surface, record, bare }: { p: MyPage; surface: PanelSurface; record: number; bare?: boolean }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const [arg, setArg] = useState('')
@@ -97,6 +98,9 @@ export function RecordSection({ p, surface, record, bare }: { p: MyPage; surface
           <icon.C size={20} stroke={1.7} color="var(--mantine-color-teal-filled)" aria-hidden />
           <Title order={3} size="h4">{title}</Title>
           {q.data?.badge && <Badge variant="light" tt="none" maw="100%" style={{ flexShrink: 0 }} color={toneColor(q.data.badge.tone)}>{q.data.badge.text}</Badge>}
+          {surface === 'overview' && p.surfaces.includes('admin') && (
+            <Anchor component={Link} to={pagePath('admin', p.module, p.name)} size="sm" ml="auto">{t('modulePage.open')}</Anchor>
+          )}
         </Group>
         {body}
       </Stack>
@@ -111,6 +115,21 @@ export function RecordSections({ surface, record }: { surface: RecordSurface; re
   return (
     <Stack gap="md" data-testid={`record-sections-${surface}`}>
       {pages.map((p) => <RecordSection key={`${p.module}:${p.name}`} p={p} surface={surface} record={record} />)}
+    </Stack>
+  )
+}
+
+/** The cards installed modules draw on the Overview, in the modules' order; nothing when no module draws one. */
+export function OverviewModuleCards() {
+  const { t } = useTranslation()
+  const pages = useRecordPages('overview')
+  if (pages.length === 0) return null
+  return (
+    <Stack gap="xs" data-testid="overview-module-cards">
+      <Title order={3} size="h4">{t('admin.overview.modules')}</Title>
+      <SimpleGrid cols={{ base: 1, lg: 2 }}>
+        {pages.map((p) => <RecordSection key={`${p.module}:${p.name}`} p={p} surface="overview" record={0} />)}
+      </SimpleGrid>
     </Stack>
   )
 }
