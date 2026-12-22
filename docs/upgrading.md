@@ -36,6 +36,7 @@ every 1.x release installs by itself.
   is newer, the bottom of the admin menu shows "v0.4.0 available" with a link to its release notes.
   Residents never see it. The request is anonymous and carries nothing about your community;
   `UPDATE_CHECK_DISABLED=true` turns it off. Builds from `main` don't check.
+- **What a feature is for and how to use it:** [What's new](whats-new.md), for the releases that bring one.
 
 ## Steps
 

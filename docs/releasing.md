@@ -39,6 +39,8 @@ installs itself on one-click communities:
    See docs/upgrading.md.
    ```
 
+   If the release has a section on [What's new](whats-new.md), link to it from the top.
+
 4. **Publish release.** The [Release workflow](https://github.com/igorrius/homelander-bot/blob/main/.github/workflows/release.yml) runs these jobs:
    1. **guard:** the tag is `vX.Y.Z` and on `main`;
    2. **checks:** CI on the tagged commit, skipped when that commit has exactly the files of a merged
@@ -55,6 +57,17 @@ installs itself on one-click communities:
    (`:1` → `:2`), apply, and update the major line mentioned in the template's overview
    (**Marketplace** tab). Communities already running keep their tag until they change it
    themselves. Minor and patch releases need nothing here: the template follows the moving `X` tag.
+
+## The "What's new" page
+
+[whats-new.md](whats-new.md) and its Ukrainian copy tell admins and residents what a feature is for and how to start
+using it. Not every release gets a section, only one with a new feature or a changed one people will notice.
+
+- The feature's own pull request adds the section, headed with the next version (`## 1.54: … {#v1-54}`), so the
+  release needs no separate docs pull request.
+- Say what it is for, how people use it and what an admin turns on, then link to the guide. The details live in the
+  guide only.
+- No names, addresses or other details of a real community.
 
 ## If the workflow fails
 
