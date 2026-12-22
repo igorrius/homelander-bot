@@ -125,9 +125,9 @@ describe('Property', () => {
     const owners = await screen.findByTestId('owners-card')
     expect(within(owners).getByText('Ivan Sample')).toBeInTheDocument()
     expect(within(owners).getByTestId('shares-warning')).toHaveTextContent('1/3')
-    expect(within(owners).queryByText('Olena Sample')).toBeNull() // closed: in the history
+    expect(await within(owners).findByText('Olena Sample')).not.toBeVisible() // closed: in the collapsed history
     await user.click(within(owners).getByRole('button', { name: /Історія \(1\)/ }))
-    expect(await within(owners).findByText('Olena Sample')).toBeInTheDocument()
+    await waitFor(() => expect(within(owners).getByText('Olena Sample')).toBeVisible())
     // Owners on a date, typed as Ukrainians write dates: both held in 2021 (Olena sold in 2023).
     await user.type(await within(owners).findByRole('textbox', { name: p.onDate }), '01.03.2021')
     const onDate = await within(owners).findByTestId('owners-on-date')
@@ -250,11 +250,12 @@ describe('Property', () => {
     const { user } = renderApp('/admin/property/owners/1')
     const records = await screen.findByTestId('owner-records')
     expect(within(records).getByTestId('owner-record-11')).toBeInTheDocument()
-    expect(within(records).queryByTestId('owner-record-14')).toBeNull()
+    // The collapsed history is in the page but hidden; React adds it a moment after the rest.
+    expect(await within(records).findByTestId('owner-record-14')).not.toBeVisible()
     expect(screen.queryByTestId('delete-owner')).toBeNull() // records name the card
     await user.click(within(records).getByRole('button', { name: /Історія \(2\)/ }))
-    expect(await within(records).findByText(/duplicate/)).toBeInTheDocument()
-    expect(within(records).getByTestId('owner-record-15')).toBeInTheDocument()
+    await waitFor(() => expect(within(records).getByText(/duplicate/)).toBeVisible())
+    expect(within(records).getByTestId('owner-record-15')).toBeVisible()
   })
 
   it('deletes an owner card no record names, with a reason, and filters such cards', async () => {
