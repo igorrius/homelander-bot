@@ -33,6 +33,9 @@ type Dir struct {
 
 	remote    Remote
 	useRemote atomic.Bool
+	// heads remembers the first bytes of the files in S3 (see remoteHeads).
+	headsMu sync.Mutex
+	heads   map[string]remoteHead
 }
 
 var _ domain.DocumentStore = (*Dir)(nil)

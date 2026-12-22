@@ -6,6 +6,7 @@ package s3fake
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
 	"encoding/xml"
 	"fmt"
 	"io"
@@ -28,6 +29,8 @@ type Server struct {
 	objects map[string][]byte
 	// Deny answers every request with 403 AccessDenied while true.
 	deny bool
+	gets int
+	sent int
 }
 
 // New starts a fake with the bucket and stops it when the test ends.
@@ -40,6 +43,16 @@ func New(t testing.TB, bucket string) *Server {
 
 // Deny makes every request fail with AccessDenied (true) or work again.
 func (s *Server) Deny(v bool) { s.mu.Lock(); s.deny = v; s.mu.Unlock() }
+
+// Downloads returns how many object downloads were answered and how many bytes they sent.
+func (s *Server) Downloads() (gets, bytes int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.gets, s.sent
+}
+
+// etag is an object's ETag: it changes with the content, as in S3.
+func etag(body []byte) string { return fmt.Sprintf(`"%x"`, sha256.Sum256(body)) }
 
 // Keys returns the stored object keys, sorted.
 func (s *Server) Keys() []string {
@@ -120,17 +133,32 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.SetObject(key, body)
-		w.Header().Set("ETag", `"fake"`)
+		w.Header().Set("ETag", etag(body))
 	case r.Method == http.MethodGet || r.Method == http.MethodHead:
 		body, ok := s.Object(key)
 		if !ok {
 			xmlError(w, http.StatusNotFound, "NoSuchKey", "The specified key does not exist.")
 			return
 		}
-		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
-		w.Header().Set("ETag", `"fake"`)
+		w.Header().Set("ETag", etag(body))
 		w.Header().Set("Last-Modified", time.Now().UTC().Format(http.TimeFormat))
+		status := http.StatusOK
+		if rng := r.Header.Get("Range"); rng != "" {
+			var from, to int
+			if _, err := fmt.Sscanf(rng, "bytes=%d-%d", &from, &to); err != nil || from > to || from >= len(body) {
+				xmlError(w, http.StatusRequestedRangeNotSatisfiable, "InvalidRange", "The requested range is not satisfiable")
+				return
+			}
+			to = min(to, len(body)-1)
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", from, to, len(body)))
+			body, status = body[from:to+1], http.StatusPartialContent
+		}
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		w.WriteHeader(status)
 		if r.Method == http.MethodGet {
+			s.mu.Lock()
+			s.gets, s.sent = s.gets+1, s.sent+len(body)
+			s.mu.Unlock()
 			_, _ = w.Write(body)
 		}
 	case r.Method == http.MethodDelete:
@@ -156,7 +184,7 @@ func (s *Server) list(w http.ResponseWriter, prefix, delim string) {
 			LastModified string `xml:"LastModified"`
 			ETag         string `xml:"ETag"`
 			Size         int    `xml:"Size"`
-		}{k, time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), `"fake"`, len(body)})
+		}{k, time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), etag(body), len(body)})
 	}
 	res.KeyCount = len(res.Contents)
 	w.Header().Set("Content-Type", "application/xml")

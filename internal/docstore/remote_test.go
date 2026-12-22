@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -134,6 +135,49 @@ func TestRemoteFiles(t *testing.T) {
 	if _, err := d.Open(remote); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("open missing = %v", err)
 	}
+}
+
+// Counting the encrypted files must not download them: only each file's first bytes, and only once while it stays the
+// same (the Backups page asks on every view).
+func TestRemoteEncryptionStatsReadLittle(t *testing.T) {
+	ctx := context.Background()
+	d, srv, _ := remoteStore(t)
+	d.UseRemote(true)
+	d.Crypt = docstore.NewCrypt(mustParse(t), nil)
+	const files, size = 20, 100_000
+	fileName := func(i int) string { return fmt.Sprintf("f%d-0123456789abcdef.pdf", i) }
+	for i := range files {
+		d.SetEncrypt(i%2 == 0)
+		if err := d.Put(fileName(i), bytes.Repeat([]byte("x"), size)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stats := func(want domain.DocumentCryptStats, maxGets int) {
+		t.Helper()
+		gets, sent := srv.Downloads()
+		st, err := d.EncryptionStats(ctx)
+		if err != nil || st != want {
+			t.Fatalf("stats = %+v, %v; want %+v", st, err, want)
+		}
+		g, b := srv.Downloads()
+		if g-gets > maxGets || b-sent > maxGets*1000 {
+			t.Fatalf("%d downloads of %d bytes in all, want at most %d small ones", g-gets, b-sent, maxGets)
+		}
+	}
+	stats(domain.DocumentCryptStats{Plain: 10, Sealed: 10}, files)
+	stats(domain.DocumentCryptStats{Plain: 10, Sealed: 10}, 0)
+
+	// A file replaced in S3, also by another process, is looked at again; a removed one is not counted.
+	srv.SetObject("community/files/"+fileName(0), []byte("%PDF plain now"))
+	stats(domain.DocumentCryptStats{Plain: 11, Sealed: 9}, 1)
+	if err := d.Remove(fileName(1)); err != nil {
+		t.Fatal(err)
+	}
+	stats(domain.DocumentCryptStats{Plain: 10, Sealed: 9}, 0)
+
+	// An empty object has no first bytes; it is a plain file.
+	srv.SetObject("community/files/"+fileName(1), nil)
+	stats(domain.DocumentCryptStats{Plain: 11, Sealed: 9}, 1)
 }
 
 func TestRemoteFailureKeepsFile(t *testing.T) {
