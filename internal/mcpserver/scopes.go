@@ -56,7 +56,7 @@ var toolScopes = map[string]string{
 	"notifications_save": domain.ScopeSettings, "chat_accept": domain.ScopeSettings, "chat_mute": domain.ScopeSettings,
 	"chat_set_labels": domain.ScopeSettings, "chat_leave": domain.ScopeSettings,
 
-	"system_health": domain.ScopeRead, "vehicles_stats": domain.ScopeRead,
+	"system_health": domain.ScopeRead, "vehicles_stats": domain.ScopeRead, "community_life": domain.ScopeRead,
 	"requests_setup_get": domain.ScopeRead, "requests_stats": domain.ScopeRead,
 	"requests_category_save": domain.ScopeSettings, "requests_urgency_save": domain.ScopeSettings,
 	"requests_guide": domain.ScopeRead, "requests_process_get": domain.ScopeRead, "requests_process_validate": domain.ScopeRead,

@@ -90,6 +90,7 @@ func adminRoutes(h handlerCtx) map[string]adminRoute {
 	registerPremises(h, routes)
 	registerProperty(h, routes)
 	registerCommunityReports(h, routes)
+	registerCommunityLife(h, routes)
 	registerInvite(h, routes)
 	registerInvitations(h, routes)
 	registerProposals(h, routes)

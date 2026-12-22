@@ -317,6 +317,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		DefaultLocale: siteLocale, Alerts: alerts, Events: moduleRuntime.OnCoreEvent, Log: log}
 	penaltySink := &domain.PenaltySink{S: penalties, Log: log}
 	bus.Subscribe(events, "penalties", penaltySink.OnGroupEvent)
+	bus.Subscribe(events, "chat-activity", (&domain.ChatActivitySink{R: repos, Log: log}).OnGroupEvent)
 	bot, err := telegram.NewWithLocales(tgAPI, auth, chats, telegram.EventSink{Sink: domain.GroupPublisher{Bus: events}}, tr,
 		config.SupportedLocales, cfg.PublicURL.String(), log)
 	if err != nil {
@@ -376,6 +377,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	renderer.Logo = catalog.SiteIconImage
 	signatures.Copies = renderer // copies of signed documents with stamps
 	communityReports := &domain.CommunityReportService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale}
+	life := &domain.CommunityLifeService{R: repos, Now: now, Modules: modules, Reports: communityReports, Vehicles: vehicles, Requests: requests}
 	reportCards := &domain.ReportCards{R: repos, Now: now, I18n: tr, Notifier: notifier, Draw: renderer, Polls: polls, Projects: projects,
 		Community: communityReports, Questionnaires: questionnaires, Messengers: messengers, DefaultLocale: siteLocale, BotURL: bot.BotURL, LoginLink: auth.CreateLoginLink}
 	invites := &domain.InviteService{R: repos, Now: now, I18n: tr, Notifier: notifier, DefaultLocale: siteLocale, BotURL: bot.BotURL}
@@ -510,7 +512,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Roles: roles, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
 		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles, Requests: requests, Signatures: signatures,
-		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites, Invitations: invitations,
+		CommunityReports: communityReports, Life: life, ReportCards: reportCards, Invites: invites, Invitations: invitations,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
 		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data, Alerts: alerts}, Events: extEvents,
@@ -527,7 +529,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports,
 		Questionnaires: questionnaires, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Fields: fields, Modules: modules, Runtime: moduleRuntime,
-		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Requests: requests, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
+		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Life: life, Requests: requests, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
 		Health: tel, Meter: tel.Meter("homelander/mcp"), Roles: roles, PermissionTexts: permissionTexts, Users: users}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))

@@ -41,6 +41,8 @@ GET /api/v1/admin/backup → backups.manage
 GET /api/v1/admin/chats → staff
 GET /api/v1/admin/chats/join-requests → applications.review
 GET /api/v1/admin/community → staff
+GET /api/v1/admin/community/life → staff
+GET /api/v1/admin/community/unregistered → people.view
 GET /api/v1/admin/data → data.manage
 GET /api/v1/admin/data/{key} → data.manage
 GET /api/v1/admin/entrances → staff

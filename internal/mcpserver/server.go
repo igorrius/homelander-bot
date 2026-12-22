@@ -58,6 +58,8 @@ type Deps struct {
 	Projects  *domain.ProjectService
 	// Vehicles serves vehicles_stats and module_settings_* for the Vehicles module (nil: neither).
 	Vehicles *domain.VehicleService
+	// Life serves community_life (nil: not offered).
+	Life *domain.CommunityLifeService
 	// Requests serves the requests_* tools (nil: none of them).
 	Requests *domain.RequestService
 	// Roles serves the role tools (nil: none of them); PermissionTexts names the core permissions in
@@ -156,6 +158,9 @@ func New(d Deps) http.Handler {
 		}
 		if d.Vehicles != nil {
 			t.addVehicles(s)
+		}
+		if d.Life != nil {
+			t.addCommunityLife(s)
 		}
 		if d.Requests != nil {
 			t.addRequests(s)

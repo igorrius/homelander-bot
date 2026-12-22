@@ -721,6 +721,55 @@
         "coveragePremises": "Premises with residents",
         "ownership": "Confirmed ownership"
       },
+      "life": {
+        "title": "Community life",
+        "period": "last 30 days",
+        "report": "Report",
+        "tip": "{{day}}: {{n}}",
+        "registration": {
+          "title": "Registration",
+          "week": "this week · {{covered}} of {{premises}} in all",
+          "chart": {
+            "apartments": "Apartments with residents by day",
+            "premises": "Premises with residents by day"
+          },
+          "tip": "{{day}}: {{n}} of {{of}}",
+          "sections": "Where few are registered yet",
+          "fewest": "Where the fewest are registered"
+        },
+        "chats": {
+          "title": "Chats",
+          "week": "messages this week",
+          "writers": "people writing: {{n}}",
+          "chart": "Messages in the chats by day",
+          "topics": "Where people talk this week",
+          "other": "Others",
+          "unregistered": "Write in the chats but are not registered",
+          "unregisteredHint": "Who wrote in the chats in the last 30 days without having an account. The names are as the messenger shows them. Send them the registration link.",
+          "who": "Who",
+          "noName": "No name",
+          "lastWrote": "last message {{at}}"
+        },
+        "vehicles": {
+          "title": "Vehicles",
+          "cars": "cars · owners: {{n}}",
+          "chart": "Number of cars by day",
+          "calls": "Calls to owners: {{n}}",
+          "answered": "Answered",
+          "declined": "Could not come",
+          "expired": "Nobody answered"
+        },
+        "requests": {
+          "title": "Requests",
+          "open": "open now",
+          "chart": "New per week, last 6 weeks",
+          "tip": "Week from {{day}}: {{n}}",
+          "unassigned": "Nobody took them yet",
+          "assigned": "Have someone working on them",
+          "hours": "Usually closed in {{n}} h",
+          "days": "Usually closed in {{n}} d"
+        }
+      },
       "running": {
         "polls": "Open polls",
         "questionnaires": "Open advanced polls",
