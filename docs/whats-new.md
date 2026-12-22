@@ -6,6 +6,32 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.54: how the community is doing, on the Overview {#v1-54}
+
+*December 22, 2026*
+
+**What it is for.** The first page of the admin panel now shows what is going on in the community and where to act: the
+entrance to put up the registration QR code in, neighbours who write in the chats but never registered, requests nobody
+took yet.
+
+**What it shows.** **Community life** covers the last 30 days:
+
+- **Registration**: apartments with residents by day, and the entrances where the fewest are registered.
+- **Chats**: messages by day and by topic, how many people write, and who of them is not registered (**Who** opens the
+  list).
+- **Vehicles**: registered cars, their owners, and how calls to owners ended.
+- **Requests**: open ones, those nobody took, new ones per week, and how long closing usually takes.
+
+**How an admin turns it on.** There is nothing to turn on: a card appears when its module is on, it has something to show
+and your role may open its page. How many people write in the chats is known only with the
+[Penalties](guide/penalties.md) module on. The chat chart fills up day by day after the upgrade; only numbers of
+messages are kept, never texts.
+
+**Cards from your modules.** An installed module can draw its own card there, such as whether the power is on. Modules do
+not change by themselves: ask your AI agent to add an Overview card to the module, then apply its proposal.
+
+**For AI agents.** The same numbers are in the `community_life` tool. See [AI agents (MCP)](mcp.md).
+
 ## 1.53: hand a message to a module {#v1-53}
 
 *December 22, 2026*
