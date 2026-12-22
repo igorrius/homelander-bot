@@ -426,8 +426,9 @@ and Homelander draws them on every surface in its own look (the bot as one messa
   outline set (about 5,500: `gavel`, `file-text`, `users`, `calendar-event`, `bulb`, … as on tabler.io/icons);
   `parent` another page of the module this one belongs under (one level): menus leave the sub-page out while its
   parent is there, and its crumbs lead back to the parent; `permission` one of the module's
-  own; `surfaces` any of `admin` (staff only), `cabinet`, `bot`, and the record cards `premise`, `owner`,
-  `person` (staff only: a section on that card in the panel, see below); `admin_group` the panel's menu group:
+  own; `surfaces` any of `admin` (staff only), `cabinet`, `bot`, `overview` (staff only: a card on the panel's
+  Overview, see below), and the record cards `premise`, `owner`, `person` (staff only: a section on that card in
+  the panel, see below); `admin_group` the panel's menu group:
   `residents`, `buildings`, `communication` or `affairs` (default); `card: true` (with `cabinet`) also shows
   the page's short form on the cabinet home; `command` (a page with `bot`) its own command in the bot's menu,
   `[a-z][a-z0-9_]*` ≤ 32, default the page's `name`: only the people who may open the page see it, and it answers
@@ -459,7 +460,7 @@ the MCP tool `module_files`. Limits: see Limits.
 
 | `type` | When | `data` | Return |
 |---|---|---|---|
-| `view:<page>` | someone opens the page (or its card) | `{page, arg, surface, user, permissions, resident, locale, premises?, record?}`; `surface` `admin`, `cabinet`, `bot`, `card`, `premise`, `owner` or `person`; `record` `{kind, id}` on a record card | the page markup (below) or the array of blocks |
+| `view:<page>` | someone opens the page (or its card) | `{page, arg, surface, user, permissions, resident, locale, premises?, record?}`; `surface` `admin`, `cabinet`, `bot`, `card`, `overview`, `premise`, `owner` or `person`; `record` `{kind, id}` on a record card | the page markup (below) or the array of blocks |
 | `call:<page>` | a `call` button on the page was pressed | `{page, call, arg, …as view}` | `{ok?, text?, goto?: {page?, arg}}` or a string |
 | `form:<form>` | someone sent the form | `{form, values, arg, …as view}`; `values` already checked against the fields | `{ok?, text?, errors?: {field: "why"}, goto?}` or a string |
 
@@ -472,6 +473,13 @@ button, a tab or the pager gave: an id, a filter, a page number. Every call and 
 the module sets it with `homelander.pages.badge(page, count)` whenever what it counts changes (open questions after
 `form:question`, unread readings on a schedule) and clears it with `0`. The core keeps it and only draws it, so an
 open menu never runs the module; everyone who may open the page sees the same number.
+
+**A card on the Overview.** A page with `overview` among its `surfaces` is drawn as a card on the panel's first page,
+for staff who hold the page's permission. Answer `view:<page>` with a short form when `surface` is `overview`: one or
+two `stats`, a small `chart`, what needs doing now; its `badge` shows in the header. With `admin` among the surfaces
+too, the card links to the whole page; without it the page has no menu item. It runs every time an admin opens the
+Overview, so read ready numbers from `kv` or the data space there rather than fetching them. Calls and forms work on
+the card. Use it for what an admin should see each day, not to repeat a whole page.
 
 **Sections on record cards.** A page with `premise`, `owner` or `person` among its `surfaces` is drawn as a section
 of that card in the panel (a premise, an owner card, a person), for staff who hold the page's permission; on the

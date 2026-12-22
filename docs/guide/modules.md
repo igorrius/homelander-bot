@@ -105,6 +105,8 @@ Each page is guarded by one of the module's permissions, so it appears only to p
 - **In the bot**, as a command of its own in the bot's menu (such as `/board`), only for the people who may open it;
   the page is also listed in `/services`, above the actions. The page is a message with buttons, and a form opens
   inside Telegram.
+- **On the Overview**, as a card under **From the modules**, for staff whose roles hold the page's permission: a short
+  form of the page, such as whether the power is on now, with a link to the whole page.
 - **On a record's card in the panel** (a premise, an owner card, a person), as a section of that card, for staff
   whose roles hold the page's permission. On the person card it is an item of the card's menu under Modules. The
   module learns only which record the card is for, and reads the rest as far as its permissions allow (the premise's
@@ -115,7 +117,7 @@ A page's menu item in the panel may carry a **number**, like the counts next to 
 decisions 2"): the module decides what it counts and sets it. Staff can tell a module's item from the panel's own by a
 small grey puzzle mark beside it; hovering over the mark names the module and its version, and clicking it opens the
 module's card (for those who may manage modules). The same line, **Module "…" · version …**, sits under every module
-page, card section and cabinet card, for staff only: residents never see it.
+page, card section, Overview card and cabinet card, for staff only: residents never see it.
 
 The module lays a page out from a fixed set of parts that nest: sections that fold, cards, columns, a side panel,
 tabs, and inside them text, figures, label–value fields, tables (search, ticking rows, a row that opens its own page,

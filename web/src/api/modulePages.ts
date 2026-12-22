@@ -11,8 +11,11 @@ import type { FormFileRef } from '../pages/admin/settingsValues'
 /** A record's card in the admin panel where a page can be a section: a premise, an owner, a person. */
 export type RecordSurface = 'premise' | 'owner' | 'person'
 
-/** Where a page is opened: the admin panel, the cabinet, its card on the cabinet home, or a section of a record's card. */
-export type PageSurface = 'admin' | 'cabinet' | 'card' | RecordSurface
+/** A place in the admin panel where a page is drawn beside other things: a record's card, or the Overview. */
+export type PanelSurface = RecordSurface | 'overview'
+
+/** Where a page is opened: the admin panel, the cabinet, its card on the cabinet home, or a place in the panel. */
+export type PageSurface = 'admin' | 'cabinet' | 'card' | PanelSurface
 
 /** A page the signed-in person may open (GET /me/pages). */
 export interface MyPage {
@@ -25,7 +28,7 @@ export interface MyPage {
   iconNodes?: unknown
   /** The page this one is a sub-page of: menus leave it out, its crumbs lead back to the parent. */
   parent?: string
-  surfaces: ('admin' | 'cabinet' | 'bot' | RecordSurface)[]
+  surfaces: ('admin' | 'cabinet' | 'bot' | PanelSurface)[]
   /** The admin menu group it joins: residents, buildings, communication or affairs. */
   adminGroup: string
   /** It also has a card on the cabinet home. */
@@ -170,8 +173,8 @@ export function useMyPages(enabled = true) {
   return useQuery({ queryKey: qkp.mine, queryFn: () => api<MyPage[]>('/me/pages'), enabled, staleTime: 60_000 })
 }
 
-/** The module pages that add a section to this kind of record card, for the signed-in staff member. */
-export function useRecordPages(surface: RecordSurface): MyPage[] {
+/** The module pages drawn on this kind of record card, or on the Overview, for the signed-in staff member. */
+export function useRecordPages(surface: PanelSurface): MyPage[] {
   return useMyPages().data?.filter((p) => p.surfaces.includes(surface)) ?? []
 }
 

@@ -33,6 +33,7 @@ import { notifications } from '@mantine/notifications'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { useMe, useSite } from '../../api/public'
 import { InviteLink } from '../../components/InviteLink'
+import { OverviewModuleCards } from '../../components/modulePage/RecordSections'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText, fieldErrors } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -514,6 +515,7 @@ export function OverviewPage() {
       <NeedsAttention />
       <CommunityNow />
       <CommunityLife />
+      <OverviewModuleCards />
       {pollsOn && (can(me, 'polls.results.view') || can(me, 'questionnaires.manage')) && (
         <SimpleGrid cols={{ base: 1, lg: 2 }}>
           {can(me, 'polls.results.view') && <OpenPolls />}

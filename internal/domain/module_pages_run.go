@@ -122,7 +122,7 @@ func (r *ModuleRuntime) PagesFor(ctx context.Context, userID int64) ([]ModulePag
 				continue
 			}
 			surfaces := slices.DeleteFunc(slices.Clone(p.Surfaces), func(s string) bool {
-				return (s == PageSurfaceAdmin || IsRecordSurface(s)) && !u.HasRole()
+				return staffSurface(s) && !u.HasRole()
 			})
 			if len(surfaces) == 0 {
 				continue
@@ -181,6 +181,9 @@ func (r *ModuleRuntime) pagePayload(ctx context.Context, m InstalledModule, u Us
 	perms, resident := rightsOf(m, u)
 	payload := map[string]any{"user": u.ID, "surface": surface, "locale": locale, "permissions": perms,
 		"resident": resident, "request": newRunID()}
+	if surface == PageSurfaceOverview && !u.HasRole() {
+		return nil, ErrActionForbidden
+	}
 	if IsRecordSurface(surface) {
 		if !u.HasRole() {
 			return nil, ErrActionForbidden

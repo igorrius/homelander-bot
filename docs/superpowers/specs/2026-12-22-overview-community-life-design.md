@@ -24,4 +24,7 @@ cards with charts, one fixed order for everyone, empty cards hidden.
 - The same numbers go to agents as `community_life`.
 - There are no request deadlines yet, so the card says how many nobody took instead of how many are overdue.
 
-**Next.** Cards drawn by installed modules (telemetry and the like), from the card a module already draws in the cabinet.
+**Cards of installed modules.** A module page may list the surface `overview`: it is drawn as a card there for staff who
+hold the page's permission, like a section on a record's card but without a record. It is a surface of its own rather
+than the cabinet's `card`, so a resident's card never appears on the Overview by itself, and an update that adds it
+shows in the diff an admin approves.

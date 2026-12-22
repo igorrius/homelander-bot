@@ -134,3 +134,36 @@ func TestModuleRecordSections(t *testing.T) {
 		t.Errorf("with property.read = %s", got)
 	}
 }
+
+// TestModuleOverviewCard: a page on the Overview is listed and drawn for staff who hold its permission, with no record.
+func TestModuleOverviewCard(t *testing.T) {
+	t.Parallel()
+	e, rt := moduleEnv(t)
+	label := func(s string) map[string]string { return map[string]string{"en": s} }
+	m := manifest("power", nil, []string{"power.*"}, nil)
+	m.Permissions = []domain.ModuleRolePermission{{Key: "view", Name: label("View")}}
+	m.Pages = []domain.ModulePage{{Name: "now", Title: label("Power"), Permission: "view", Surfaces: []string{"cabinet", "overview"}}}
+	install(t, rt, m, `
+export function on_event(e) {
+  return {blocks: [{type: "text", text: e.data.surface + " " + ("record" in e.data)}]};
+}`)
+	e.mkRole("viewers", domain.ModulePermission("power", "view"))
+	e.mkRole("others")
+	clerk := e.mkUser("+380500000911", holding("viewers"))
+	other := e.mkUser("+380500000913", holding("others"))
+	res := e.mkResident("+380500000912", e.apt(e.house, 1))
+
+	views, err := rt.PagesFor(ctx, clerk.ID)
+	if err != nil || len(views) != 1 || strings.Join(views[0].Surfaces, ",") != "cabinet,overview" {
+		t.Fatalf("clerk's pages = %+v, %v", views, err)
+	}
+	c, err := rt.OpenPage(ctx, "power", "now", "", clerk.ID, domain.PageSurfaceOverview, "en")
+	if err != nil || len(c.Blocks) != 1 || c.Blocks[0].Text != "overview false" {
+		t.Fatalf("card = %+v, %v\n%s", c, err, logs(t, rt, "power"))
+	}
+	for name, id := range map[string]int64{"without the permission": other.ID, "a resident": res.ID} {
+		if _, err := rt.OpenPage(ctx, "power", "now", "", id, domain.PageSurfaceOverview, "en"); !errors.Is(err, domain.ErrActionForbidden) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
