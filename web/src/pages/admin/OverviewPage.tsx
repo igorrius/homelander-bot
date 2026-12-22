@@ -37,6 +37,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { errorText, fieldErrors } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { ApplicationList } from './ApplicationList'
+import { CommunityLife } from './CommunityLife'
 import { pollsPath, questionnairesPath } from './QuestionnairesAdminPage'
 import { helpUrl } from '../../lib/help'
 import { can, canOpen } from '../../lib/permissions'
@@ -481,8 +482,8 @@ function OpenQuestionnaires() {
   )
 }
 
-/** Admin home: setup reminders, what waits for an admin, the community at a glance, what is running, the
- * registration link and the latest applications. */
+/** Admin home: setup reminders, what waits for an admin, the community at a glance and how it goes, what is
+ * running, the registration link and the latest applications. */
 export function OverviewPage() {
   const { t } = useTranslation()
   const summary = useSummary()
@@ -512,6 +513,7 @@ export function OverviewPage() {
       {can(me, 'privacy.manage') && <ConsentRenewals />}
       <NeedsAttention />
       <CommunityNow />
+      <CommunityLife />
       {pollsOn && (can(me, 'polls.results.view') || can(me, 'questionnaires.manage')) && (
         <SimpleGrid cols={{ base: 1, lg: 2 }}>
           {can(me, 'polls.results.view') && <OpenPolls />}

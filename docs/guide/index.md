@@ -113,6 +113,18 @@ least one house and one residency status.
 - **Community now**: **Active accounts**, people **Waiting for the bot** (approved but not linked
   to Telegram yet), **Houses**, **Apartments with residents** (from the housing stock) and
   **Confirmed ownership** (while Property is on), each linking to its list or report.
+- **Community life** over the last 30 days. Point at a day on a chart (or touch it) to see its number.
+  - **Registration**: how many apartments have residents by day, how many were added this week, and the
+    entrances where the fewest are registered: where to put up the QR code next.
+  - **Chats**: messages by day in the chats the bot was accepted in, the topics people talk in this week,
+    how many people wrote, and how many of those who write are not registered. **Who** lists them. The bot
+    counts messages from the day you install this version and keeps only the numbers, never texts. Who
+    wrote comes from the [Penalties](penalties.md) module, so both people counts need it on.
+  - **Vehicles**: registered cars and owners, and how the calls to owners ended.
+  - **Requests**: open ones, how many nobody took yet, new ones per week and how long closing usually takes.
+
+  A card is there only while its module is on, it has something to show, and your role opens its page.
+  An AI agent reads the same numbers with `community_life` ([MCP](../mcp.md)).
 - **Open polls** and **Open advanced polls** with their turnout and end date, while the Polls module
   is on and something is open.
 - **Invite residents** with the registration link and a QR code, and the **Latest applications**.

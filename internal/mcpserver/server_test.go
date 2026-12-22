@@ -19,11 +19,13 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/i18n"
 	"github.com/igorrius/homelander-bot/internal/mcpserver"
 	"github.com/igorrius/homelander-bot/internal/modrt"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite/sqlitetest"
+	"github.com/igorrius/homelander-bot/locales"
 	"github.com/igorrius/homelander-bot/web"
 )
 
@@ -134,6 +136,12 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.QuestionnaireProposalKinds(e.deps.Questionnaires, nil))
 	// The vehicles module is not in Defs (off); TestMCPVehicles turns it on.
 	e.deps.Vehicles = &domain.VehicleService{R: r, Now: c.Now, Modules: modules}
+	tr, err := i18n.New(locales.FS, "uk", []string{"uk", "en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.deps.Life = &domain.CommunityLifeService{R: r, Now: c.Now, Modules: modules, Vehicles: e.deps.Vehicles, Location: time.UTC,
+		Reports: &domain.CommunityReportService{R: r, Now: c.Now, Modules: modules, I18n: tr, Location: time.UTC}}
 	// The requests module is not in Defs (off); TestMCPRequests turns it on.
 	e.deps.Requests = &domain.RequestService{R: r, Now: c.Now, Modules: modules, Region: "UA"}
 	e.deps.Roles = &domain.RoleService{R: r, Now: c.Now, Region: "UA", Secret: []byte("0123456789abcdef0123456789abcdef")}

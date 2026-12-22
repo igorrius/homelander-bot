@@ -217,6 +217,7 @@ export const adminRoutes = {
   'GET /admin/permissions': { body: permissionCatalog },
   'GET /admin/summary': { body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, disabledUsers: 0, rejectedUsers: 0 } },
   'GET /admin/community': { body: { coverage: { apartments: true, premises: 0, covered: 0 }, ownership: null } },
+  'GET /admin/community/life': { body: { registration: null, chats: null, vehicles: null, requests: null } },
   'GET /admin/users': { body: { items: [], total: 0 } },
   'GET /admin/houses': { body: houses },
   'GET /admin/statuses': { body: statuses },

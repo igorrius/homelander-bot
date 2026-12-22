@@ -195,6 +195,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Messenger: e.msgr,
 		Cfg:       cfg,
 	}
+	e.api.Life = &domain.CommunityLifeService{R: r, Now: clock, Modules: modules, Reports: e.api.CommunityReports, Vehicles: vehicles, Location: time.UTC}
 	e.api.Roles = &domain.RoleService{R: r, Now: clock, DefaultLocale: defLocale}
 	e.api.SiteSettings = &domain.SiteSettingsService{R: r, Now: clock, Pages: e.api.Pages, Data: e.api.Data}
 	e.api.Pages.OnPublished = e.api.SiteSettings.Refresh

@@ -90,6 +90,9 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer) error
 	if err == nil {
 		err = markMigrated(ctx, *dir+"/homelander.db", s.migrated)
 	}
+	if err == nil {
+		err = demoHistory(ctx, *dir+"/homelander.db")
+	}
 	if err != nil {
 		cancel()
 		return errors.Join(fmt.Errorf("demo: %w", err), <-done)
@@ -111,6 +114,33 @@ func markMigrated(ctx context.Context, path string, house int64) error {
 	defer func() { _ = db.Close() }()
 	_, err = db.ExecContext(ctx, `UPDATE premises SET origin = 'migrated' WHERE house_id = ?`, house)
 	return err
+}
+
+// demoHistory gives the charts of the Overview a month to show: messages in the chats by day, and people and cars
+// that came one by one instead of all at once. Demo database only.
+func demoHistory(ctx context.Context, path string) error {
+	db, err := sqlite.Open(ctx, path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	for _, q := range []string{
+		`WITH RECURSIVE d(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM d WHERE n < 40),
+			place(chat_id, thread_id) AS (
+				SELECT t.chat_id, t.external_id FROM chat_topics t JOIN chats c ON c.id = t.chat_id WHERE c.state = 'accepted'
+				UNION SELECT id, '' FROM chats WHERE state = 'accepted' AND id NOT IN (SELECT chat_id FROM chat_topics)),
+			ranked AS (SELECT *, row_number() OVER (ORDER BY chat_id, thread_id) AS k FROM place)
+			INSERT INTO chat_activity (day, chat_id, thread_id, messages)
+			SELECT date('now', '-' || n || ' days'), chat_id, thread_id, 2 + (n * 7 + k * 5) % 11 + 12 / k FROM d, ranked WHERE true
+			ON CONFLICT DO NOTHING`,
+		`UPDATE residencies SET created_at = strftime('%Y-%m-%dT%H:%M:%S.000000000Z', created_at, '-' || (id * 5 % 34) || ' days')`,
+		`UPDATE vehicles SET created_at = strftime('%Y-%m-%dT%H:%M:%S.000000000Z', created_at, '-' || (id * 8 % 27) || ' days')`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			return fmt.Errorf("demo history: %w", err)
+		}
+	}
+	return nil
 }
 
 // demoStartBudget is how long the demo waits for the service: a fresh database runs every migration first, which

@@ -49,6 +49,8 @@ type API struct {
 	Signatures *domain.SignatureService
 	// CommunityReports builds the register and coverage reports.
 	CommunityReports *domain.CommunityReportService
+	// Life builds the admin Overview's "Community life" cards; nil serves none of it.
+	Life *domain.CommunityLifeService
 	// ReportCards posts report cards to chats; nil answers try_later.
 	ReportCards *domain.ReportCards
 	// Invites posts the invitation to join to chats; nil answers try_later.
