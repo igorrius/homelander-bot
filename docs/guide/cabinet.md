@@ -34,6 +34,12 @@ The page in the middle is the community's main one: the installed app opens on i
 lands on it after signing in, and the phone's back button returns there from other sections. With
 an action in the middle (it is pressed, not opened) that page is the cabinet.
 
+On a phone and in the installed app the back button follows one rule everywhere: from a page inside a
+section to the section, from the section to the main page, and from the main page out of the app. The
+admin panel works the same way around its **Overview**, then returns to where the panel was opened
+from. Sections opened one after another do not pile up. On Android, back with a
+menu or a dialog open closes it first.
+
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-dark.webp){.shot .phone .dark-only}
 

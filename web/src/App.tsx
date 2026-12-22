@@ -8,6 +8,7 @@ import { SiteTitle } from './components/SiteTitle'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SitePageRoute } from './pages/SitePageRoute'
+import { useLaunchWatch } from './cabinet/startPage'
 import { loadFresh } from './lib/staleBuild'
 
 // Everything past the site, sign-in and registration loads when first opened, so a visitor
@@ -108,6 +109,7 @@ const RegisterPage = lazy(() => loadFresh(() => import('./pages/RegisterPage')).
 const SimplePageRoute = lazy(() => loadFresh(() => import('./pages/SimplePageRoute')).then((m) => ({ default: m.SimplePageRoute })))
 
 export default function App() {
+  useLaunchWatch()
   return (
     <>
       <SiteLocale />

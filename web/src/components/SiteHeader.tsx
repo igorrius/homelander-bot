@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useLogout, useMe } from '../api/public'
 import type { Me } from '../api/types'
+import { CABINET, useStartPath } from '../cabinet/startPage'
+import { useTabs } from '../lib/appHistory'
 import { fullName } from '../lib/format'
 import { can } from '../lib/permissions'
 import { LanguageSwitcher } from './LanguageSwitcher'
@@ -22,6 +24,7 @@ function initials(me: Me): string {
 }
 
 function AccountMenu({ me }: { me: Me }) {
+  const tabs = useTabs(useStartPath() ?? CABINET)
   const { t } = useTranslation()
   const logout = useLogout()
   const { colorScheme, setColorScheme } = useMantineColorScheme()
@@ -60,7 +63,7 @@ function AccountMenu({ me }: { me: Me }) {
           ))}
         </Box>
         <Menu.Divider />
-        <Menu.Item component={Link} to="/my" leftSection={<IconUserCircle size={16} />}>
+        <Menu.Item component={Link} {...tabs.link('/my')} leftSection={<IconUserCircle size={16} />}>
           {t('home.cabinet')}
         </Menu.Item>
         <Menu.Item component={Link} to="/my/profile" leftSection={<IconId size={16} />}>
@@ -110,8 +113,9 @@ export function Account() {
 
 export const SITE_HEADER_HEIGHT = 60
 
-/** The community icon and name (one line, ellipsis), linking to `to`. */
-export function Brand({ title, to, testId, subtitle }: { title: string; to: string; testId: string; subtitle?: ReactNode }) {
+/** The community icon and name (one line, ellipsis), linking to `to` as a tab; home is the main page (see useTabs). */
+export function Brand({ title, to, home, testId, subtitle }: { title: string; to: string; home: string; testId: string; subtitle?: ReactNode }) {
+  const tabs = useTabs(home)
   const name = (
     <Text
       data-testid={testId}
@@ -125,7 +129,7 @@ export function Brand({ title, to, testId, subtitle }: { title: string; to: stri
     </Text>
   )
   return (
-    <UnstyledButton component={Link} to={to} style={{ minWidth: 0, flex: '1 1 auto' }}>
+    <UnstyledButton component={Link} {...tabs.link(to)} style={{ minWidth: 0, flex: '1 1 auto' }}>
       <Group gap={10} wrap="nowrap" style={{ minWidth: 0 }}>
         <SiteLogo />
         {subtitle ? (
@@ -146,6 +150,7 @@ export function Brand({ title, to, testId, subtitle }: { title: string; to: stri
  * ellipsis), then the account control and the language switch. Nothing in it wraps.
  */
 export function SiteHeader({ title }: { title: string }) {
+  const home = useStartPath(!!useMe().data) ?? CABINET
   return (
     <Box
       component="header"
@@ -161,7 +166,7 @@ export function SiteHeader({ title }: { title: string }) {
     >
       <Container size="lg" h="100%">
         <Group h="100%" justify="space-between" wrap="nowrap" gap="md">
-          <Brand title={title} to="/" testId="site-header-name" />
+          <Brand title={title} to="/" home={home} testId="site-header-name" />
           <Group gap="sm" wrap="nowrap" style={{ flex: 'none' }}>
             <Account />
             <LanguageSwitcher />

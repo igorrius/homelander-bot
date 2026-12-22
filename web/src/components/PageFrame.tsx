@@ -30,6 +30,20 @@ const SWITCH_BAR_DELAY_MS = 400
 /** Whether the framed page is still loading, showed up, or never did (an error answer, a page that hangs). */
 type Status = 'loading' | 'ready' | 'failed'
 
+/**
+ * The frame's window name where the page's links to the app's own pages (the cabinet, the panel, signing
+ * in) go through homelander:navigate, so they open without loading the app again; frame_nav.js looks for it.
+ */
+const APP_LINKS = 'homelander:app'
+
+/** Our own pages a link on the site may open, with whatever follows them. */
+const APP_PATH = /^\/(my|admin|login|register|p|projects)(?=[/?#]|$)/
+
+/** A page may leave for the app only on the person's tap, as the sandbox has it for links that load a page. */
+function tapped(): boolean {
+  return (navigator as { userActivation?: UserActivation }).userActivation?.isActive ?? true
+}
+
 /** The frame URL: the page, its first language and, for our pages, the nonce of this load. */
 function frameUrl(src: string, lang: string, nonce: string | null) {
   const url = `${src}${src.includes('?') ? '&' : '?'}lang=${encodeURIComponent(lang)}`
@@ -119,7 +133,8 @@ function useFrameData(enabled: boolean): FrameData | null {
  * { type: 'homelander:height', height }; language changes are posted to it as
  * { type: 'homelander:lang', lang } so the frame does not reload. In a draft preview the server injects a
  * script that posts { type: 'homelander:navigate', path } for links to the draft's pages; onNavigate gets
- * such a path only from this frame and only when it is one of pages.
+ * such a path only from this frame and only when it is one of pages or, with appLinks, one of the app's own
+ * pages (APP_PATH) the person has just tapped a link to.
  *
  * Viewer data (FrameData: who is looking and, when signed in, the items of /api/v1/me/data) goes only to
  * our own page URLs. Each frame load gets a random nonce in its URL (hl=…). The server injects a bridge
@@ -144,7 +159,7 @@ function useFrameData(enabled: boolean): FrameData | null {
  * index.html (BootScreen) in the site's colours (loading), so the screen does not change until the page
  * is there.
  */
-export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading: colors, fill = false }: {
+export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading: colors, fill = false, appLinks = false }: {
   src: string
   lang: string
   title: string
@@ -153,6 +168,7 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
   onFail?: () => void
   loading?: PageLoading | null
   fill?: boolean
+  appLinks?: boolean
 }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLIFrameElement>(null)
@@ -168,7 +184,8 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
   // Going to another page of the site while the current one is on screen (prev: its frame URL and height)
   // loads the next page in a new frame out of sight, under the current one, and swaps them only once the
   // next is ready and has had a moment to draw itself: the window goes from one finished page to the next.
-  // gen keys the frame element, so only such a switch makes a new one.
+  // gen keys the frame element, and every new URL gets a new one: a frame sent to another URL adds an entry
+  // to the window's history, and the phone's back button would only turn the frame back.
   const [loaded, setLoaded] = useState(() => ({ src, lang, nonce: newNonce(), viewer, gen: 0,
     prev: null as { url: string; height: number } | null }))
   // Shown once is shown for good: a reload for another viewer keeps the page on screen.
@@ -178,11 +195,11 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
     const prevUrl = frameUrl(loaded.src, loaded.lang, isOurPageUrl(loaded.src) ? loaded.nonce : null)
     setLoaded(shown
       ? { src, lang, nonce: newNonce(), viewer, gen: loaded.gen + 1, prev: { url: prevUrl, height } }
-      : { ...loaded, src, lang, nonce: newNonce(), viewer, prev: null })
+      : { ...loaded, src, lang, nonce: newNonce(), viewer, gen: loaded.gen + 1, prev: null })
   }
   else if (viewer !== undefined && loaded.viewer !== viewer) {
     // Learning who is looking for the first time is not a change.
-    setLoaded(loaded.viewer === undefined ? { ...loaded, viewer } : { ...loaded, nonce: newNonce(), viewer, prev: null })
+    setLoaded(loaded.viewer === undefined ? { ...loaded, viewer } : { ...loaded, nonce: newNonce(), viewer, gen: loaded.gen + 1, prev: null })
   }
   const ours = isOurPageUrl(loaded.src)
   const nonce = ours ? loaded.nonce : null
@@ -285,7 +302,8 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
       }
       if (msg?.type === 'homelander:navigate') {
         const { pages: list, onNavigate: go } = nav.current
-        if (typeof msg.path === 'string' && go && list?.includes(msg.path)) go(msg.path)
+        if (typeof msg.path !== 'string' || !go) return
+        if (list?.includes(msg.path) || (appLinks && APP_PATH.test(msg.path) && tapped())) go(msg.path)
         return
       }
       if (fill || msg?.type !== 'homelander:height' || typeof msg.height !== 'number' || !Number.isFinite(msg.height)) return
@@ -293,7 +311,7 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [nonce, postData, postAccount, dropPort, settle, fill])
+  }, [nonce, postData, postAccount, dropPort, settle, fill, appLinks])
 
   // Every load is a new document in the frame (ours, a reload, or wherever a link took it): the old port
   // goes, and only a ready that comes after this load is taken. The bridge posts ready a task after its
@@ -314,7 +332,7 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
 
   const retry = () => {
     setStatus({ src: loaded.src, attempt: status.attempt + 1, value: 'loading' })
-    setLoaded((l) => ({ ...l, nonce: newNonce(), prev: null }))
+    setLoaded((l) => ({ ...l, nonce: newNonce(), gen: l.gen + 1, prev: null }))
   }
 
   useEffect(() => {
@@ -366,6 +384,7 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
         ref={ref}
         src={url}
         title={title}
+        name={appLinks ? APP_LINKS : undefined}
         sandbox={PAGE_SANDBOX}
         onLoad={onLoad}
         style={{ ...frameStyle, height: fill ? '100%' : height, visibility: loading || prev ? 'hidden' : 'visible',

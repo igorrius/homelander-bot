@@ -2,17 +2,19 @@ import { Box, Container } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { useMe, useRegisterOptions, useSite } from '../api/public'
 import { usePublicData } from '../api/publicData'
 import type { HomeItem } from '../api/types'
 import { BootScreen } from '../components/BootScreen'
 import { ResidentBottomBar } from '../cabinet/ResidentBottomBar'
+import { CABINET, useStartPath } from '../cabinet/startPage'
 import { BOTTOM_BAR_HEIGHT, WIDE } from '../cabinet/residentNav'
 import { FullPage } from '../components/FullPage'
 import { PageFrame } from '../components/PageFrame'
 import { SiteHeader } from '../components/SiteHeader'
 import { VersionFooter } from '../components/VersionFooter'
+import { useTabs } from '../lib/appHistory'
 import { useLocalized } from '../lib/localized'
 import { loadFresh } from '../lib/staleBuild'
 import { NotFoundPage } from './NotFoundPage'
@@ -35,6 +37,10 @@ export function SiteRoute({ page: fixed }: { page?: string }) {
   const { t, i18n } = useTranslation()
   const params = useParams()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const signedIn = !!useMe().data
+  const home = useStartPath(signedIn) ?? CABINET
+  const tabs = useTabs(home)
   const page = fixed ?? params.page ?? ''
   const site = useSite()
   const text = useLocalized()
@@ -62,8 +68,14 @@ export function SiteRoute({ page: fixed }: { page?: string }) {
     )
   }
   const current = src
+  // A link on the page. The home page and the cabinet are tabs (see appHistory); other pages are steps,
+  // and the page already open is not one.
+  const follow = (to: string) => {
+    if (to === '/' || to === '/my') tabs.go(to)
+    else void navigate(to, { replace: to === pathname })
+  }
   const frame = (
-    <PageFrame src={current} lang={i18n.language} title={name} pages={pages} onNavigate={(path) => navigate(path)}
+    <PageFrame src={current} lang={i18n.language} title={name} pages={pages} onNavigate={follow} appLinks
       onFail={page === '' ? () => setFailed(current) : undefined} fill={site.data?.pageLayout === 'full'}
       loading={site.data?.pageLoading} />
   )

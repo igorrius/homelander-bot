@@ -1,0 +1,165 @@
+// Back button check: walks the app as a phone's installed app does, in a real browser on the demo
+// community with a full-window site whose page is on the bar's middle button, and presses back until
+// it leaves. Fails when a press changes nothing or a menu's pages pile up.
+//
+//   make back                         # builds the binary first
+//   node scripts/back-check.mjs       # with ./homelander already built
+//
+// The rule itself is in web/src/lib/appHistory.ts; jsdom has no real history, hence this script.
+// PW_CHANNEL=chrome uses the installed Google Chrome instead of Playwright's Chromium.
+
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { crc32 } from 'node:zlib'
+import { chromium } from 'playwright'
+
+const proc = spawn('./homelander', ['demo', '--addr', '127.0.0.1:8096', '--lang', 'en'], { stdio: ['ignore', 'pipe', 'inherit'] })
+const demo = await new Promise((resolve, reject) => {
+  proc.on('exit', (code) => reject(new Error(`homelander demo exited with ${code}`)))
+  createInterface({ input: proc.stdout }).once('line', (line) => resolve(JSON.parse(line)))
+})
+const cookie = { Cookie: `${demo.admin.name}=${demo.admin.value}` }
+
+async function api(method, path, body) {
+  const form = body instanceof FormData
+  const r = await fetch(`${demo.url}/api/v1${path}`, { method, body: form ? body : body && JSON.stringify(body),
+    headers: { ...cookie, 'X-Requested-With': 'homelander', ...(form ? {} : { 'Content-Type': 'application/json' }) } })
+  if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${await r.text()}`)
+  return r.status === 204 ? null : r.json()
+}
+
+/** A zip of text files, stored without compression. */
+function zip(files) {
+  const parts = []
+  const central = []
+  let offset = 0
+  for (const [name, text] of Object.entries(files)) {
+    const data = Buffer.from(text)
+    const head = Buffer.alloc(26)
+    head.writeUInt16LE(20, 0)
+    head.writeUInt32LE(crc32(data), 10)
+    head.writeUInt32LE(data.length, 14)
+    head.writeUInt32LE(data.length, 18)
+    head.writeUInt16LE(name.length, 22)
+    const dir = Buffer.alloc(14)
+    dir.writeUInt32LE(offset, 10)
+    central.push(Buffer.from('PK\x01\x02\x14\x00'), head, dir, Buffer.from(name))
+    parts.push(Buffer.from('PK\x03\x04'), head, Buffer.from(name), data)
+    offset += 30 + name.length + data.length
+  }
+  const end = Buffer.alloc(22)
+  end.write('PK\x05\x06')
+  end.writeUInt16LE(Object.keys(files).length, 8)
+  end.writeUInt16LE(Object.keys(files).length, 10)
+  end.writeUInt32LE(Buffer.concat(central).length, 12)
+  end.writeUInt32LE(offset, 16)
+  return Buffer.concat([...parts, ...central, end])
+}
+
+const html = (name) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${name}</title></head><body>
+<a id="logo" href="/" target="_top">Home</a> <a id="news" href="/news" target="_top">News</a> <a id="about" href="/about" target="_top">About</a>
+<homelander-account></homelander-account><h1>${name}</h1>
+<a href="https://github.com/igorrius/homelander-bot" target="_blank" rel="noopener">Powered by homelander-bot</a></body></html>`
+
+const form = new FormData()
+form.append('zip', new Blob([zip({ 'index.html': html('Home'), 'news.html': html('News'), 'about.html': html('About'), 'homelander.json': '{"layout":"full"}' })]), 'site.zip')
+const site = await api('POST', '/admin/pages', form)
+await api('POST', `/admin/pages/${site.id}/publish`)
+await api('PUT', '/admin/site/menu', { center: 'site', order: ['cabinet', 'feed'] })
+
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined })
+
+/** The installed app just opened from its icon. */
+async function launch(start = '/my') {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-GB' })
+  await context.setExtraHTTPHeaders(cookie) // the session cookie is Secure and the demo is plain http
+  await context.addInitScript(() => {
+    const real = window.matchMedia.bind(window)
+    window.matchMedia = (q) => (q.includes('display-mode: standalone') ? { ...real('all'), matches: true, media: q, addEventListener() {}, removeEventListener() {} } : real(q))
+  })
+  const page = await context.newPage()
+  const cdp = await context.newCDPSession(page)
+  const at = () => new URL(page.url()).pathname
+  // Long enough for a page to open and for anything it does to the history on its own.
+  const settle = () => page.waitForTimeout(1000)
+  const frame = () => page.frameLocator('iframe').last()
+  const tap = async (locator) => { await locator.click({ timeout: 10000 }); await settle() }
+  await page.goto(demo.url + start)
+  await settle()
+  return {
+    page, at, settle,
+    site: (selector) => tap(frame().locator(selector).last()),
+    bar: (path) => tap(page.locator(`nav a[href="${path}"]`).last()),
+    burger: () => tap(page.locator('header button.mantine-Burger-root')),
+    async panel(path) { await this.burger(); await tap(page.locator(`nav a[href="${path}"]`).first()) },
+    async account(path) { await tap(page.locator('header button[aria-haspopup=menu]').last()); await tap(page.locator(`[role=menu] a[href="${path}"]`)) },
+    /** Presses back until the app is left; the pages seen on the way, the current one first. */
+    async out() {
+      const seen = [at()]
+      for (let i = 0; i < 15; i++) {
+        const { currentIndex, entries } = await cdp.send('Page.getNavigationHistory')
+        const before = entries[currentIndex - 1]
+        if (!before || before.url === 'about:blank') return seen
+        await cdp.send('Page.navigateToHistoryEntry', { entryId: before.id })
+        await settle()
+        seen.push(at())
+      }
+      return seen
+    },
+  }
+}
+
+const checks = {
+  'opened and left at once': [['/'], async () => {}],
+  'the logo on the home page': [['/'], async (a) => { for (let i = 0; i < 3; i++) await a.site('#logo') }],
+  'the cabinet and back from the site, three times': [['/my', '/'], async (a) => {
+    for (let i = 0; i < 3; i++) { await a.bar('/'); await a.site('a[part=cabinet]') }
+  }],
+  'sections of the cabinet': [['/my/feed', '/'], async (a) => { await a.bar('/my'); await a.bar('/my/feed'); await a.bar('/my'); await a.bar('/my/feed') }],
+  'from a page inside a section to another section': [['/my', '/'], async (a) => {
+    await a.bar('/my/feed'); await a.page.locator('a[href^="/my/feed/"]').first().click(); await a.settle(); await a.bar('/my')
+  }],
+  'pages of the site are steps': [['/about', '/news', '/'], async (a) => { await a.site('#news'); await a.site('#about') }],
+  'home from a page of the site': [['/'], async (a) => { await a.site('#news'); await a.site('#about'); await a.site('#logo') }],
+  'sections of the panel': [['/admin/chats', '/admin', '/'], async (a) => {
+    await a.site('a[part=admin]'); await a.panel('/admin/users'); await a.panel('/admin/roles'); await a.panel('/admin/chats')
+  }],
+  'the panel opened from the cabinet': [['/admin/users', '/admin', '/my', '/'], async (a) => {
+    await a.bar('/my'); await a.account('/admin'); await a.panel('/admin/chats'); await a.panel('/admin'); await a.panel('/admin/users')
+  }],
+  'out of the panel to the cabinet': [['/my', '/'], async (a) => { await a.site('a[part=admin]'); await a.panel('/admin/users'); await a.account('/my') }],
+  'out of the panel to the site': [['/'], async (a) => { await a.site('a[part=admin]'); await a.panel('/admin/users'); await a.account('/') }],
+  'the app opened on the panel, then the cabinet': [['/my'], async (a) => { await a.account('/my') }, '/admin'],
+  // Escape reaches the browser's CloseWatcher as the phone's back button does.
+  'back with the side menu open closes the menu': [['/admin', '/'], async (a) => {
+    await a.site('a[part=admin]'); await a.burger()
+    await a.page.keyboard.press('Escape'); await a.settle()
+    if (await a.page.locator('header button.mantine-Burger-root').getAttribute('data-opened')) throw new Error('the side menu is still open')
+  }],
+}
+
+let failed = 0
+async function run([name, [want, walk, start]]) {
+  let got
+  const app = await launch(start)
+  try {
+    await walk(app)
+    got = (await app.out()).join(' ← ')
+  } catch (err) {
+    got = `${app.at()}: ${err.message}`
+  }
+  await app.page.context().close()
+  const ok = got === want.join(' ← ')
+  if (!ok) failed++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${got}${ok ? '' : ` (want ${want.join(' ← ')})`}`)
+}
+
+try {
+  const queue = Object.entries(checks)
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let c = queue.shift(); c; c = queue.shift()) await run(c) }))
+} finally {
+  await browser.close()
+  proc.removeAllListeners('exit')
+  proc.kill('SIGTERM')
+}
+if (failed) process.exitCode = 1

@@ -2,8 +2,8 @@ import { Group, Kbd, Text, UnstyledButton } from '@mantine/core'
 import { Spotlight, spotlight, type SpotlightActionData } from '@mantine/spotlight'
 import { IconAdjustments, IconBuildingWarehouse, IconDeviceMobile, IconFileImport, IconHome, IconPalette, IconPhoneCheck, IconSearch, IconTag } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
 import type { Me } from '../../api/types'
+import { useTabs } from '../../lib/appHistory'
 import { canOpen } from '../../lib/permissions'
 import type { MyPage } from '../../api/modulePages'
 import { systemGroups, withModulePages, workGroups, type AdminNavItem } from './adminNav'
@@ -27,14 +27,14 @@ const deeper: { to: string; icon: AdminNavItem['icon']; label: string; parent: s
 export function AdminSearch({ me, moduleOn, pages }: { me: Me; moduleOn(code: string): boolean; pages?: readonly MyPage[] }) {
   const { t, i18n } = useTranslation()
   const en = i18n.getFixedT('en')
-  const navigate = useNavigate()
+  const tabs = useTabs('/admin')
   const may = (to: string) => canOpen(me, to)
   const action = (id: string, to: string, icon: AdminNavItem['icon'], label: string, group: string, description?: string, keywords: string[] = []): SpotlightActionData => {
     const IconC = icon
     return {
       id, label, description, group, keywords,
       leftSection: <IconC size={18} stroke={1.6} />,
-      onClick: () => to.startsWith('/api/') ? window.open(to, '_blank', 'noopener') : navigate(to),
+      onClick: () => to.startsWith('/api/') ? window.open(to, '_blank', 'noopener') : tabs.go(to),
     }
   }
   const actions: SpotlightActionData[] = []

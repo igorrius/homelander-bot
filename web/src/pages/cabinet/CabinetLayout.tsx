@@ -2,7 +2,7 @@ import { AppShell, Box, Center, Container, Group, Loader, NavLink, Stack } from 
 import { useMediaQuery } from '@mantine/hooks'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router'
 import { useMe, useSite } from '../../api/public'
 import { ResidentBottomBar } from '../../cabinet/ResidentBottomBar'
 import { BOTTOM_BAR_HEIGHT, type NavItem, useResidentNav, WIDE } from '../../cabinet/residentNav'
@@ -11,6 +11,7 @@ import { HelpButton } from '../../components/HelpButton'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { Account, Brand } from '../../components/SiteHeader'
 import { VersionFooter } from '../../components/VersionFooter'
+import { openTab } from '../../lib/appHistory'
 import { useLocalized } from '../../lib/localized'
 import { InstallNavLink } from './InstallCard'
 
@@ -49,7 +50,8 @@ export function CabinetLayout() {
   const { items } = useResidentNav()
   // Opened as a start (the app's icon, or just signed in) the cabinet hands over to the page on the
   // middle button of the bar, which the community chose as the main one.
-  const [starting] = useState(() => pathname === CABINET && isStart(state))
+  const navigationType = useNavigationType()
+  const [starting] = useState(() => pathname === CABINET && isStart(state, navigationType))
   const start = useStartPath()
   const navigate = useNavigate()
   const started = useRef(false)
@@ -57,8 +59,9 @@ export function CabinetLayout() {
   useEffect(() => {
     if (!starting || started.current || !me.data || start === null) return
     started.current = true
-    if (start !== CABINET) void navigate(start, { replace: true })
-  }, [starting, start, me.data, navigate])
+    // A main page already open underneath is gone back to: a second one would be a dead press of back.
+    if (start !== CABINET) openTab(navigate, pathname, start, start)
+  }, [starting, start, me.data, navigate, pathname])
   const communityName = text(site.data?.communityName)
   // iOS names a home-screen icon after this tag when the cabinet is added.
   useEffect(() => {
@@ -94,7 +97,7 @@ export function CabinetLayout() {
     >
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between" wrap="nowrap" gap="md">
-          <Brand title={name} to="/my" testId="cabinet-header-name" />
+          <Brand title={name} to="/my" home={start ?? CABINET} testId="cabinet-header-name" />
           <Group gap="sm" wrap="nowrap" style={{ flex: 'none' }}>
             <Account />
             <HelpButton />

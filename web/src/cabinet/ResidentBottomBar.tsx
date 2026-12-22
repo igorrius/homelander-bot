@@ -9,12 +9,12 @@ import { useRunAction } from '../api/moduleActions'
 import { actionOutcome } from './actionOutcome'
 import { layoutBar } from './bottomBar'
 import { BOTTOM_BAR_HEIGHT, type NavItem, useResidentNav } from './residentNav'
-import { useStartPath } from './startPage'
-import { type TabLinkProps, useTabLink } from './tabNav'
+import { type TabLinkProps, useTabs } from '../lib/appHistory'
+import { CABINET, useStartPath } from './startPage'
 
 /** The bar's links as tabs, "home" being the page the app opens on (the middle button's). */
 function useBarTabLink() {
-  return useTabLink(useStartPath() ?? undefined)
+  return useTabs(useStartPath() ?? CABINET).link
 }
 
 /** The raised middle button's size. */
@@ -54,7 +54,7 @@ function MoreLink({ item, link, close }: { item: NavItem; link: TabLinkProps; cl
     <NavLink component={Link} {...rest} label={item.label} leftSection={<item.icon size={20} stroke={1.6} />}
       active={item.active} aria-current={item.active ? 'page' : undefined}
       onClick={(e: MouseEvent) => {
-        onClick?.(e)
+        onClick(e)
         close()
       }} />
   )

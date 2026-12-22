@@ -131,6 +131,24 @@ describe('PageFrame navigation', () => {
   })
 })
 
+describe('PageFrame links to the app', () => {
+  const activation = (isActive: boolean) => vi.stubGlobal('navigator', Object.create(navigator, { userActivation: { value: { isActive } } }))
+
+  it('opens our own pages inside the app, only on a tap', () => {
+    mockApi(publicRoutes)
+    const onNavigate = vi.fn()
+    renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" pages={['/']} onNavigate={onNavigate} appLinks />)
+    const win = frame().contentWindow
+    activation(false)
+    send(win, { type: 'homelander:navigate', path: '/my' })
+    activation(true)
+    for (const path of ['/api/v1/me/export', '/mything', '//evil.example/my', 'https://evil.example/my']) send(win, { type: 'homelander:navigate', path })
+    expect(onNavigate).not.toHaveBeenCalled()
+    for (const path of ['/my', '/my/feed/7', '/login?next=%2Fmy']) send(win, { type: 'homelander:navigate', path })
+    expect(onNavigate.mock.calls).toEqual([['/my'], ['/my/feed/7'], ['/login?next=%2Fmy']])
+  })
+})
+
 describe('PageFrame switching pages', () => {
   it('loads the next page out of sight and swaps it in only once it is ready and drawn', async () => {
     mockApi(publicRoutes)
