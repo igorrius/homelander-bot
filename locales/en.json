@@ -91,7 +91,7 @@
         "rule_unknown": "There is no item {{.Rule}} in this chat's rules. Check the number on the rules page; nothing was done.",
         "no_rules": "This chat has no rules page, so a rule number cannot be cited. Send the command without it, or set the rules in the Pages module."
       },
-      "banQuestion": "A ban deletes every message of this person in the chat, ever. A mute for the same time instead? This question is open for 10 minutes.",
+      "banQuestion": "A ban deletes this person's messages of the last 48 hours in the chat. A mute for the same time instead? This question is open for 10 minutes.",
       "button": {
         "lift": "Lift",
         "ban": "Ban",

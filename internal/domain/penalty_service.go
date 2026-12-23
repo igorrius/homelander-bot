@@ -27,7 +27,7 @@ type IssueRequest struct {
 	Via                       string   // ViaTelegram | ViaPanel
 	Rule                      *PageRef // the cited rules; Anchor holds one or more item numbers, comma-separated; nil = none
 	// PurgeHours deletes the person's logged messages of the last hours in
-	// every chat (panel; 1–48), whatever the kind.
+	// every chat (panel; 1–48). A ban always deletes the last MaxPurgeHours.
 	PurgeHours int
 	// CheckChatAdmin asks the messenger whether the person is a chat admin
 	// in each chat (panel; a chat command checks it itself).
@@ -251,12 +251,15 @@ func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (
 			if p.Kind == PenaltyWarning {
 				ids = nil // a warning leaves the replied message
 			}
-			if req.PurgeHours > 0 {
-				logged, err := s.R.Penalties.RecentMessages(ctx, ch.ID, req.ExternalUserID, now.Add(-time.Duration(req.PurgeHours)*time.Hour))
-				if err != nil {
+			hours := req.PurgeHours
+			if p.Kind == PenaltyBan {
+				hours = MaxPurgeHours
+			}
+			if hours > 0 {
+				var err error
+				if ids, err = s.withRecent(ctx, ch.ID, req.ExternalUserID, hours, ids); err != nil {
 					return err
 				}
-				ids = append(slices.Clone(ids), logged...)
 			}
 			if err := s.start(ctx, p, &row, ids, i == 0); err != nil {
 				return err
@@ -274,6 +277,23 @@ func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (
 		s.wake()
 	}
 	return p, err
+}
+
+// withRecent returns ids and the person's logged messages of the last hours in
+// a chat, each once. A ban always takes them along (MaxPurgeHours): Telegram
+// itself deletes nothing when a bot bans a member of a supergroup.
+func (s *PenaltyService) withRecent(ctx context.Context, chatID int64, externalUserID string, hours int, ids []string) ([]string, error) {
+	logged, err := s.R.Penalties.RecentMessages(ctx, chatID, externalUserID, s.Now().Add(-time.Duration(hours)*time.Hour))
+	if err != nil {
+		return nil, err
+	}
+	out := slices.Clone(ids)
+	for _, id := range logged {
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 // start makes a freshly active row take effect: older rows of the same kind
@@ -345,12 +365,12 @@ func (s *PenaltyService) ConfirmBan(ctx context.Context, penaltyID int64, asMute
 			p.EndsAt = &end
 		}
 		p.StartsAt = now
-		var deleteIDs []string
+		var replied []string
+		if p.SourceMessageID != "" {
+			replied = []string{p.SourceMessageID}
+		}
 		if asMute {
 			p.Kind = PenaltyMute
-			if p.SourceMessageID != "" {
-				deleteIDs = []string{p.SourceMessageID}
-			}
 		}
 		if err := s.R.Penalties.Update(ctx, &p); err != nil {
 			return err
@@ -363,6 +383,12 @@ func (s *PenaltyService) ConfirmBan(ctx context.Context, penaltyID int64, asMute
 			rows[i].State, rows[i].EndsAt = PenaltyActive, p.EndsAt
 			if err := s.R.Penalties.UpdateChat(ctx, &rows[i]); err != nil {
 				return err
+			}
+			deleteIDs := replied
+			if !asMute {
+				if deleteIDs, err = s.withRecent(ctx, rows[i].ChatID, p.ExternalUserID, MaxPurgeHours, replied); err != nil {
+					return err
+				}
 			}
 			if err := s.start(ctx, p, &rows[i], deleteIDs, first); err != nil {
 				return err

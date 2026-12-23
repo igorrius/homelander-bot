@@ -451,3 +451,43 @@ func TestWorkerCancelDoesNotUndoMuteInstead(t *testing.T) {
 		t.Errorf("penalty = %+v rows %+v", got, w.rows(pen.ID))
 	}
 }
+
+// Telegram leaves a banned member's messages in a supergroup, so the ban
+// deletes them itself: the replied one and those of the last 48 hours.
+func TestWorkerBanDeletesRecentMessages(t *testing.T) {
+	t.Parallel()
+	log := func(w *workerEnv) {
+		w.must(w.r.Penalties.LogMessage(ctx, w.yard.ID, "1", "", targetTG, w.clock.t.Add(-49*time.Hour)))
+		w.must(w.r.Penalties.LogMessage(ctx, w.yard.ID, "2", "", targetTG, w.clock.t.Add(-47*time.Hour)))
+		w.must(w.r.Penalties.LogMessage(ctx, w.yard.ID, "3", "", "someone-else", w.clock.t))
+		w.must(w.r.Penalties.LogMessage(ctx, w.yard.ID, "4", "", targetTG, w.clock.t))
+	}
+	t.Run("command", func(t *testing.T) {
+		t.Parallel()
+		w := newWorkerEnv(t)
+		log(w)
+		r := w.req(domain.PenaltyBan, 7*24*time.Hour, w.yard)
+		r.SourceMessageID, r.DeleteMessageIDs = "4", []string{"4"}
+		pen := w.issue(r)
+		w.run()
+		if got := w.calls(); len(got) != 0 {
+			t.Fatalf("before the answer: %v", got)
+		}
+		_, err := w.pen.ConfirmBan(ctx, pen.ID, false, w.a)
+		w.must(err)
+		w.run()
+		if got := w.calls(); len(got) != 2 || got[0] != "delete[4 2] "+yardTG || got[1] != "ban "+yardTG {
+			t.Errorf("calls = %v", got)
+		}
+	})
+	t.Run("panel", func(t *testing.T) {
+		t.Parallel()
+		w := newWorkerEnv(t)
+		log(w)
+		w.panelBan(7 * 24 * time.Hour)
+		w.run()
+		if got := w.calls(); len(got) != 2 || got[0] != "delete[2 4] "+yardTG || got[1] != "ban "+yardTG {
+			t.Errorf("calls = %v", got)
+		}
+	})
+}

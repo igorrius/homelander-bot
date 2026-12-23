@@ -74,10 +74,13 @@ describe('PenaltyIssuePage', () => {
     const { user } = renderApp(prefilled)
     expect(await screen.findByText(uk.admin.penalties.issue.duration)).toBeInTheDocument()
     expect(screen.queryByText(uk.admin.penalties.issue.banWarning)).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: uk.admin.penalties.issue.purge })).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: uk.admin.penalties.kind.warning }))
     expect(screen.queryByText(uk.admin.penalties.issue.duration)).not.toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: uk.admin.penalties.kind.ban }))
     expect(screen.getByText(uk.admin.penalties.issue.banWarning)).toBeInTheDocument()
+    // A ban deletes the last 48 hours anyway: nothing to choose.
+    expect(screen.queryByRole('checkbox', { name: uk.admin.penalties.issue.purge })).not.toBeInTheDocument()
     expect(screen.getByText(uk.admin.penalties.issue.duration)).toBeInTheDocument()
   })
 
