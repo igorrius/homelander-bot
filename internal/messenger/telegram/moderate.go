@@ -83,8 +83,9 @@ func (b *Bot) Restrict(_ context.Context, chatID, userID string, p domain.Permis
 	return modErr(err)
 }
 
-// Ban removes a member and keeps them out. In a supergroup Telegram also
-// deletes all their messages in the chat.
+// Ban removes a member and keeps them out. Their messages stay: in a supergroup
+// a ban only takes away access (whatever the Bot API says of revoke_messages),
+// so the penalties delete them with Delete.
 func (b *Bot) Ban(_ context.Context, chatID, userID string, until *time.Time) error {
 	c, u, err := ids(chatID, userID)
 	if err != nil {

@@ -143,10 +143,11 @@ function IssueForm({ initial }: { initial: PersonHit | null }) {
 
   const durationOK = !timed(kind) || duration === 'forever' || validDuration(duration)
   const hours = typeof purgeHours === 'number' ? purgeHours : Number(purgeHours)
-  const purgeOK = !purge || (Number.isInteger(hours) && hours >= 1 && hours <= 48)
+  const purging = purge && kind !== 'ban' // a ban deletes the last 48 hours anyway
+  const purgeOK = !purging || (Number.isInteger(hours) && hours >= 1 && hours <= 48)
   const input: IssueInput | null = person && chosen.length > 0 ? {
     kind, messenger: person.messenger, externalId: person.externalId, name: person.name, username: person.username, chatIds: chosen,
-    duration: timed(kind) ? duration : '', rule: ruleRef, note: note.trim(), purgeHours: purge ? hours : 0,
+    duration: timed(kind) ? duration : '', rule: ruleRef, note: note.trim(), purgeHours: purging ? hours : 0,
   } : null
   const ready = input !== null && durationOK && purgeOK
 
@@ -241,14 +242,14 @@ function IssueForm({ initial }: { initial: PersonHit | null }) {
             <Textarea label={t('admin.penalties.issue.note')} description={t('admin.penalties.issue.noteHint')} value={note}
               onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={2} maxRows={6} maxLength={500} />
 
-            <Stack gap="xs">
+            {kind !== 'ban' && <Stack gap="xs">
               <Checkbox label={t('admin.penalties.issue.purge')} description={t('admin.penalties.issue.purgeHint')} checked={purge}
                 onChange={(e) => setPurge(e.currentTarget.checked)} />
               {purge && (
                 <NumberInput label={t('admin.penalties.issue.purgeHours')} value={purgeHours} onChange={setPurgeHours} min={1} max={48}
                   w={160} ml={32} allowDecimal={false} error={!purgeOK ? t('admin.penalties.issue.purgeHint') : undefined} />
               )}
-            </Stack>
+            </Stack>}
 
             {generalError && <Alert color="red">{generalError}</Alert>}
             <Group justify="flex-end" gap="sm" grow={narrow ?? false}>

@@ -1441,7 +1441,7 @@
         "purge": "Also delete their messages",
         "purgeHours": "Of the last, hours",
         "purgeHint": "1 to 48 hours: Telegram does not delete older messages.",
-        "banWarning": "A ban deletes every message of the person in the chat and stops them reading it. A mute for the same time may be enough.",
+        "banWarning": "A ban deletes the person's messages of the last 48 hours in the chat and stops them reading it. A mute for the same time may be enough.",
         "submit": "Give",
         "cancel": "Cancel",
         "preview": {

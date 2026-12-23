@@ -29,7 +29,7 @@ from anyone else are deleted silently.
 | `/del` | Deletes the replied message. |
 | `/purge 6` | Deletes the person's messages of the last 6 hours (at most 48: Telegram cannot delete older ones). |
 | `/kick [note]` | Removes the person; they may come back by an invite. |
-| `/ban [7d] [note]` | Asks you privately first, because a ban deletes **every** message of the person in the chat. You can choose a mute for the same time instead. The question is open for 10 minutes. |
+| `/ban [7d] [note]` | Asks you privately first, because a ban also deletes the person's messages of the last 48 hours in the chat (Telegram cannot delete older ones). You can choose a mute for the same time instead. The question is open for 10 minutes. |
 | `/lift` | Lifts the person's active penalties in this chat. |
 
 Durations: `30m`, `2h`, `1d`, `7d` or `forever`; at least 5 minutes.
@@ -68,7 +68,7 @@ Chat owners, chat admins and bots.
   chats at once. Pick the person (name, @username or phone, registered or not) and the chats; chats
   where the person was seen are ticked already. Then the kind, duration, rule items (several may be picked; the list is offered right away, from the default rules page) and note, optionally
   **Also delete their messages** for the last 1–48 hours. A preview shows **What the person gets**.
-  A ban from the panel is not asked about again; the form warns instead.
+  A ban always deletes their messages of the last 48 hours; from the panel it is not asked about again, the form warns instead.
 - On a penalty: **Lift** (everywhere or in one chat), **Change end** for an active mute, no-media
   or ban, **Cancel the ban** for a `/ban` still waiting for your answer. Admins see a copy of the
   punished message (not for panel penalties).

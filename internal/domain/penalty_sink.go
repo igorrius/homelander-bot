@@ -271,8 +271,8 @@ func (s *PenaltyService) confirmToAdmin(ctx context.Context, u User, p Penalty, 
 	return s.tellAdminMsg(ctx, u, m)
 }
 
-// askBan asks the admin whether a /ban should really ban: it deletes every
-// message of the person in the chat.
+// askBan asks the admin whether a /ban should really ban: it also deletes
+// the person's messages of the last MaxPurgeHours in the chat.
 func (s *PenaltyService) askBan(ctx context.Context, u User, p Penalty) error {
 	loc := s.adminLocale(ctx, u)
 	return s.tellAdminMsg(ctx, u, OutMessage{Text: s.I18n.T(loc, "bot.penalty.banQuestion", nil, nil), Buttons: []LinkButton{
