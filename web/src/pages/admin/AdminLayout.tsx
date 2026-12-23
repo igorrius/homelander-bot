@@ -1,8 +1,9 @@
 import { ActionIcon, Alert, AppShell, Avatar, Box, Button, Collapse, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, Tooltip, UnstyledButton } from '@mantine/core'
 import { useDisclosure, useLocalStorage } from '@mantine/hooks'
 import { IconCheck, IconChevronDown, IconDeviceDesktop, IconExternalLink, IconHome, IconLogout, IconMoon, IconPuzzle, IconSun, IconUserCircle, type Icon } from '@tabler/icons-react'
+import type { MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, Outlet, useLocation } from 'react-router'
 import { useSummary } from '../../api/admin'
 import { useAdminModules } from '../../api/modules'
 import { useLogout, useMe, useSite } from '../../api/public'
@@ -12,6 +13,9 @@ import { HelpButton } from '../../components/HelpButton'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { SiteLogo } from '../../components/SiteLogo'
 import { AdminVersion, ReportBugLink } from '../../components/VersionFooter'
+import { CABINET, useStartPath } from '../../cabinet/startPage'
+import { useTabs } from '../../lib/appHistory'
+import { useCloseOnBack } from '../../lib/closeOnBack'
 import { fullName } from '../../lib/format'
 import { can, canOpen } from '../../lib/permissions'
 import { AdminSearch, SearchButton } from './AdminSearch'
@@ -20,6 +24,8 @@ import { badgeOf, isActive, systemGroups, withModulePages, workGroups, type Admi
 
 function NavItemLink({ it, badge, active, onNavigate }: { it: AdminNavItem; badge: number; active: boolean; onNavigate(): void }) {
   const { t } = useTranslation()
+  const { link } = useTabs('/admin')
+  const tab = link(it.to)
   return it.external ? (
     <NavLink
       component="a"
@@ -34,11 +40,14 @@ function NavItemLink({ it, badge, active, onNavigate }: { it: AdminNavItem; badg
   ) : (
     <NavLink
       component={Link}
-      to={it.to}
+      {...tab}
       label={it.text ?? t(it.label)}
       leftSection={<it.icon size={18} stroke={1.6} />}
       active={active}
-      onClick={onNavigate}
+      onClick={(e: MouseEvent) => {
+        tab.onClick(e)
+        onNavigate()
+      }}
       rightSection={
         it.fromModule ? (
           <Group gap={6} wrap="nowrap">
@@ -60,7 +69,7 @@ function NavItemLink({ it, badge, active, onNavigate }: { it: AdminNavItem; badg
 function ModuleMark({ code, name, version, onNavigate }: { code: string; name: string; version?: string; onNavigate(): void }) {
   const { t } = useTranslation()
   const me = useMe().data
-  const navigate = useNavigate()
+  const tabs = useTabs('/admin')
   const card = `/admin/modules/installed/${encodeURIComponent(code)}`
   const open = canOpen(me, card)
   const label = (
@@ -85,7 +94,7 @@ function ModuleMark({ code, name, version, onNavigate }: { code: string; name: s
           e.preventDefault()
           e.stopPropagation()
           onNavigate()
-          void navigate(card)
+          tabs.go(card)
         }}
       >
         <IconPuzzle size={15} stroke={1.6} color="var(--mantine-color-gray-5)" />
@@ -193,6 +202,7 @@ const themes: { value: MantineColorScheme; icon: Icon }[] = [
 function UserMenu({ me }: { me: Me }) {
   const { t } = useTranslation()
   const logout = useLogout()
+  const tabs = useTabs(useStartPath() ?? CABINET)
   const { colorScheme, setColorScheme } = useMantineColorScheme()
   const repoUrl = useSite().data?.build?.repoUrl
   return (
@@ -213,10 +223,10 @@ function UserMenu({ me }: { me: Me }) {
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item component={Link} to="/" leftSection={<IconHome size={16} />}>
+        <Menu.Item component={Link} {...tabs.link('/')} leftSection={<IconHome size={16} />}>
           {t('admin.residentPage')}
         </Menu.Item>
-        <Menu.Item component={Link} to="/my" leftSection={<IconUserCircle size={16} />}>
+        <Menu.Item component={Link} {...tabs.link('/my')} leftSection={<IconUserCircle size={16} />}>
           {t('admin.residentCabinet')}
         </Menu.Item>
         <Menu.Divider />
@@ -252,6 +262,7 @@ export function AdminLayout() {
   const me = useMe()
   const { pathname } = useLocation()
   const [opened, { toggle, close }] = useDisclosure(false)
+  useCloseOnBack(opened, close)
   if (me.isPending) {
     return (
       <Center h="100vh">

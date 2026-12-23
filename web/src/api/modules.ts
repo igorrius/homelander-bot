@@ -10,8 +10,8 @@ export const qkm = {
 }
 
 /** Modules that are turned on, with their cabinet navigation entries. */
-export function useMyModules() {
-  return useQuery({ queryKey: qkm.mine, queryFn: () => api<CabinetModule[]>('/modules') })
+export function useMyModules(enabled = true) {
+  return useQuery({ enabled, queryKey: qkm.mine, queryFn: () => api<CabinetModule[]>('/modules') })
 }
 
 /** Every built-in module with its state, for admins. */

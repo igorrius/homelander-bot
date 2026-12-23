@@ -11,7 +11,11 @@
   // where it can work: an app link (tel:, mailto:, sms:, geo:, …) to the whole
   // window, which hands it to the phone's app and stays where it is, and a link
   // to another site to a new tab.
+  // The app's own pages (the cabinet, the panel, signing in) are asked for the
+  // same way where the shell takes them (it names the frame so): loading the
+  // whole app again for them would break the phone's back button.
   var pages = __PAGES__;
+  var app = window.name === 'homelander:app' ? /^\/(my|admin|login|register|p|projects)(\/|$)/ : null;
   var blocked = /^(javascript|data|blob|file|filesystem|about|vbscript):$/;
   function targetOf(a) {
     var t = a.getAttribute('target');
@@ -35,7 +39,9 @@
   }
   document.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button !== 0) return;
-    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    // The first of the path, not the target: a link may be inside <homelander-account>.
+    var from = e.composedPath ? e.composedPath()[0] : e.target;
+    var a = from && from.closest ? from.closest('a[href]') : null;
     if (!a) return;
     var url;
     try { url = new URL(a.getAttribute('href'), location.href); } catch (_) { return; }
@@ -52,7 +58,10 @@
     }
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
-    if (pages.indexOf(path) < 0) return;
+    if (pages.indexOf(path) < 0) {
+      if (!app || !app.test(path) || target === '_blank' || a.hasAttribute('download')) return;
+      path += url.search + url.hash;
+    }
     e.preventDefault();
     parent.postMessage({ type: 'homelander:navigate', path: path }, '*');
   }, true);

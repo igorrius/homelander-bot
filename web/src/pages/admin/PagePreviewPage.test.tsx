@@ -24,6 +24,9 @@ const routes = {
   'POST /admin/pages/8/preview': { body: { url: '/site/preview/tok8/index.html' } },
 }
 
+/** The preview's frame as it is now: every page gets a frame of its own. */
+const shownFrame = () => screen.getAllByTitle(uk.admin.pages.previewTitle).at(-1) as HTMLIFrameElement
+
 async function previewFrame() {
   const frame = (await screen.findByTitle(uk.admin.pages.previewTitle)) as HTMLIFrameElement
   await waitFor(() => expect(framedPage(frame)).toBe('/site/preview/tok8/index.html?lang=uk'))
@@ -44,12 +47,12 @@ describe('PagePreviewPage', () => {
   it('switches between the draft pages', async () => {
     mockApi(routes)
     const { user } = renderApp('/admin/pages/8')
-    const frame = await previewFrame()
+    await previewFrame()
     expect(screen.getByRole('radio', { name: '/' })).toBeChecked()
     await user.click(screen.getByRole('radio', { name: '/contacts' }))
-    await waitFor(() => expect(framedPage(frame)).toBe('/site/preview/tok8/contacts.html?lang=uk'))
+    await waitFor(() => expect(framedPage(shownFrame())).toBe('/site/preview/tok8/contacts.html?lang=uk'))
     await user.click(screen.getByRole('radio', { name: '/' }))
-    await waitFor(() => expect(framedPage(frame)).toBe('/site/preview/tok8/index.html?lang=uk'))
+    await waitFor(() => expect(framedPage(shownFrame())).toBe('/site/preview/tok8/index.html?lang=uk'))
   })
 
   it('shows the header above a framed draft, and only the page for the full layout', async () => {
@@ -71,7 +74,7 @@ describe('PagePreviewPage', () => {
     renderApp('/admin/pages/8')
     const frame = await previewFrame()
     fromFrame(frame, '/contacts')
-    await waitFor(() => expect(framedPage(frame)).toBe('/site/preview/tok8/contacts.html?lang=uk'))
+    await waitFor(() => expect(framedPage(shownFrame())).toBe('/site/preview/tok8/contacts.html?lang=uk'))
     expect(screen.getByRole('radio', { name: '/contacts' })).toBeChecked()
   })
 
@@ -82,7 +85,7 @@ describe('PagePreviewPage', () => {
     fromFrame(null, '/contacts')
     fromFrame(frame, '/admin')
     fromFrame(frame, '/rules')
-    expect(framedPage(frame)).toBe('/site/preview/tok8/index.html?lang=uk')
+    expect(framedPage(shownFrame())).toBe('/site/preview/tok8/index.html?lang=uk')
   })
 
   it('uses a select when the draft has many pages', async () => {
@@ -90,11 +93,11 @@ describe('PagePreviewPage', () => {
     const many = { ...draft, pages: [{ name: 'index', path: '/' }, ...names.map((n) => ({ name: n, path: `/${n}` }))] }
     mockApi({ ...routes, 'GET /admin/pages/8': { body: many } })
     const { user } = renderApp('/admin/pages/8')
-    const frame = await previewFrame()
+    await previewFrame()
     expect(screen.queryByRole('radio', { name: '/' })).not.toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: uk.admin.pages.previewPage })).toHaveValue('/')
     await choose(user, uk.admin.pages.previewPage, '/f')
-    await waitFor(() => expect(framedPage(frame)).toBe('/site/preview/tok8/f.html?lang=uk'))
+    await waitFor(() => expect(framedPage(shownFrame())).toBe('/site/preview/tok8/f.html?lang=uk'))
   })
 
   it('publishes a draft after confirmation', async () => {

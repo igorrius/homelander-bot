@@ -51,7 +51,7 @@ jobs:
           layout=false
           # Anything but docs/ and the top-level Markdown files is code.
           grep -qvE '^(docs/|[^/]+\.md$)' <<<"$files" && code=true
-          grep -qE '^(web/|internal/|cmd/|locales/|scripts/layout-check\.mjs$|go\.(mod|sum)$|package(-lock)?\.json$|Makefile$|\.github/workflows/ci\.yml$)' <<<"$files" && layout=true
+          grep -qE '^(web/|internal/|cmd/|locales/|scripts/(layout|back)-check\.mjs$|go\.(mod|sum)$|package(-lock)?\.json$|Makefile$|\.github/workflows/ci\.yml$)' <<<"$files" && layout=true
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "layout=$layout" >> "$GITHUB_OUTPUT"
           echo "code=$code layout=$layout"
@@ -133,6 +133,12 @@ jobs:
         run: |
           docker run --rm --ipc=host --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -v "$PWD:/work" -w /work "$PW_IMAGE" node scripts/layout-check.mjs
+      - name: Back button check in the Playwright image
+        env:
+          PW_IMAGE: mcr.microsoft.com/playwright:v${{ steps.pw.outputs.version }}-noble
+        run: |
+          docker run --rm --ipc=host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD:/work" -w /work "$PW_IMAGE" node scripts/back-check.mjs
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

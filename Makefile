@@ -7,7 +7,7 @@ COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null)
 PKG := github.com/igorrius/homelander-bot/internal/buildinfo
 LDFLAGS := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT)
 
-.PHONY: help web build test lint run docker docs docs-dev screenshots layout clean
+.PHONY: help web build test lint run docker docs docs-dev screenshots layout back clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -52,6 +52,9 @@ screenshots: build node_modules ## Retake the docs and README screenshots from t
 
 layout: build node_modules ## Check the housing stock pages at 1280 and 375 px on the demo (screenshots in layout-check/)
 	node scripts/layout-check.mjs
+
+back: build node_modules ## Check the phone's back button on the demo in a real browser
+	node scripts/back-check.mjs
 
 clean: ## Remove build output
 	rm -f $(BINARY)

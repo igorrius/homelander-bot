@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import App from './App'
 import { prepareI18n } from './i18n'
+import { installBackClosesDialogs } from './lib/closeOnBack'
 import { registerServiceWorker } from './lib/pwa'
 import { installStaleReleaseHandler } from './lib/staleBuild'
 import { captureTelegramLaunch } from './lib/telegram'
@@ -17,6 +18,9 @@ installStaleReleaseHandler()
 
 // Dropdowns move out from under the phone keyboard (see viewport).
 installVisualViewportBridge()
+
+// The phone's back button closes an open dialog first (see closeOnBack).
+installBackClosesDialogs()
 
 // Before any page takes the fragment out of the address bar.
 captureTelegramLaunch()

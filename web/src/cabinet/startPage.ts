@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+import { type NavigationType, useLocation } from 'react-router'
 import { useMyModules } from '../api/modules'
 import { useSite } from '../api/public'
 import type { CabinetModule } from '../api/types'
@@ -24,10 +26,11 @@ export function startPath(center: string, modules: readonly CabinetModule[] | un
   return section?.to ?? CABINET
 }
 
-/** startPath for this community and resident; null while the site settings load, the cabinet when they or the module list failed. */
-export function useStartPath(): string | null {
+/** startPath for this community and resident; null while the site settings load, the cabinet when they or the module list failed. A guest's is the site. */
+export function useStartPath(signedIn = true): string | null {
   const site = useSite()
-  const modules = useMyModules()
+  const modules = useMyModules(signedIn)
+  if (!signedIn) return '/'
   if (!site.data) return site.isError ? CABINET : null
   const center = site.data.mobileMenu?.center ?? defaultMenu.center
   if (modules.isError) return startPath(center, [])
@@ -36,14 +39,30 @@ export function useStartPath(): string | null {
 
 let launched = false
 
+/** Whether this page load came from a new opening of the app, not a reload or Android bringing the app back. */
+function freshLoad(): boolean {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+  return nav === undefined || nav.type === 'navigate'
+}
+
 /**
- * Whether the cabinet is being opened as a start: by the installed app's icon (the first cabinet
- * page of this page load, in standalone mode) or right after signing in (START_STATE). Pure, so
- * it can run in a state initializer; markLaunched counts the launch.
+ * Whether the cabinet is being opened as a start: by the installed app's icon (the very first page of
+ * a fresh page load, in standalone mode) or right after signing in (START_STATE). Pure, so it can run
+ * in a state initializer; useLaunchWatch ends the launch.
  */
-export function isStart(state: unknown): boolean {
+export function isStart(state: unknown, navigationType: NavigationType): boolean {
   if (typeof state === 'object' && state !== null && (state as { hlStart?: unknown }).hlStart === true) return true
-  return !launched && isStandalone()
+  // Moving inside the app is never a launch, whatever page it was opened on.
+  return !launched && navigationType === 'POP' && isStandalone() && freshLoad()
+}
+
+/** Ends the launch at the first move inside the app: the cabinet opened later stays the cabinet. */
+export function useLaunchWatch() {
+  const { key } = useLocation()
+  const first = useRef(key)
+  useEffect(() => {
+    if (key !== first.current) markLaunched()
+  }, [key])
 }
 
 /** The app's launch is over: later visits to the cabinet stay in the cabinet. */
