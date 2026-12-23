@@ -1,0 +1,18 @@
+/*
+ * One cursor for everything that takes a click. Controls get the hand from the theme (cursorType);
+ * a row or a card with an onClick gets it from data-clickable.
+ */
+[data-clickable] {
+  cursor: pointer;
+}
+
+/* A switch is one label with its text and hint, so a click anywhere in it flips the switch. */
+label.mantine-Switch-body:not(:has(:disabled, [data-disabled])),
+label.mantine-Switch-body:not(:has(:disabled, [data-disabled])) .mantine-Switch-description {
+  cursor: pointer;
+}
+
+/* A badge has the arrow of its own; inside something clickable it follows what it sits in. */
+:is(a, button, label, [data-clickable]) .mantine-Badge-root {
+  cursor: inherit;
+}

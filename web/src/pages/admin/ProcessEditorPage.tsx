@@ -58,7 +58,7 @@ function ProblemList({ g, problems, onSelect }: { g: Process; problems: ProcessP
     <Alert color="orange" title={t('requests.process.problemsTitle', { count: problems.length })} data-testid="problems">
       <Stack gap={2}>
         {problems.map((p, i) => (
-          <Text key={i} size="sm" style={{ cursor: p.node || p.edge ? 'pointer' : undefined }}
+          <Text key={i} size="sm" data-clickable={p.node || p.edge ? true : undefined}
             onClick={() => (p.node || p.edge) && onSelect(p.node ? { node: p.node } : { edge: p.edge })}>
             {p.node || p.edge ? <b>{pickText(g.nodes.find((n) => n.id === p.node)?.name, i18n.language) || pickText(g.edges.find((e) => e.id === p.edge)?.label, i18n.language) || p.node || p.edge}: </b> : null}
             <ProblemText p={p} />
@@ -93,7 +93,7 @@ function StepList({ g, problems, onSelect, onAddEdge }: { g: Process; problems: 
               <Stack gap={6}>
                 {n && <Button size="xs" variant="subtle" justify="flex-start" onClick={() => onSelect({ node: id })}>{t('requests.process.editNode')}</Button>}
                 {g.edges.filter((e) => e.from === id).map((e) => (
-                  <Card key={e.id} withBorder p="xs" style={{ cursor: 'pointer' }} onClick={() => onSelect({ edge: e.id })}>
+                  <Card key={e.id} withBorder p="xs" data-clickable onClick={() => onSelect({ edge: e.id })}>
                     <Group gap={6} wrap="nowrap">
                       <Text size="sm" fw={500}>{(e.approvals ? '⚖ ' : '') + (e.when?.length ? '⑂ ' : '') + (pickText(e.label, i18n.language) || e.id)}</Text>
                       <IconArrowRight size={14} /><Text size="sm" c="dimmed">{name(e.to)}</Text>
@@ -273,7 +273,7 @@ function Editor({ info }: { info: ProcessInfo }) {
         {(info.draft || dirty) && <Badge variant="light" color="yellow">{dirty ? t('requests.process.unsaved') : t('requests.process.draft')}</Badge>}
         {info.categories.length > 0 && <Text size="xs" c="dimmed">{t('requests.process.usedBy', { count: info.categories.length })}</Text>}
         {problems.length > 0 && (
-          <Badge variant="light" color="orange" style={{ cursor: 'pointer' }} onClick={() => setSel(null)} data-testid="problems-badge">
+          <Badge variant="light" color="orange" data-clickable onClick={() => setSel(null)} data-testid="problems-badge">
             {t('requests.process.problemsShort', { count: problems.length })}</Badge>
         )}
       </Group>

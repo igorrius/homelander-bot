@@ -271,7 +271,7 @@ export function QuestionnaireResults({ q }: { q: AdminQuestionnaire }) {
                 </Table.Thead>
                 <Table.Tbody>
                   {shown.map((x) => (
-                    <Table.Tr key={x.unit} style={{ cursor: x.state === 'none' ? undefined : 'pointer' }} data-testid={`row-${x.unit}`}
+                    <Table.Tr key={x.unit} data-clickable={x.state === 'none' ? undefined : true} data-testid={`row-${x.unit}`}
                       onClick={() => x.state !== 'none' && setOpen(x)}>
                       <Table.Td>{label(x)}{!x.inAudience && <Text span size="xs" c="dimmed"> · {t('questionnaire.results.left')}</Text>}</Table.Td>
                       <Table.Td>

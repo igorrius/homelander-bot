@@ -160,7 +160,7 @@ function SmartTable({ n, a }: { n: PageNode; a: NodeActions }) {
       <Stack gap="xs">
         {top}
         {rows.map((r, i) => (
-          <Card key={i} withBorder padding="sm" radius="md" c={toneColor(r.tone)} style={{ cursor: r.open ? 'pointer' : undefined }}
+          <Card key={i} withBorder padding="sm" radius="md" c={toneColor(r.tone)} data-clickable={r.open ? true : undefined}
             onClick={() => r.open && a.open(r.open)}>
             <Group justify="space-between" wrap="nowrap" align="flex-start">
               <Group gap="sm" wrap="nowrap" align="flex-start">
@@ -201,7 +201,7 @@ function SmartTable({ n, a }: { n: PageNode; a: NodeActions }) {
           </Table.Thead>
           <Table.Tbody>
             {rows.map((r, i) => (
-              <Table.Tr key={i} c={toneColor(r.tone)} style={{ cursor: r.open ? 'pointer' : undefined }}
+              <Table.Tr key={i} c={toneColor(r.tone)} data-clickable={r.open ? true : undefined}
                 bg={n.select && r.id && picked.includes(r.id) ? 'var(--mantine-color-teal-light)' : undefined}
                 onClick={() => r.open && a.open(r.open)}>
                 {n.select && (
@@ -296,7 +296,7 @@ function DocumentView({ n }: { n: PageNode }) {
 
 function CardNode({ n, a }: { n: PageNode; a: NodeActions }) {
   return (
-    <Card withBorder radius="md" padding="lg" h="100%" style={{ cursor: n.open ? 'pointer' : undefined }} onClick={() => n.open && a.open(n.open)}>
+    <Card withBorder radius="md" padding="lg" h="100%" data-clickable={n.open ? true : undefined} onClick={() => n.open && a.open(n.open)}>
       {n.image && <Card.Section mb="md"><Pic p={n.image} h={160} radius="0" /></Card.Section>}
       <Stack gap={n.gap ?? 'sm'}>
         <Group justify="space-between" wrap="nowrap" align="flex-start">

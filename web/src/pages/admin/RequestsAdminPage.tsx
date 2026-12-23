@@ -132,7 +132,7 @@ function RequestColumns({ items, catalog }: { items: RequestItem[]; catalog: Req
               </Group>
               <Stack gap="xs">
                 {list.map((r) => (
-                  <Card key={r.id} withBorder p="xs" style={{ cursor: 'pointer' }} onClick={() => void navigate(`/admin/requests/${r.id}`)}>
+                  <Card key={r.id} withBorder p="xs" data-clickable onClick={() => void navigate(`/admin/requests/${r.id}`)}>
                     <Group gap={6} wrap="nowrap" mb={4}>
                       <CategoryIcon icon={cat(r.categoryId)?.icon ?? 'other'} size={16} />
                       <Text size="xs" c="dimmed">№{r.number} · {cat(r.categoryId)?.name}</Text>

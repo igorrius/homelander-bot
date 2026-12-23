@@ -142,8 +142,8 @@ function QueueRow({ item, onOpen }: { item: QueueItem; onOpen(): void }) {
   const { t, i18n } = useTranslation()
   const rec = item.ownership ?? item.poa!
   return (
-    <Card withBorder p="sm" component="button" type="button" onClick={onOpen} data-testid="queue-item"
-      style={{ display: 'block', width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit' }}>
+    <Card withBorder p="sm" component="button" type="button" onClick={onOpen} data-testid="queue-item" data-clickable
+      style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }}>
       <Group justify="space-between" gap="xs" wrap="nowrap" align="flex-start">
         <Stack gap={2} miw={0}>
           <Text size="sm" fw={500} truncate="end">{premisePlace(t, item.premise)}</Text>

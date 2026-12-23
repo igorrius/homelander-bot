@@ -12,7 +12,7 @@ export function PageChips({ version, linked }: { version: PageVersion; linked?: 
       {version.pages.map((p) =>
         linked ? (
           <Anchor key={p.path} href={p.path} target="_blank" rel="noopener" underline="never">
-            <Badge variant="outline" color="green" radius="sm" tt="none" ff="monospace" style={{ cursor: 'pointer' }}>{p.path}</Badge>
+            <Badge variant="outline" color="green" radius="sm" tt="none" ff="monospace">{p.path}</Badge>
           </Anchor>
         ) : (
           <Badge key={p.path} variant="default" radius="sm" tt="none" ff="monospace">{p.path}</Badge>
