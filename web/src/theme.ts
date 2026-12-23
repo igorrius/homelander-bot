@@ -20,6 +20,9 @@ export const theme = createTheme({
   primaryColor: 'teal',
   primaryShade: { light: 7, dark: 5 },
   defaultRadius: 'md',
+  // Everything that takes a click shows the hand, like a link does. Mantine's own default is the arrow.
+  // Rows and cards that open something are not controls: they carry data-clickable (see app.css).
+  cursorType: 'pointer',
   fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
   headings: { fontWeight: '650' },
   components: {

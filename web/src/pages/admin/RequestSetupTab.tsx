@@ -76,7 +76,7 @@ function UrgencyForm({ setup, initial, onDone }: { setup: RequestSetup; initial:
         <Group gap="xs">
           {setup.colors.map((c) => (
             <ColorSwatch key={c} component="button" type="button" color={`var(--mantine-color-${c}-filled)`} aria-label={c}
-              onClick={() => setV((x) => ({ ...x, color: c }))} style={{ outline: v.color === c ? '2px solid var(--mantine-color-text)' : undefined, outlineOffset: 2, cursor: 'pointer' }} />
+              onClick={() => setV((x) => ({ ...x, color: c }))} style={{ outline: v.color === c ? '2px solid var(--mantine-color-text)' : undefined, outlineOffset: 2 }} data-clickable />
           ))}
         </Group>
       </Stack>
