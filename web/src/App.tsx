@@ -73,6 +73,9 @@ const SignaturesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/Sig
 const SignaturePage = lazy(() => loadFresh(() => import('./pages/admin/SignaturePage')).then((m) => ({ default: m.SignaturePage })))
 const MeetingsAdminPage = lazy(() => loadFresh(() => import('./pages/admin/MeetingsAdminPage')).then((m) => ({ default: m.MeetingsAdminPage })))
 const MeetingPage = lazy(() => loadFresh(() => import('./pages/admin/MeetingPage')).then((m) => ({ default: m.MeetingPage })))
+const MyMeetingsPage = lazy(() => loadFresh(() => import('./pages/cabinet/meetings/MyMeetingsPage')).then((m) => ({ default: m.MyMeetingsPage })))
+const MyMeetingPage = lazy(() => loadFresh(() => import('./pages/cabinet/meetings/MyMeetingPage')).then((m) => ({ default: m.MyMeetingPage })))
+const MyVotePage = lazy(() => loadFresh(() => import('./pages/cabinet/meetings/MyVotePage')).then((m) => ({ default: m.MyVotePage })))
 const MySignaturesPage = lazy(() => loadFresh(() => import('./pages/cabinet/MySignaturesPage')).then((m) => ({ default: m.MySignaturesPage })))
 const MySignaturePage = lazy(() => loadFresh(() => import('./pages/cabinet/MySignaturesPage')).then((m) => ({ default: m.MySignaturePage })))
 const VehiclesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/VehiclesAdminPage')).then((m) => ({ default: m.VehiclesAdminPage })))
@@ -150,6 +153,9 @@ export default function App() {
           <Route path="requests/:id" element={<MyRequestPage />} />
           <Route path="signatures" element={<MySignaturesPage />} />
           <Route path="signatures/:id" element={<MySignaturePage />} />
+          <Route path="meetings" element={<MyMeetingsPage />} />
+          <Route path="meetings/:id" element={<MyMeetingPage />} />
+          <Route path="meetings/:id/votes/:vote" element={<MyVotePage />} />
           <Route path="m/:module/:page" element={<ModulePageScreen surface="cabinet" />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

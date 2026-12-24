@@ -12,6 +12,8 @@ export interface SignDoc {
   id: number
   title: string
   note: string
+  /** What made the document: "" for the panel, "meeting" for a voting sheet of a general meeting. */
+  source: string
   state: SignDocState
   sha256: string
   createdAt: string
@@ -195,6 +197,8 @@ export function useUploadSignature(id: number) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qks.my(id) })
       void qc.invalidateQueries({ queryKey: qks.mine })
+      // A signed voting sheet is a vote.
+      void qc.invalidateQueries({ queryKey: ['me', 'meetings'] })
     },
   })
 }

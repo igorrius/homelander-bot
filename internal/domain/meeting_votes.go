@@ -102,6 +102,8 @@ type MeetingBallot struct {
 	ID        int64
 	MeetingID int64
 	Way       string
+	// SignDocID is the electronically signed sheet, 0 for one on paper.
+	SignDocID int64
 	SignedOn  string // "YYYY-MM-DD", "" when an invalid sheet has no date
 	Signer    string // the representative who signed; "" for the owner
 	Document  string
@@ -176,8 +178,11 @@ type MeetingTurnout struct {
 	Sheets    int `json:"sheets"`
 	AtMeeting int `json:"atMeeting"`
 	NoScan    int `json:"noScan"`
-	Invalid   int `json:"invalid"`
-	Annulled  int `json:"annulled"`
+	// Electronic are the sheets among them signed in the cabinet; Checking those signed whose signature is not checked yet.
+	Electronic int `json:"electronic"`
+	Checking   int `json:"checking"`
+	Invalid    int `json:"invalid"`
+	Annulled   int `json:"annulled"`
 }
 
 // MeetingResults is the count of a voting.
@@ -353,7 +358,9 @@ func meetingTurnout(ps []MeetingPremise, area int64, bs []MeetingBallot) Meeting
 			t.AtMeeting++
 		default:
 			t.Sheets++
-			if len(b.Files) == 0 {
+			if b.SignDocID != 0 {
+				t.Electronic++
+			} else if len(b.Files) == 0 {
 				t.NoScan++
 			}
 		}

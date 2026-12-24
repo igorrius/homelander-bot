@@ -13,6 +13,7 @@ import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { CountBadge } from '../../components/CountBadge'
 import { DayInput } from '../../components/DayInput'
+import { Turnout } from '../../components/meetings/Turnout'
 import { PageHeader } from '../../components/PageHeader'
 import { formatArea, formatPart } from '../../lib/area'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -25,9 +26,8 @@ import { QuestionsTab } from './meetings/QuestionsTab'
 import { ResultsTab } from './meetings/ResultsTab'
 import { SettingsTab } from './meetings/SettingsTab'
 import { SheetTab } from './meetings/SheetTab'
-import { TurnoutTab } from './meetings/TurnoutTab'
 import { VotersTab } from './meetings/VotersTab'
-import { MeetingStateBadge } from './MeetingsAdminPage'
+import { MeetingStateBadge, TrialBadge } from './MeetingsAdminPage'
 import { ModuleGate } from './ModuleOff'
 
 type Tab = 'meeting' | 'questions' | 'settings' | 'sheet' | 'voters' | 'results' | 'ballots' | 'turnout'
@@ -44,9 +44,10 @@ const draftOf = (e: Edited): MeetingDraft => ({ ...e, questions: e.questions.map
 const print = (d: MeetingDraft) => JSON.stringify({ ...d, questions: d.questions.map((q) => ({ ...q, files: q.files.map((f) => f.id) })) })
 
 /** Where an issue is fixed. */
-const issueTab = (i: MeetingIssue): Tab | '/admin/property' | '/admin/stock' => {
+const issueTab = (i: MeetingIssue): Tab | '/admin/property' | '/admin/stock' | '/admin/modules' => {
   if (i.question > 0 || i.code === 'no_questions') return 'questions'
-  if (i.code === 'no_premises') return 'settings'
+  if (['no_premises', 'no_labels', 'trial_nobody'].includes(i.code)) return 'settings'
+  if (i.code === 'signing_off') return '/admin/modules'
   if (i.code === 'no_area') return '/admin/stock'
   if (['unconfirmed', 'pending', 'shares_over', 'property_off'].includes(i.code)) return '/admin/property'
   return 'meeting'
@@ -80,7 +81,9 @@ function Readiness({ m, dirty, onGo }: { m: Meeting; dirty: boolean; onGo(i: Mee
           <ConfirmButton leftSection={<IconPlayerPlay size={16} />} disabled={!m.ready || dirty} loading={start.isPending} message={
             <Stack gap="xs" mb="lg">
               <Text>{t('meetings.start.confirm')}</Text>
-              <Text>{t('meetings.start.confirmVotes', { votes: m.roll.votes, premises: m.roll.premises })}</Text>
+              {m.trial ? <Text>{t('meetings.trial.confirm', { count: m.roll.votes })}</Text>
+                : <Text>{t('meetings.start.confirmVotes', { votes: m.roll.votes, premises: m.roll.premises })}</Text>}
+              <Text fw={600} data-testid="will-tell">{m.tell > 0 ? t('meetings.tell.count', { count: m.tell }) : t('meetings.tell.none')}</Text>
             </Stack>
           } onConfirm={() => start.mutate(m.rev, { onSuccess: () => notifications.show({ message: t('meetings.start.done'), color: 'green' }) })}>
             {t('meetings.start.button')}
@@ -108,10 +111,10 @@ function Stats({ m }: { m: Meeting }) {
   const cells: [string, string, string][] = votes ? [
     ['voted', share(votes.voted, votes.area), t('meetings.stats.votedNote', { voted: formatArea(votes.voted, i18n.language), area: formatArea(votes.area, i18n.language) })],
     ['took', String(votes.full + votes.part), t(votes.part ? 'meetings.stats.tookPart' : 'meetings.stats.tookNote', { of: votes.premises, part: votes.part })],
-    ['sheets', String(votes.sheets), t('meetings.stats.sheetsNote', { count: votes.atMeeting })],
+    ['sheets', String(votes.sheets), votes.electronic ? t('meetings.stats.electronic', { electronic: votes.electronic, count: votes.atMeeting }) : t('meetings.stats.sheetsNote', { count: votes.atMeeting })],
     ['check', String(votes.noScan), t('meetings.stats.checkNote', { count: votes.invalid })],
   ] : [
-    ['premises', String(r.premises), t('meetings.stats.premisesNote')],
+    ['premises', String(r.premises), t(m.trial ? 'meetings.trial.premisesNote' : 'meetings.stats.premisesNote')],
     ['area', formatArea(r.area, i18n.language), t('meetings.stats.areaNote')],
     ['confirmed', String(r.confirmed), t('meetings.stats.confirmedNote', { of: r.premises })],
     ['weight', share(r.weight, r.area), formatArea(r.weight, i18n.language)],
@@ -183,7 +186,7 @@ function Editor({ m }: { m: Meeting }) {
 
   return (
     <Stack>
-      <PageHeader icon={IconBuildingBank} title={m.title} description={<Group gap="xs" component="span"><MeetingStateBadge state={m.state} />
+      <PageHeader icon={IconBuildingBank} title={m.title} description={<Group gap="xs" component="span"><MeetingStateBadge state={m.state} />{m.trial && <TrialBadge />}
         {m.startedAt && <span>{t('meetings.startedAt', { at: formatDateTime(m.startedAt, i18n.language) })}</span>}</Group>}
         actions={
           m.state === 'draft' ? (
@@ -196,6 +199,7 @@ function Editor({ m }: { m: Meeting }) {
                 <Stack gap="xs" mb="lg">
                   <Text>{t('meetings.close.confirm')}</Text>
                   {surveyRuns && <Text c="orange">{t('meetings.close.early', { day: formatDay(m.surveyTo, i18n.language) })}</Text>}
+                  {!!turnout?.checking && <Text c="orange">{t('meetings.close.checking', { count: turnout.checking })}</Text>}
                   {!!turnout?.noScan && <Text c="orange">{t('meetings.close.noScan', { count: turnout.noScan })}</Text>}
                 </Stack>
               }>{t('meetings.close.button')}</ConfirmButton>
@@ -204,6 +208,7 @@ function Editor({ m }: { m: Meeting }) {
             <ConfirmButton variant="default" loading={reopen.isPending} message={t('meetings.close.reopenConfirm')} onConfirm={() => reopen.mutate()}>{t('meetings.close.reopen')}</ConfirmButton>
           ) : undefined
         } />
+      {m.trial && <Alert color="violet" variant="light">{t('meetings.trial.note')}</Alert>}
       {m.state === 'cancelled' && <Alert color="red" variant="light">{t('meetings.cancel.because', { reason: m.cancelReason })}</Alert>}
       {m.state === 'open' && <Alert color="green" variant="light">{t('meetings.openNote')}</Alert>}
       {m.state === 'closed' && m.closedAt && <Alert color="blue" variant="light">{t('meetings.close.done', { at: formatDateTime(m.closedAt, i18n.language) })}</Alert>}
@@ -228,7 +233,7 @@ function Editor({ m }: { m: Meeting }) {
         </Tabs.List>
         {started && <Tabs.Panel value="results"><ResultsTab m={m} /></Tabs.Panel>}
         {started && seesVotes && <Tabs.Panel value="ballots"><BallotsTab m={m} /></Tabs.Panel>}
-        {started && <Tabs.Panel value="turnout"><TurnoutTab m={m} /></Tabs.Panel>}
+        {started && <Tabs.Panel value="turnout"><Turnout id={m.id} plain={m.trial} /></Tabs.Panel>}
         <Tabs.Panel value="meeting">
           <Card withBorder>
             <Stack>

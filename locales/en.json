@@ -641,6 +641,19 @@
         "could_not_check": "it could not be checked for a day (the certificate servers did not answer)",
         "document_closed": "the document was withdrawn"
       }
+    },
+    "meetings": {
+      "invite": "🗳 The voting “{{.Title}}” has begun. Read the questions, answer them and sign your sheet with an e-signature, or print it. You can vote until {{.Until}} inclusive.",
+      "remind": "⏰ You have not voted yet: “{{.Title}}”. The survey runs until {{.Until}} inclusive.",
+      "counted": "✅ Your signature is checked and your vote in “{{.Title}}” is counted.",
+      "refused": "⚠️ Your signature is valid, but your vote in “{{.Title}}” was not counted: {{.Reason}}.",
+      "open": "Open the voting",
+      "reason": {
+        "closed": "the voting was closed before the signature was checked",
+        "cancelled": "the voting was cancelled",
+        "already_voted": "this share has already voted",
+        "changed": "the sheet no longer fits the list of votes. Please ask the board"
+      }
     }
   },
   "feed": {
@@ -1197,7 +1210,7 @@
       "role_delete": "delete the role «{{.role}}»",
       "role_assign": "give the role «{{.role}}» to {{.phone}}",
       "person_merge": "merge the account with {{.from}} into the account with {{.into}}",
-      "meeting_start": "start the voting \"{{.title}}\": its agenda and list of owners will not change any more",
+      "meeting_start": "start the voting \"{{.title}}\": its agenda and list of owners will not change any more; people the bot will invite: {{.tell}}",
       "meeting_cancel": "cancel the voting \"{{.title}}\"",
       "meeting_close": "close the voting of the meeting \"{{.title}}\"",
       "meeting_delete": "delete the draft of the meeting \"{{.title}}\"",
@@ -1280,7 +1293,14 @@
       "surveyor": "The survey is run by",
       "surveyorLine": "Full name",
       "signature": "Signature",
-      "date": "Date"
-    }
+      "date": "Date",
+      "answeredOn": "Answered on: {{.Date}}",
+      "howSignedTitle": "Electronic sheet",
+      "howSigned": "The co-owner answered the questions in their cabinet. The sheet is signed with one e-signature that covers the whole document and every answer. The signature file is kept together with the sheet.",
+      "eSigned": "e-signature",
+      "trial": "Trial voting, has no force"
+    },
+    "signTitle": "{{.Title}}: voting sheet, {{.Premises}}",
+    "trialTitle": "{{.Title}} (trial)"
   }
 }

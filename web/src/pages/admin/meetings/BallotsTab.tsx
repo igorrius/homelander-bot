@@ -1,9 +1,9 @@
 import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, Pagination, Select, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core'
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks'
-import { IconFile, IconPlus, IconSearch } from '@tabler/icons-react'
+import { IconDownload, IconFile, IconPlus, IconSearch } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { uploadScan, useAddScans, useAnnulBallot, useBallots, votersPage, type Ballot, type Meeting, type MeetingFile } from '../../../api/meetings'
+import { ballotBundleURL, ballotCopyURL, uploadScan, useAddScans, useAnnulBallot, useBallots, votersPage, type Ballot, type Meeting, type MeetingFile } from '../../../api/meetings'
 import { formatDay } from '../../../api/property'
 import { FilesPicker } from '../../../components/FilesPicker'
 import { formatArea } from '../../../lib/area'
@@ -57,7 +57,13 @@ function BallotDetails({ m, b, onClose }: { m: Meeting; b: Ballot; onClose(): vo
           {b.files.map((f) => <Anchor key={f.id} href={f.url} target="_blank" rel="noopener" size="sm"><Group gap={4} wrap="nowrap"><IconFile size={14} />{f.name}</Group></Anchor>)}
         </Group>
       )}
-      {live && (
+      {b.electronic && (
+        <Group gap="md">
+          <Anchor href={ballotCopyURL(m.id, b.id, i18n.language)} target="_blank" rel="noopener" size="sm"><Group gap={4} wrap="nowrap"><IconFile size={14} />{t('meetings.ballot.copy')}</Group></Anchor>
+          <Anchor href={ballotBundleURL(m.id, b.id)} size="sm"><Group gap={4} wrap="nowrap"><IconDownload size={14} />{t('meetings.ballot.bundle')}</Group></Anchor>
+        </Group>
+      )}
+      {live && !b.electronic && (
         <FilesPicker files={files} onChange={setFiles} upload={uploadScan} label={t('meetings.ballot.scan')} />
       )}
       {files.length > 0 && <Group><Button size="xs" loading={scans.isPending} onClick={() => scans.mutate({ ballot: b.id, fileIds: files.map((f) => f.id) }, { onSuccess: onClose })}>{t('meetings.ballot.saveScans')}</Button></Group>}
@@ -77,7 +83,7 @@ function BallotDetails({ m, b, onClose }: { m: Meeting; b: Ballot; onClose(): vo
   )
 }
 
-const filters = ['all', 'counted', 'no_scan', 'invalid', 'annulled'] as const
+const filters = ['all', 'counted', 'electronic', 'no_scan', 'invalid', 'annulled'] as const
 
 /** The votes entered: who voted how. Only for people with the meetings.votes permission. */
 export function BallotsTab({ m }: { m: Meeting }) {
@@ -92,7 +98,7 @@ export function BallotsTab({ m }: { m: Meeting }) {
   const list = useBallots(m.id, search, state === 'all' ? '' : state, page)
   const items = list.data?.items ?? []
   const status = (b: Ballot): [string, string] => b.annulledAt ? ['red', t('meetings.ballot.status.annulled')] : b.invalid ? ['orange', t('meetings.ballot.status.invalid')]
-    : b.way === 'sheet' && b.files.length === 0 ? ['yellow', t('meetings.ballot.status.noScan')] : ['teal', t('meetings.ballot.status.counted')]
+    : b.way === 'sheet' && !b.electronic && b.files.length === 0 ? ['yellow', t('meetings.ballot.status.noScan')] : ['teal', t('meetings.ballot.status.counted')]
   return (
     <Stack>
       <Group justify="space-between" gap="sm" align="flex-end">
@@ -117,7 +123,7 @@ export function BallotsTab({ m }: { m: Meeting }) {
                 <div style={{ minWidth: 0 }}>
                   <Anchor component="button" type="button" size="sm" ta="left">{b.shares.map((s) => premiseLabel(t, s)).join(', ')}</Anchor>
                   <Text size="sm">{b.shares[0]?.owner}</Text>
-                  <Text size="xs" c="dimmed">{t(`meetings.ballot.way.${b.way}`)}{b.signedOn && `, ${formatDay(b.signedOn, i18n.language)}`}</Text>
+                  <Text size="xs" c="dimmed">{t(`meetings.ballot.way.${b.electronic ? 'electronic' : b.way}`)}{b.signedOn && `, ${formatDay(b.signedOn, i18n.language)}`}</Text>
                 </div>
                 <Stack gap={4} align="flex-end" style={{ flexShrink: 0 }}>
                   <Text size="sm" fw={500} td={b.annulledAt || b.invalid ? 'line-through' : undefined}>{formatArea(b.weight, i18n.language)}</Text>

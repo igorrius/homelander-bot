@@ -3,7 +3,6 @@ import { IconCertificate, IconKey, IconSignature } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mySignPDFURL, type MySignDoc } from '../../api/signatures'
-import { errorText } from '../../lib/errors'
 import { formatDate } from '../../lib/format'
 import { openKeyFile, type KeySession } from '../../lib/kep/client'
 import { KeyError } from '../../lib/kep/keyfile'
@@ -147,7 +146,7 @@ export function KeySign({ doc }: { doc: MySignDoc }) {
           )}
           {(expired || early) && <Alert color="red">{t(expired ? 'signatures.key.expired' : 'signatures.key.early')}</Alert>}
           {cert && !cert.qualified && <Alert color="orange">{t('signatures.key.notQualified')}</Alert>}
-          {(error || upload.error) && <Text c="red" size="sm" role="alert">{error || errorText(t, upload.error)}</Text>}
+          {(error || upload.error) && <Text c="red" size="sm" role="alert">{error || upload.error}</Text>}
           <Group>
             <Button leftSection={<IconSignature size={16} />} disabled={expired || early} loading={busy || upload.pending}
               onClick={() => void sign()} data-testid="key-sign">{t('signatures.key.sign')}</Button>

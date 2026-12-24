@@ -27,7 +27,8 @@ func (s *SignatureService) userLoc(ctx context.Context, u User) string {
 
 func signOrigin(id int64) string { return "signatures:" + strconv.FormatInt(id, 10) }
 
-func (s *SignatureService) docLink(id int64, panel bool) string {
+func (s *SignatureService) docLink(ctx context.Context, d SignDocument, panel bool) string {
+	id := d.ID
 	if s.PublicURL == "" {
 		return ""
 	}
@@ -35,17 +36,22 @@ func (s *SignatureService) docLink(id int64, panel bool) string {
 	if panel {
 		return base + "/admin/signatures/" + strconv.FormatInt(id, 10)
 	}
+	if src := s.Sources[d.Source]; src != nil {
+		if p := src.Path(ctx, id); p != "" {
+			return base + p
+		}
+	}
 	return base + "/my/signatures/" + strconv.FormatInt(id, 10)
 }
 
-func (s *SignatureService) message(loc, key string, d SignDocument, panel bool, data map[string]any) OutMessage {
+func (s *SignatureService) message(ctx context.Context, loc, key string, d SignDocument, panel bool, data map[string]any) OutMessage {
 	if data == nil {
 		data = map[string]any{}
 	}
 	data["Title"] = html.EscapeString(d.Title)
 	var b strings.Builder
 	b.WriteString(s.I18n.T(loc, "notify.signatures."+key, data, nil))
-	if l := s.docLink(d.ID, panel); l != "" {
+	if l := s.docLink(ctx, d, panel); l != "" {
 		b.WriteString("\n\n<a href=\"" + html.EscapeString(l) + "\">" + s.I18n.T(loc, "notify.signatures.open", nil, nil) + "</a>")
 	}
 	return OutMessage{Text: b.String(), HTML: true}
@@ -64,12 +70,12 @@ func (s *SignatureService) sendTo(ctx context.Context, userID int64, d SignDocum
 
 // tellSigner asks a person to sign a document.
 func (s *SignatureService) tellSigner(ctx context.Context, userID int64, d SignDocument) {
-	s.sendTo(ctx, userID, d, func(loc string) OutMessage { return s.message(loc, "asked", d, false, nil) })
+	s.sendTo(ctx, userID, d, func(loc string) OutMessage { return s.message(ctx, loc, "asked", d, false, nil) })
 }
 
 // tellResult tells the signer how a signature that was not settled at once ended.
 func (s *SignatureService) tellResult(ctx context.Context, signer SignSigner, d SignDocument, g SignSignature) {
-	if signer.UserID == nil {
+	if signer.UserID == nil || (d.Source != "" && g.Status == SigValid) { // the source tells what came of it
 		return
 	}
 	key := "valid"
@@ -84,7 +90,7 @@ func (s *SignatureService) tellResult(ctx context.Context, signer SignSigner, d 
 		if g.Reason != "" {
 			reason = s.I18n.T(loc, "notify.signatures.reason."+g.Reason, nil, nil)
 		}
-		return s.message(loc, key, d, false, map[string]any{"Reason": html.EscapeString(reason)})
+		return s.message(ctx, loc, key, d, false, map[string]any{"Reason": html.EscapeString(reason)})
 	})
 }
 
@@ -105,17 +111,21 @@ func (s *SignatureService) tellConfirm(ctx context.Context, d SignDocument, sign
 			continue // nobody confirms their own certificate
 		}
 		s.sendTo(ctx, m.ID, d, func(loc string) OutMessage {
-			return s.message(loc, "confirm", d, true, map[string]any{"Name": html.EscapeString(signer.Name)})
+			return s.message(ctx, loc, "confirm", d, true, map[string]any{"Name": html.EscapeString(signer.Name)})
 		})
 	}
 }
 
 // tellCompleted tells whoever made the document, and every signer, that everyone signed it.
 func (s *SignatureService) tellCompleted(ctx context.Context, d SignDocument) {
+	if src := s.Sources[d.Source]; src != nil {
+		src.Tell(ctx, d.ID)
+		return
+	}
 	told := map[int64]bool{}
 	if d.CreatedBy != nil {
 		told[*d.CreatedBy] = true
-		s.sendTo(ctx, *d.CreatedBy, d, func(loc string) OutMessage { return s.message(loc, "completed", d, true, nil) })
+		s.sendTo(ctx, *d.CreatedBy, d, func(loc string) OutMessage { return s.message(ctx, loc, "completed", d, true, nil) })
 	}
 	signers, err := s.R.Signatures.Signers(ctx, d.ID)
 	if err != nil {
@@ -126,6 +136,6 @@ func (s *SignatureService) tellCompleted(ctx context.Context, d SignDocument) {
 			continue
 		}
 		told[*sg.UserID] = true
-		s.sendTo(ctx, *sg.UserID, d, func(loc string) OutMessage { return s.message(loc, "completed", d, false, nil) })
+		s.sendTo(ctx, *sg.UserID, d, func(loc string) OutMessage { return s.message(ctx, loc, "completed", d, false, nil) })
 	}
 }

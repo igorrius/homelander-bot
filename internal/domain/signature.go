@@ -74,6 +74,20 @@ type SignDocument struct {
 	CompletedAt *time.Time
 	CancelledAt *time.Time
 	CancelledBy *int64
+	// Source is the module that made the document for one person to sign ("" for an admin's document).
+	Source string
+}
+
+// SignSource is a module whose documents people sign (SignDocument.Source).
+type SignSource interface {
+	// Ready refuses a signature the document can't take any more, before it is checked.
+	Ready(ctx context.Context, docID int64) error
+	// Signed runs in the transaction that completes the document; at is when the signature was uploaded.
+	Signed(ctx context.Context, docID int64, at time.Time) error
+	// Tell tells the signer what came of it, after the transaction.
+	Tell(ctx context.Context, docID int64)
+	// Path is the cabinet page of the document, "" when it has none.
+	Path(ctx context.Context, docID int64) string
 }
 
 // SignSigner is a person who must sign a document. UserID is nil once their account is erased; Name is their name

@@ -25,7 +25,7 @@ func TestMergeCoversUserColumns(t *testing.T) {
 		"bot_menu_queue.user_id", "outbox.user_id", "pinned_messages.user_id", "poll_messages.user_id",
 		"project_bot_dialogs.user_id", "project_contribution_messages.user_id", "module_page_keys.user_id",
 		"module_member_tags.user_id", "vehicle_call_messages.user_id", "vehicle_call_targets.user_id",
-		"vehicle_calls.caller_id", "consent_events.user_id", "sign_signers.user_id", "invitations.accepted_user_id",
+		"vehicle_calls.caller_id", "consent_events.user_id", "sign_signers.user_id", "meeting_esheets.user_id", "invitations.accepted_user_id",
 		"proposals.user_id", "request_entries.author_user_id",
 		// Who did what.
 		"users.approved_by", "chats.accepted_by", "chats.added_by_user_id", "consent_events.by_user",

@@ -24,13 +24,19 @@ type MeetingService struct {
 	Draw          SheetDrawer
 	I18n          Translator
 	DefaultLocale func(ctx context.Context) string
+	// Signatures signs the sheets made in the cabinet; nil, or its module off: only paper sheets.
+	Signatures *SignatureService
+	// Notifier sends the voters the bot's messages (nil: none); PublicURL makes their links.
+	Notifier  *Notifier
+	PublicURL string
 	// Location is the community's time zone (nil: the server's); it says which day today is.
 	Location *time.Location
 }
 
 // Def is the module's registry entry: off by default.
 func (s *MeetingService) Def() ModuleDef {
-	return ModuleDef{Code: MeetingsCode, NameKey: "modules.meetings.name", DescriptionKey: "modules.meetings.description"}
+	return ModuleDef{Code: MeetingsCode, NameKey: "modules.meetings.name", DescriptionKey: "modules.meetings.description",
+		Nav: []ModuleNav{{Key: "meetings", Path: "/my/meetings", LabelKey: "cabinet.nav.meetings", Icon: "ballot"}}}
 }
 
 // meetingFilesQuota caps the files of all meetings together.
@@ -62,13 +68,14 @@ func (s *MeetingService) t(loc, id string) string {
 	return s.I18n.T(loc, id, nil, nil)
 }
 
-func (s *MeetingService) today() string {
-	loc := s.Location
-	if loc == nil {
-		loc = time.Local
+func (s *MeetingService) local(t time.Time) time.Time {
+	if s.Location == nil {
+		return t.In(time.Local)
 	}
-	return Day(s.Now().In(loc))
+	return t.In(s.Location)
 }
+
+func (s *MeetingService) today() string { return Day(s.local(s.Now())) }
 
 // ---- reading ----
 
@@ -102,6 +109,16 @@ func (s *MeetingService) view(ctx context.Context, m Meeting) (MeetingView, []Me
 	out.Roll = roll
 	if m.State == MeetingDraft {
 		out.Issues = meetingIssues(m, roll, propertyOn)
+		on, err := s.signingOn(ctx)
+		if err != nil {
+			return out, nil, err
+		}
+		if propertyOn && !on {
+			out.Issues = append(out.Issues, MeetingIssue{Code: IssueSigningOff, Names: []string{}})
+		}
+		if out.Tell, err = s.willTell(ctx, m, vs); err != nil {
+			return out, nil, err
+		}
 	}
 	return out, vs, nil
 }
@@ -182,6 +199,10 @@ func (s *MeetingService) roll(ctx context.Context, m Meeting) ([]MeetingVoter, M
 		}
 		sumVoters(&r, vs)
 		return vs, r, true, nil
+	}
+	if m.Settings.Trial {
+		vs, err := s.trialVoters(ctx, m)
+		return vs, trialRoll(vs), true, err
 	}
 	ps, houses, err := s.votingPremises(ctx, m.Settings)
 	if err != nil {
@@ -380,7 +401,15 @@ func meetingIssues(m Meeting, r MeetingRoll, propertyOn bool) []MeetingIssue {
 			add(IssuePlaceholder, true, i+1, len(f), f[:min(len(f), rollNames)])
 		}
 	}
+	set := m.Settings
 	switch {
+	case len(set.LabelIDs) == 0 && (set.Trial || set.Tell == TellLabels):
+		add(IssueNoLabels, true, 0, 0, nil)
+	case set.Trial && r.Votes == 0:
+		add(IssueTrialNobody, true, 0, 0, nil)
+	}
+	switch {
+	case set.Trial:
 	case r.Premises == 0:
 		add(IssueNoPremises, true, 0, 0, nil)
 	case r.NoAreaCount > 0:
@@ -434,7 +463,7 @@ func (s *MeetingService) Create(ctx context.Context, title string, from int64, a
 	now := s.Now()
 	m := Meeting{State: MeetingDraft, Settings: MeetingSettings{
 		Answers: MeetingAnswers{For: s.t(loc, "meeting.answer.for"), Against: s.t(loc, "meeting.answer.against")},
-		Sheet:   SheetEach, Results: SeenByResidents, Turnout: SeenByResidents, Types: slices.Clone(RegistrationTypes)}}
+		Sheet:   SheetEach, Results: SeenByResidents, Turnout: SeenByResidents, Tell: TellVoters, Types: slices.Clone(RegistrationTypes)}}
 	details := map[string]any{"title": title}
 	if from != 0 {
 		old, err := s.R.Meetings.Get(ctx, from)
@@ -442,6 +471,9 @@ func (s *MeetingService) Create(ctx context.Context, title string, from int64, a
 			return MeetingView{}, err
 		}
 		m.Organisation, m.Place, m.Intro, m.Surveyor, m.Settings = old.Organisation, old.Place, old.Intro, old.Surveyor, old.Settings
+		if m.Settings.Trial { // the real voting often starts as a copy of its rehearsal
+			m.Settings.Trial, m.Settings.Tell, m.Settings.LabelIDs = false, TellVoters, nil
+		}
 		for _, q := range old.Questions {
 			q.ID, q.Files, q.Withdrawn = 0, nil, false
 			m.Questions = append(m.Questions, q)
@@ -572,6 +604,22 @@ func (s *MeetingService) cleanSettings(ctx context.Context, v validation, x *Mee
 	if x.Turnout != SeenByResidents && x.Turnout != SeenByStaff {
 		v.add("settings.turnout", "invalid")
 	}
+	if x.Tell == "" {
+		x.Tell = TellVoters
+	}
+	if x.Tell != TellVoters && x.Tell != TellLabels && x.Tell != TellNobody {
+		v.add("settings.tell", "invalid")
+	}
+	var labels []int64
+	for _, id := range x.LabelIDs { // a label deleted since then just leaves the list
+		if _, err := s.R.Labels.Get(ctx, id); errors.Is(err, ErrNotFound) || slices.Contains(labels, id) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		labels = append(labels, id)
+	}
+	x.LabelIDs = labels
 	if len(x.Types) == 0 {
 		v.add("settings.types", "required")
 	}
@@ -762,14 +810,16 @@ func (s *MeetingService) Start(ctx context.Context, id int64, rev int, a Actor) 
 		if err := s.R.Meetings.AddVoters(ctx, id, vs); err != nil {
 			return err
 		}
-		ps, err := s.meetingPremises(ctx, m.Settings)
-		if err != nil {
-			return err
+		ps := trialPremises(vs)
+		if !m.Settings.Trial {
+			if ps, err = s.meetingPremises(ctx, m.Settings); err != nil {
+				return err
+			}
 		}
 		if err := s.R.Meetings.AddPremises(ctx, id, ps); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, ActMeetingStart, id, map[string]any{"title": m.Title, "votes": len(vs), "area": v.Roll.Area})
+		return s.audit(ctx, a, ActMeetingStart, id, map[string]any{"title": m.Title, "votes": len(vs), "area": v.Roll.Area, "trial": m.Settings.Trial})
 	})
 	if err != nil {
 		return MeetingView{}, err
@@ -823,7 +873,7 @@ func (s *MeetingService) sheet(ctx context.Context, id, ownership int64, lang st
 		return m, VotingSheet{}, err
 	}
 	loc := s.lang(ctx, lang)
-	out := VotingSheet{Lang: loc, Draft: m.State != MeetingOpen && m.State != MeetingClosed, Organisation: m.Organisation, HeldOn: m.HeldOn,
+	out := VotingSheet{Lang: loc, Draft: m.State != MeetingOpen && m.State != MeetingClosed, Trial: m.Settings.Trial, Organisation: m.Organisation, HeldOn: m.HeldOn,
 		SurveyFrom: m.SurveyFrom, SurveyTo: m.SurveyTo, Intro: pagemd.Blocks(m.Intro), Answers: m.Settings.Answers,
 		Surveyor: m.Surveyor, Made: s.Now()}
 	defs, err := s.sheetFields(ctx)
@@ -862,8 +912,14 @@ func (s *MeetingService) sheet(ctx context.Context, id, ownership int64, lang st
 		owner, rep := vs[i].OwnerID, vs[i].RepName
 		mine = slices.DeleteFunc(slices.Clone(vs), func(v MeetingVoter) bool { return v.OwnerID != owner || v.RepName != rep })
 	}
+	out.Voter = s.sheetVoter(loc, vs, mine)
+	return m, out, nil
+}
+
+// sheetVoter fills a sheet in for one voter's shares; all is the whole list of voters.
+func (s *MeetingService) sheetVoter(loc string, all, mine []MeetingVoter) *SheetVoter {
 	houses := map[string]bool{}
-	for _, v := range vs {
+	for _, v := range all {
 		houses[v.House] = true
 	}
 	w := &SheetVoter{Name: mine[0].OwnerName, RepName: mine[0].RepName, RepFrom: mine[0].RepFrom, RepTo: mine[0].RepTo,
@@ -876,8 +932,7 @@ func (s *MeetingService) sheet(ctx context.Context, id, ownership int64, lang st
 		}
 		w.Premises = append(w.Premises, p)
 	}
-	out.Voter = w
-	return m, out, nil
+	return w
 }
 
 // SheetPDF draws the sheet to print: blank (ownership 0) or filled in for one vote, which is written to the audit log.

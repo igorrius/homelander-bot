@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"time"
@@ -23,6 +24,9 @@ func registerMeetingVotes(h handlerCtx, routes map[string]adminRoute) {
 	routes["POST /api/v1/admin/meetings/{id}/ballots"] = adminRoute{votes, h.addMeetingBallot}
 	routes["POST /api/v1/admin/meetings/{id}/ballots/{ballot}/annul"] = adminRoute{votes, h.annulMeetingBallot}
 	routes["POST /api/v1/admin/meetings/{id}/ballots/{ballot}/scans"] = adminRoute{votes, h.addMeetingScans}
+	routes["GET /api/v1/admin/meetings/{id}/ballots/{ballot}/copy"] = adminRoute{votes, h.meetingBallotSigned(false)}
+	routes["GET /api/v1/admin/meetings/{id}/ballots/{ballot}/bundle"] = adminRoute{votes, h.meetingBallotSigned(true)}
+	routes["POST /api/v1/admin/meetings/{id}/remind"] = adminRoute{manage, h.remindMeeting}
 	routes["POST /api/v1/admin/meetings/scans"] = adminRoute{votes, h.uploadMeetingScan}
 }
 
@@ -37,7 +41,13 @@ func (h handlerCtx) meetingResults(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"questions": noNil(x.Questions), "turnout": x.Turnout, "ownersTotal": x.OwnersTotal,
+	rem, err := h.api.Meetings.Reminders(r.Context(), id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"reminders": map[string]any{"people": rem.People, "invitedAt": rem.InvitedAt, "remindedAt": rem.RemindedAt},
+		"questions": noNil(x.Questions), "turnout": x.Turnout, "ownersTotal": x.OwnersTotal,
 		"ownersKnown": x.OwnersKnown, "needOwners": x.NeedOwners})
 }
 
@@ -60,10 +70,16 @@ func (h handlerCtx) meetingTurnout(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	h.writeTurnout(w, r, id, h.api.Meetings.Turnout)
+}
+
+type turnoutList func(ctx context.Context, id int64, q, state string, limit, offset int) ([]domain.PremiseTurnout, int, error)
+
+func (h handlerCtx) writeTurnout(w http.ResponseWriter, r *http.Request, id int64, list turnoutList) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	offset, _ := strconv.Atoi(q.Get("offset"))
-	ps, total, err := h.api.Meetings.Turnout(r.Context(), id, q.Get("q"), q.Get("state"), limit, offset)
+	ps, total, err := list(r.Context(), id, q.Get("q"), q.Get("state"), limit, offset)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -186,6 +202,7 @@ type ballotAnswerDTO struct {
 type ballotDTO struct {
 	ID          int64             `json:"id"`
 	Way         string            `json:"way"`
+	Electronic  bool              `json:"electronic"`
 	SignedOn    string            `json:"signedOn"`
 	Signer      string            `json:"signer"`
 	Document    string            `json:"document"`
@@ -200,13 +217,17 @@ type ballotDTO struct {
 	AnnulReason string            `json:"annulReason"`
 }
 
+func toBallotShare(s domain.BallotShare) ballotShareDTO {
+	return ballotShareDTO{meetingPremiseDTO: meetingPremiseDTO{PremiseID: s.PremiseID, House: s.House, Number: s.Number, Type: s.Type,
+		Area: s.Area}, OwnershipID: s.OwnershipID, Owner: s.OwnerName, Share: s.Share.String(), Weight: s.Weight()}
+}
+
 func (h handlerCtx) toBallot(r *http.Request, b domain.MeetingBallot) ballotDTO {
-	out := ballotDTO{ID: b.ID, Way: b.Way, SignedOn: b.SignedOn, Signer: b.Signer, Document: b.Document, Shares: []ballotShareDTO{},
+	out := ballotDTO{ID: b.ID, Way: b.Way, Electronic: b.SignDocID != 0, SignedOn: b.SignedOn, Signer: b.Signer, Document: b.Document, Shares: []ballotShareDTO{},
 		Weight: b.Weight(), Answers: []ballotAnswerDTO{}, Invalid: b.Invalid, Note: b.Note, Files: []meetingFileDTO{}, CreatedAt: b.CreatedAt,
 		AnnulledAt: b.AnnulledAt, AnnulReason: b.AnnulReason}
 	for _, s := range b.Shares {
-		out.Shares = append(out.Shares, ballotShareDTO{meetingPremiseDTO: meetingPremiseDTO{PremiseID: s.PremiseID, House: s.House,
-			Number: s.Number, Type: s.Type, Area: s.Area}, OwnershipID: s.OwnershipID, Owner: s.OwnerName, Share: s.Share.String(), Weight: s.Weight()})
+		out.Shares = append(out.Shares, toBallotShare(s))
 	}
 	for q, a := range b.Answers {
 		out.Answers = append(out.Answers, ballotAnswerDTO{q, a})
@@ -217,7 +238,7 @@ func (h handlerCtx) toBallot(r *http.Request, b domain.MeetingBallot) ballotDTO 
 	return out
 }
 
-// meetingBallots lists who voted how, the last entered first: ?q, ?state=counted|no_scan|invalid|annulled.
+// meetingBallots lists who voted how, the last entered first: ?q, ?state=counted|no_scan|electronic|invalid|annulled.
 func (h handlerCtx) meetingBallots(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r, "id")
 	if err != nil {
@@ -355,4 +376,44 @@ func (h handlerCtx) uploadMeetingScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusCreated, h.meetingFile(r, f))
+}
+
+// meetingBallotSigned gives a vote signed in the cabinet: the sheet with stamps, or a ZIP with the sheet, the signature
+// and the record of its check.
+func (h handlerCtx) meetingBallotSigned(bundle bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := pathID(r, "id")
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		ballot, err := pathID(r, "ballot")
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		doc, err := h.api.Meetings.BallotDocument(r.Context(), id, ballot)
+		switch {
+		case err != nil:
+			h.fail(w, err)
+		case bundle:
+			h.writeSignBundle(w, r, doc)
+		default:
+			h.writeSignCopy(w, r, doc)
+		}
+	}
+}
+
+func (h handlerCtx) remindMeeting(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := h.api.Meetings.Remind(r.Context(), id, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"people": n})
 }

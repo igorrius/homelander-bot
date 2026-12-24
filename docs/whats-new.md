@@ -6,6 +6,41 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.59: owners vote in the cabinet with a signature {#v1-59}
+
+*December 24, 2026*
+
+![The finished voting sheet and its signing in the cabinet](/screenshots/en/cabinet-meeting-sign-light.webp){.shot .light-only}
+![The finished voting sheet and its signing in the cabinet](/screenshots/en/cabinet-meeting-sign-dark.webp){.shot .dark-only}
+
+**What it is for.** The third part of [General meetings](#v1-57). An owner answers the questions on their phone or
+computer, gets the finished voting sheet as a PDF and signs it with a key file in the browser or through Diia. The vote
+counts by itself once the signature is checked, together with the paper ones.
+
+**How an admin starts:**
+
+1. Turn on the **Signatures** module and check that the owners' records are confirmed: only they give a vote.
+2. In the voting's settings choose whether people may change their vote and whether residents see interim results and
+   which premises voted. All of it is fixed when the voting starts.
+3. Try it on yourselves: turn on **Trial voting** and choose a label, for example the administrators'. Only they see it, get
+   the bot's messages and vote, each for an invented apartment. [More](guide/meetings.md#trial).
+4. Start the real voting. The bot invites everyone who can vote and reminds them before the end; **Results → Remind** does it
+   at once.
+
+![A general meeting in the cabinet: the vote, the turnout and the count](/screenshots/en/cabinet-meeting-light.webp){.shot .light-only}
+![A general meeting in the cabinet: the vote, the turnout and the count](/screenshots/en/cabinet-meeting-dark.webp){.shot .dark-only}
+
+**Good to know:**
+
+- **Whom the bot writes to** is a setting: everyone who can vote, only chosen labels, or nobody. It never changes who votes.
+- The first signature of each person waits until someone confirms their certificate in **Signatures**.
+- An owner can still download a sheet with their data, write the answers by hand and give it to the board.
+- How a person voted is seen by that person and by those with **Votes of general meetings**, nobody else.
+- A voting already running gets voting in the cabinet too, without an automatic invitation: use **Remind**.
+- Reports in chats and the minutes come next.
+
+More: [Voting in the cabinet](guide/meetings.md#cabinet).
+
 ## 1.58: general meetings count votes {#v1-58}
 
 *December 24, 2026*

@@ -12,7 +12,7 @@ import (
 
 // General meetings of co-owners (#109): the agenda, how it is voted on, the voting sheet and who votes with what
 // weight. People vote on the printed sheets and at the meeting itself; meeting_votes.go has the votes and the count.
-// Voting in the cabinet comes in a later stage.
+// meeting_cabinet.go has voting in the cabinet with a signature.
 
 // MeetingsCode is the module's code; it is off by default.
 const MeetingsCode = "meetings"
@@ -78,6 +78,19 @@ func (a MeetingAnswers) Words() []string {
 	return out
 }
 
+// Word is the word for an answer.
+func (a MeetingAnswers) Word(answer string) string {
+	switch answer {
+	case AnswerFor:
+		return a.For
+	case AnswerAgainst:
+		return a.Against
+	case AnswerAbstain:
+		return a.Abstain
+	}
+	return ""
+}
+
 // MeetingSettings are the rules of one voting; the community sets them for each.
 type MeetingSettings struct {
 	Answers MeetingAnswers `json:"answers"`
@@ -93,6 +106,11 @@ type MeetingSettings struct {
 	Types    []PremiseType `json:"types"`
 	// FieldIDs are the ownership records' custom fields the sheet prints, such as the register number.
 	FieldIDs []int64 `json:"fieldIds"`
+	// Trial makes it a rehearsal for the people of LabelIDs only, with invented apartments.
+	Trial bool `json:"trial"`
+	// Tell is a Tell… value: whom the bot invites and reminds. LabelIDs are the labels of TellLabels or of a trial.
+	Tell     string  `json:"tell"`
+	LabelIDs []int64 `json:"labelIds"`
 }
 
 // MeetingQuestion is a point of the agenda; its number is its place there, from 1.
@@ -144,7 +162,10 @@ type Meeting struct {
 	ClosedAt       *time.Time
 	// OwnersTotal is how many co-owners there are, as the board entered it; nil: not entered.
 	OwnersTotal *int64
-	Questions   []MeetingQuestion
+	// InvitedAt is when the bot invited the voters, RemindedAt when it last reminded those who had not voted.
+	InvitedAt  *time.Time
+	RemindedAt *time.Time
+	Questions  []MeetingQuestion
 }
 
 // MeetingField is a value of an ownership record the sheet prints: the field's name and its value.
@@ -241,6 +262,9 @@ const (
 	IssueNoSurveyor     = "no_surveyor"
 	IssueUnconfirmed    = "unconfirmed"
 	IssuePending        = "pending"
+	IssueNoLabels       = "no_labels"    // a trial or the bot's messages go to labels, but none is chosen
+	IssueTrialNobody    = "trial_nobody" // nobody has the trial's labels
+	IssueSigningOff     = "signing_off"  // no signing in the cabinet: only paper sheets
 	IssuePropertyOff    = "property_off" // no register of owners: only paper sheets
 )
 
@@ -249,6 +273,8 @@ type MeetingView struct {
 	Meeting
 	Roll   MeetingRoll
 	Issues []MeetingIssue
+	// Tell is how many people the bot will invite when a draft starts.
+	Tell int
 }
 
 // Ready reports whether the voting can start.
@@ -279,6 +305,15 @@ type MeetingRepo interface {
 	// AnnulBallot takes a ballot out of the count; ErrConflict when it already is.
 	AnnulBallot(ctx context.Context, id int64, by *int64, at time.Time, reason string) error
 	AddBallotFiles(ctx context.Context, id int64, fileIDs []int64) error
+	// CreateESheet stores a sheet made in the cabinet and sets its ID.
+	CreateESheet(ctx context.Context, e *MeetingESheet) error
+	// ESheets returns a meeting's sheets made in the cabinet, oldest first; ESheet the one of a document.
+	ESheets(ctx context.Context, meetingID int64) ([]MeetingESheet, error)
+	ESheet(ctx context.Context, docID int64) (MeetingESheet, error)
+	// SettleESheet says what came of a signed sheet: the ballot it became, or why it does not count.
+	SettleESheet(ctx context.Context, id, ballotID int64, refused string) error
+	// SetTold records when the bot invited the voters or reminded them (nil leaves the other as it is).
+	SetTold(ctx context.Context, id int64, invited, reminded *time.Time) error
 }
 
 // Audit actions.
@@ -296,6 +331,7 @@ const (
 	ActMeetingVote   = "meetings.vote"
 	ActMeetingAnnul  = "meetings.vote_annul"
 	ActMeetingScan   = "meetings.vote_scan"
+	ActMeetingRemind = "meetings.remind"
 )
 
 // MeetingTarget is the audit target of a meeting.
@@ -307,7 +343,9 @@ func MeetingTarget(id int64) string { return "meeting:" + strconv.FormatInt(id, 
 type VotingSheet struct {
 	Lang string
 	// Draft prints a mark over every page: the voting has not started, or was cancelled.
-	Draft        bool
+	Draft bool
+	// Trial prints a mark over every page: a rehearsal, no vote in it counts anywhere.
+	Trial        bool
 	Organisation string
 	HeldOn       string
 	SurveyFrom   string
@@ -318,6 +356,8 @@ type VotingSheet struct {
 	Surveyor     string
 	// Fields are the names of the record's fields the sheet asks for, such as the register number.
 	Fields []string
+	// Given are the answers given in the cabinet, by question number; the sheet is then signed electronically.
+	Given map[int]string
 	// Voter fills the sheet in; nil draws lines to write on.
 	Voter *SheetVoter
 	Made  time.Time

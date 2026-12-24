@@ -1,63 +1,24 @@
-import { Alert, Badge, Button, Card, Group, Loader, NumberInput, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Button, Card, Group, Loader, NumberInput, Stack, Text } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
+import { IconBell } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMeetingResults, useSetOwners, type Meeting, type MeetingResults, type QuestionResult } from '../../../api/meetings'
-import { formatArea, formatPart } from '../../../lib/area'
+import { useMeetingResults, useRemindVoters, useSetOwners, type Meeting, type MeetingResults, type QuestionResult } from '../../../api/meetings'
+import { ConfirmButton } from '../../../components/ConfirmButton'
+import { QuestionVotes, VerdictBadge } from '../../../components/meetings/QuestionVotes'
 import { errorText, useApiErrors } from '../../../lib/errors'
-
-const verdictColor: Record<QuestionResult['verdict'], string> = { accepted: 'teal', rejected: 'red', waiting: 'blue', no_owners: 'orange', withdrawn: 'gray' }
-
-/** The votes on one line of 100 %, with a mark where the majority begins. */
-function VotesBar({ r, label }: { r: QuestionResult; label: string }) {
-  const part = (n: number) => `${r.total > 0 ? Math.min((n * 100) / r.total, 100) : 0}%`
-  return (
-    <div role="img" aria-label={label} style={{ position: 'relative', padding: '4px 0' }}>
-      <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', background: 'var(--mantine-color-default-border)' }}>
-        <div style={{ width: part(r.for), background: 'var(--mantine-color-teal-6)' }} />
-        <div style={{ width: part(r.against), background: 'var(--mantine-color-red-6)' }} />
-        <div style={{ width: part(r.abstain), background: 'var(--mantine-color-gray-6)' }} />
-      </div>
-      <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${r.majority}%`, width: 2, background: 'var(--mantine-color-text)' }} />
-    </div>
-  )
-}
+import { formatDateTime } from '../../../lib/format'
 
 function QuestionCard({ m, r }: { m: Meeting; r: QuestionResult }) {
-  const { t, i18n } = useTranslation()
-  const lang = i18n.language
   const q = m.questions[r.number - 1]
-  const amount = (n: number) => (r.base === 'area' ? formatArea(n, lang) : t('meetings.results.people', { count: n }))
-  const words = m.settings.answers
-  const cells = [['for', words.for, r.for, 'teal'], ['against', words.against, r.against, 'red'],
-    ...(words.abstain ? [['abstain', words.abstain, r.abstain, 'gray']] : [])] as [string, string, number, string][]
   return (
     <Card withBorder data-testid={`result-${r.number}`}>
       <Stack gap="sm">
         <Group justify="space-between" align="flex-start" gap="xs">
           <Text fw={600} style={{ flex: '1 1 260px', minWidth: 0 }}>{r.number}. {q?.title}</Text>
-          <Badge color={verdictColor[r.verdict]} variant="light" tt="none" style={{ flexShrink: 0 }}>{t(`meetings.results.verdict.${r.verdict}`)}</Badge>
+          <VerdictBadge r={r} />
         </Group>
-        {r.verdict !== 'withdrawn' && (
-          <>
-            {r.total > 0 && <VotesBar r={r} label={cells.map(([, w, n]) => `${w}: ${formatPart(n, r.total, lang)}`).join(', ')} />}
-            <SimpleGrid cols={cells.length} spacing="sm">
-              {cells.map(([k, w, n, color]) => (
-                <div key={k}>
-                  <Group gap={6} wrap="nowrap">
-                    <span aria-hidden style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: `var(--mantine-color-${color}-6)` }} />
-                    <Text size="sm" c="dimmed">{w}</Text>
-                  </Group>
-                  <Text fw={600}>{r.total > 0 ? formatPart(n, r.total, lang) : amount(n)}</Text>
-                  {r.total > 0 && <Text size="xs" c="dimmed">{amount(n)}</Text>}
-                </div>
-              ))}
-            </SimpleGrid>
-            <Text size="sm" c="dimmed">
-              {t(`meetings.results.need.${r.base}`, { majority: r.majority })}
-              {r.verdict === 'waiting' && r.total > 0 && ` ${t('meetings.results.missing', { amount: amount(r.missing) })}`}
-            </Text>
-          </>
-        )}
+        <QuestionVotes r={r} words={m.settings.answers} />
       </Stack>
     </Card>
   )
@@ -86,6 +47,36 @@ function OwnersCard({ m, r }: { m: Meeting; r: MeetingResults }) {
   )
 }
 
+/** Who can still vote in the cabinet, and the button that reminds them. */
+function RemindersCard({ m, r }: { m: Meeting; r: MeetingResults['reminders'] }) {
+  const { t, i18n } = useTranslation()
+  const remind = useRemindVoters(m.id)
+  const code = remind.error?.fields.remind
+  const at = (v: string) => ({ at: formatDateTime(v, i18n.language) })
+  if (!r.people && !r.invitedAt) return null
+  return (
+    <Card withBorder data-testid="reminders">
+      <Group justify="space-between" align="center" gap="sm">
+        <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+          <Text fw={600}>{t('meetings.remind.title')}</Text>
+          <Text size="sm">{r.people ? t('meetings.remind.people', { count: r.people }) : t('meetings.remind.nobody')}</Text>
+          <Text size="xs" c="dimmed">
+            {[r.invitedAt && t('meetings.remind.invited', at(r.invitedAt)), r.remindedAt && t('meetings.remind.reminded', at(r.remindedAt)), t('meetings.remind.auto'),
+              !m.trial && m.settings.tell === 'labels' && t('meetings.tell.only')].filter(Boolean).join(' ')}
+          </Text>
+          {remind.isError && <Text size="sm" c="red">{code ? t(`meetings.remind.error.${code}`) : errorText(t, remind.error)}</Text>}
+        </div>
+        {r.people > 0 && (
+          <ConfirmButton variant="light" leftSection={<IconBell size={16} />} loading={remind.isPending} message={t('meetings.remind.confirm')} data-testid="remind"
+            onConfirm={() => remind.mutate(undefined, { onSuccess: (x) => notifications.show({ message: t('meetings.remind.done', { count: x.people }), color: 'green' }) })}>
+            {t('meetings.remind.button')}
+          </ConfirmButton>
+        )}
+      </Group>
+    </Card>
+  )
+}
+
 /** The count of every question while people vote and after. */
 export function ResultsTab({ m }: { m: Meeting }) {
   const { t } = useTranslation()
@@ -96,6 +87,7 @@ export function ResultsTab({ m }: { m: Meeting }) {
     <Stack>
       <Text size="sm" c="dimmed">{t(m.state === 'closed' ? 'meetings.results.final' : 'meetings.results.running')}</Text>
       {res.data.needOwners && !res.data.ownersKnown && <OwnersCard key={res.data.ownersTotal} m={m} r={res.data} />}
+      {m.state === 'open' && <RemindersCard m={m} r={res.data.reminders} />}
       {res.data.questions.map((r) => <QuestionCard key={r.questionId} m={m} r={r} />)}
     </Stack>
   )

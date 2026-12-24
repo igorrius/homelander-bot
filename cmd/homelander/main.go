@@ -227,7 +227,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Store: documents, Secret: cfg.AppSecret,
 		Verifier: kep.NewLazy(ctx, kep.Options{TrustListURL: cfg.KEPTrustListURL, Log: log,
 			CacheDir: filepath.Join(filepath.Dir(cfg.DocumentsDir), "kep-cache")})}
-	meetings := &domain.MeetingService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale}
+	meetings := &domain.MeetingService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale,
+		Signatures: signatures, Notifier: notifier, PublicURL: cfg.PublicURL.String()}
+	signatures.Sources = map[string]domain.SignSource{domain.SignSourceMeeting: meetings.SignSource()}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def(),
 		vehicles.Def(), requests.Def(), signatures.Def(), meetings.Def(), domain.JoinGuardDef()}
 	users.EraseHooks = append(users.EraseHooks, signatures.EraseSigner)
@@ -591,6 +593,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go domain.RunRequestDeadlines(ctx, requests, log)
 	go domain.RunFileUploadsCleaner(ctx, fileStore, log)
 	go signatures.RunChecks(ctx)
+	go meetings.RunTimer(ctx, log)
 	go leaveDue(ctx, chats, log)
 	go eraseRejectedDue(ctx, users, log)
 	if cfg.BackupDisabled {

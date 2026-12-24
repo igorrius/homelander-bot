@@ -149,6 +149,19 @@ async function openInvite(page, lang) {
   await page.waitForTimeout(500)
 }
 
+/** Answers the demo resident's voting sheet, once per demo, and stops at its signing. */
+async function answerSheet(page) {
+  const sign = page.getByTestId('my-sign-way')
+  const first = page.getByTestId('answer-2')
+  await sign.or(first).waitFor()
+  if (await first.isVisible()) {
+    for (const n of [2, 3, 5]) await page.getByTestId(`answer-${n}`).getByRole('button').nth(n === 5 ? 1 : 0).click()
+    await page.getByTestId('answers-next').click()
+    await sign.waitFor({ timeout: 20000 })
+  }
+  await page.waitForTimeout(400)
+}
+
 /** Turns Documents for signature on, asks the demo resident to sign one (once per demo) and returns its cabinet page. */
 async function documentToSign(demo, lang) {
   const call = async (who, path, init = {}) => {
@@ -380,6 +393,16 @@ const allShots = [
     } },
   { name: 'admin-meeting-votes', path: '/admin/meetings/2', who: 'admin', size: desktop,
     act: meetingTab(1, (page) => page.getByTestId('ballot-add')) },
+  // The same voting for an owner: their vote and the count, the answers, the sheet to sign.
+  { name: 'cabinet-meeting', path: '/my/meetings/2', who: 'resident', size: phone,
+    act: async (page) => {
+      await page.getByTestId('vote-go').waitFor()
+      await page.waitForTimeout(400)
+    } },
+  { name: 'cabinet-meeting-sign', path: async (demo) => {
+      const res = await fetch(`${demo.url}/api/v1/me/meetings/2`, { headers: { Cookie: `${demo.resident.name}=${demo.resident.value}` } })
+      return `/my/meetings/2/votes/${(await res.json()).votes[0].id}`
+    }, who: 'resident', size: { width: 390, height: 1240 }, act: answerSheet },
   { name: 'cabinet-polls', path: '/my/polls', who: 'resident', size: phone },
   { name: 'cabinet-poll', path: '/my/polls/2', who: 'resident', size: phone },
   { name: 'cabinet-property', path: '/my', who: 'resident', size: phone, act: storageRoom },

@@ -103,6 +103,9 @@ type sheetFlow struct {
 	y     float64
 }
 
+// electronic says the answers are printed and one e-signature stands for all the signatures by hand.
+func (f *sheetFlow) electronic() bool { return f.v.Given != nil }
+
 func (f *sheetFlow) newPage() {
 	f.cur = newSheet(f.d.fam, pageW, pageH)
 	f.pages = append(f.pages, f.cur)
@@ -151,10 +154,14 @@ func (f *sheetFlow) edge(s *sheet, n int) {
 	const y = 11.5
 	page := d.t("meeting.sheet.page", map[string]any{"N": n, "Of": len(f.pages)})
 	pw := s.text(margin+contentW, y, fn, page, alignRight, 0)
-	if f.v.Draft {
+	if f.v.Draft || f.v.Trial {
+		mark := d.t("meeting.sheet.draft", nil)
+		if f.v.Trial {
+			mark = d.t("meeting.sheet.trial", nil)
+		}
 		fd := s.face(8.5, true, colDraft)
-		s.text(pageW/2, y, fd, d.t("meeting.sheet.draft", nil), alignCenter, 0)
-		s.text(margin, y, fn, label, alignLeft, contentW/2-fd.TextWidth(d.t("meeting.sheet.draft", nil))/2-4)
+		s.text(pageW/2, y, fd, mark, alignCenter, 0)
+		s.text(margin, y, fn, label, alignLeft, contentW/2-fd.TextWidth(mark)/2-4)
 	} else {
 		s.text(margin, y, fn, label, alignLeft, contentW-pw-6)
 	}
@@ -205,7 +212,11 @@ func (f *sheetFlow) title() {
 		f.centred(8.5, false, d.t("meeting.sheet.survey", map[string]any{"From": f.day(f.v.SurveyFrom), "To": f.day(f.v.SurveyTo)}))
 	}
 	f.y += 7
-	f.cur.text(margin+contentW, f.y, f.cur.face(9, false, colInk), d.t("meeting.sheet.filledOn", nil), alignRight, 0)
+	filled := d.t("meeting.sheet.filledOn", nil)
+	if f.electronic() {
+		filled = d.t("meeting.sheet.answeredOn", map[string]any{"Date": f.day(domain.Day(f.v.Made))})
+	}
+	f.cur.text(margin+contentW, f.y, f.cur.face(9, false, colInk), filled, alignRight, 0)
 	f.y += 2.5
 }
 
@@ -280,6 +291,9 @@ func (f *sheetFlow) facts() {
 		f.fact(d.t("meeting.sheet.premise", nil), name, 0)
 		f.pair(d.t("meeting.sheet.area", nil), area(p.Area), d.t("meeting.sheet.share", nil), share)
 		for _, x := range p.Fields {
+			if x.Value == "" && f.electronic() {
+				x.Value = "—"
+			}
 			f.fact(x.Name, x.Value, 0)
 		}
 	}
@@ -294,7 +308,9 @@ func (f *sheetFlow) facts() {
 		}
 		rep = d.t(key, map[string]any{"Name": w.RepName, "From": f.day(w.RepFrom), "To": f.day(w.RepTo)})
 	}
-	f.fact(d.t("meeting.sheet.rep", nil), rep, 1)
+	if rep != "" || !f.electronic() {
+		f.fact(d.t("meeting.sheet.rep", nil), rep, 1)
+	}
 	f.y += 5
 }
 
@@ -343,13 +359,17 @@ func (f *sheetFlow) howTo() {
 		list = strings.Join(words[:n-1], ", ") + " " + d.t("meeting.sheet.or", nil) + " " + words[n-1]
 	}
 	fn := f.cur.face(vsTextPt, false, colInk)
-	lines := wrap(fn, d.t("meeting.sheet.how", map[string]any{"Words": list}), contentW-8, 0)
+	how, title := d.t("meeting.sheet.how", map[string]any{"Words": list}), d.t("meeting.sheet.howTitle", nil)
+	if f.electronic() {
+		how, title = d.t("meeting.sheet.howSigned", nil), d.t("meeting.sheet.howSignedTitle", nil)
+	}
+	lines := wrap(fn, how, contentW-8, 0)
 	h := float64(len(lines)+1)*vsLineH + 4.5
 	f.need(h)
 	s := f.cur
 	f.box(margin, f.y, contentW, h)
 	y := f.y + 1.8 + vsLineH*0.75
-	s.text(margin+4, y, s.face(vsTextPt, true, colInk), d.t("meeting.sheet.howTitle", nil), alignLeft, 0)
+	s.text(margin+4, y, s.face(vsTextPt, true, colInk), title, alignLeft, 0)
 	for _, l := range lines {
 		y += vsLineH
 		s.text(margin+4, y, fn, l, alignLeft, 0)
@@ -440,9 +460,22 @@ func (f *sheetFlow) question(q domain.SheetQuestion) {
 			for _, x := range []float64{margin + vsQuestionW + vsAnswerW/2, margin + contentW - vsSignW/2} {
 				f.cur.textMid(x, f.y+h/2, fd, "—", alignCenter, 0)
 			}
+		} else if f.electronic() {
+			f.inCell(margin+vsQuestionW+vsAnswerW/2, h, vsAnswerW, f.cur.face(10, true, colInk), f.v.Given[q.Number])
+			f.inCell(margin+contentW-vsSignW/2, h, vsSignW, f.cur.face(7.5, false, colInk), d.t("meeting.sheet.eSigned", nil))
 		}
 		f.y += h
 		lines, first = lines[n:], false
+	}
+}
+
+// inCell writes a text in the middle of a cell h high and w wide, around x.
+func (f *sheetFlow) inCell(x, h, w float64, fn *canvas.FontFace, text string) {
+	lines := wrap(fn, text, w-3, 0)
+	y := f.y + h/2 - float64(len(lines)-1)*vsLineH/2
+	for _, l := range lines {
+		f.cur.textMid(x, y, fn, l, alignCenter, 0)
+		y += vsLineH
 	}
 }
 
@@ -457,6 +490,9 @@ func (f *sheetFlow) closing() {
 		s.text(x, f.y, fv, f.v.Surveyor, alignLeft, margin+contentW-x)
 	} else {
 		s.hline(x, f.y+0.8, margin+contentW-x, vsRule, colInk)
+	}
+	if f.electronic() {
+		return
 	}
 	f.y -= 6.4 - 10
 	f.pair(d.t("meeting.sheet.signature", nil), "", d.t("meeting.sheet.date", nil), "")

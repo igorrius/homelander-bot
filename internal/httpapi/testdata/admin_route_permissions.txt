@@ -71,6 +71,8 @@ GET /api/v1/admin/languages/{code}/file → site.manage
 GET /api/v1/admin/meetings → meetings.manage
 GET /api/v1/admin/meetings/{id} → meetings.manage
 GET /api/v1/admin/meetings/{id}/ballots → meetings.votes
+GET /api/v1/admin/meetings/{id}/ballots/{ballot}/bundle → meetings.votes
+GET /api/v1/admin/meetings/{id}/ballots/{ballot}/copy → meetings.votes
 GET /api/v1/admin/meetings/{id}/find-voters → meetings.votes
 GET /api/v1/admin/meetings/{id}/results → meetings.manage
 GET /api/v1/admin/meetings/{id}/sheet → meetings.manage
@@ -257,6 +259,7 @@ POST /api/v1/admin/meetings/{id}/ballots/{ballot}/annul → meetings.votes
 POST /api/v1/admin/meetings/{id}/ballots/{ballot}/scans → meetings.votes
 POST /api/v1/admin/meetings/{id}/cancel → meetings.manage
 POST /api/v1/admin/meetings/{id}/close → meetings.manage
+POST /api/v1/admin/meetings/{id}/remind → meetings.manage
 POST /api/v1/admin/meetings/{id}/reopen → meetings.manage
 POST /api/v1/admin/meetings/{id}/start → meetings.manage
 POST /api/v1/admin/pages → site.manage

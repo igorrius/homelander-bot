@@ -4012,7 +4012,8 @@
         "owners_total": "Set the number of co-owners",
         "vote": "Entered a vote",
         "vote_annul": "Annulled a vote",
-        "vote_scan": "Added a scan of a sheet"
+        "vote_scan": "Added a scan of a sheet",
+        "remind": "Reminded those who had not voted"
       }
     }
   },
@@ -4065,7 +4066,8 @@
       "vehicles": "My cars",
       "more": "More",
       "requests": "Requests",
-      "signatures": "Signatures"
+      "signatures": "Signatures",
+      "meetings": "Meetings"
     },
     "home": {
       "greeting": "Hello, {{name}}!",
@@ -4317,6 +4319,89 @@
       "filesHint": "Up to {{n}} files: photos (JPEG, PNG, WebP) or PDF, up to 10 MB each.",
       "removeFile": "Remove {{name}}",
       "results": "Results"
+    },
+    "meetings": {
+      "intro": "Votings of co-owners: the agenda, your vote and the results.",
+      "empty": "No meetings yet",
+      "yourTurn": "Your vote is awaited",
+      "until": "Vote until {{day}}, inclusive",
+      "held": "Held on {{day}}",
+      "questions_one": "{{count}} question",
+      "questions_few": "{{count}} questions",
+      "questions_many": "{{count}} questions",
+      "questions_other": "{{count}} questions",
+      "facts": {
+        "held": "Meeting",
+        "survey": "Voting"
+      },
+      "running": "Interim results: they change while the voting runs.",
+      "took": "Premises that voted: {{n}} of {{of}}",
+      "atMeeting": "This question was decided at the meeting itself; it is not on the sheet.",
+      "noVotes": "Owners whose ownership the board confirmed before the voting started can vote. If you are an owner, ask the board for a paper sheet.",
+      "noVotesLink": "Add your documents for next time",
+      "vote": {
+        "title_one": "Your vote",
+        "title_few": "Your votes",
+        "title_many": "Your votes",
+        "title_other": "Your votes",
+        "for": "You represent the owner: {{name}}",
+        "weight": "the vote weighs {{weight}}",
+        "state": {
+          "waits": "Not voted yet",
+          "unsigned": "Not signed",
+          "checking": "Signature being checked",
+          "counted": "Counted",
+          "none": "No vote"
+        },
+        "go": {
+          "vote": "Vote",
+          "sign": "Look through and sign",
+          "see": "My vote"
+        }
+      },
+      "paper": {
+        "hint": "Or on paper: the sheet already has your data. Write “{{for}}” or “{{against}}” by hand for every question, sign it and give it to the board.",
+        "open": "Sheet to print"
+      },
+      "answer": {
+        "title": "1. Answer the questions",
+        "hint": "Every question needs an answer, otherwise the sheet is invalid. Next you will see the finished sheet and sign it.",
+        "all": "Every question is answered.",
+        "left": "Questions still without an answer:",
+        "next": "Next: look through the sheet"
+      },
+      "sheet": {
+        "title": "2. Look through and sign",
+        "hint": "The vote counts once signed. Until then you can change the answers.",
+        "hintAgain": "Until you sign this sheet, the previous one counts.",
+        "open": "Open the sheet (PDF)",
+        "edit": "Change the answers"
+      },
+      "given": {
+        "checking": "The sheet is signed. The certificate servers have not answered yet, so the signature is being checked. The vote will count by itself and you will get a message.",
+        "confirm": "The sheet is signed. This is your first signature here, so the board has to confirm that the certificate is yours. Then the vote counts and you get a message.",
+        "electronic": "Your vote is counted.",
+        "sheet": "The board entered your paper sheet; the vote is counted.",
+        "meeting": "Your vote was counted at the meeting itself.",
+        "hidden": "How the owner voted is visible only to them and the board.",
+        "again": "Change the vote",
+        "againHint": "You will answer and sign a new sheet. The previous one is annulled once the new one is signed."
+      },
+      "refused": "The signed sheet was not counted",
+      "no": {
+        "closed": "The voting is closed.",
+        "cancelled": "The voting is cancelled.",
+        "early": "The voting has not begun yet.",
+        "late": "The time to vote is over.",
+        "signing_off": "You can't sign in the cabinet now, but you can vote on paper.",
+        "checking": "The previous signed sheet is still being checked.",
+        "no_right": "You can't vote for these premises now: the owner, the share or the power of attorney changed.",
+        "already_voted": "These premises have already voted.",
+        "shares_over": "Votes for the whole area of this premise are already counted. Ask the board.",
+        "too_many": "Too many tries: you have already made 50 sheets. Vote on paper.",
+        "unknown": "You can't vote now. Ask the board."
+      },
+      "trial": "This is a trial voting: the apartment is invented and the vote decides nothing. The signature is checked for real."
     }
   },
   "modules": {
@@ -5901,7 +5986,8 @@
       "completed": "Everyone signed on {{at}}.",
       "cancelled": "Withdrawn on {{at}}.",
       "copy": "Copy with stamps",
-      "copyHint": "A PDF for reading and printing: a line about the signatures on every page and a verification sheet with stamps (name, tax number, provider, time) at the end. Opening it is recorded in the action log."
+      "copyHint": "A PDF for reading and printing: a line about the signatures on every page and a verification sheet with stamps (name, tax number, provider, time) at the end. Opening it is recorded in the action log.",
+      "voting": "This is a voting sheet of a general meeting. Here you only confirm the certificate; the sheet itself is seen by those who may see the votes."
     },
     "signers": {
       "title": "Signers",
@@ -6159,7 +6245,8 @@
       "sheets": "Sheets counted",
       "sheetsNote": "at the meeting itself: {{count}}",
       "check": "Sheets without a scan",
-      "checkNote": "invalid: {{count}}"
+      "checkNote": "invalid: {{count}}",
+      "electronic": "in the cabinet: {{electronic}}, at the meeting: {{count}}"
     },
     "start": {
       "button": "Start the voting",
@@ -6195,7 +6282,10 @@
       "no_surveyor": "who runs the survey is not set: the sheet will have a line to write on",
       "unconfirmed": "premises without a confirmed owner: {{count}}. Use a blank form for them",
       "pending": "ownership records waiting for a check: {{count}}",
-      "property_off": "the Property module is off: only blank forms can be printed"
+      "property_off": "the Property module is off: only blank forms can be printed",
+      "signing_off": "the Signatures module is off: people can vote only on paper",
+      "no_labels": "choose the labels: whom to write to, or who takes part in the trial",
+      "trial_nobody": "the chosen labels have no people"
     },
     "close": {
       "button": "Close the voting",
@@ -6204,7 +6294,8 @@
       "noScan": "Sheets without a scan: {{count}}.",
       "done": "The voting was closed on {{at}}. The results are final.",
       "reopen": "Reopen the voting",
-      "reopenConfirm": "The results become interim again until you close the voting once more."
+      "reopenConfirm": "The results become interim again until you close the voting once more.",
+      "checking": "Signatures still being checked: {{count}}. These votes will not count."
     },
     "results": {
       "running": "Interim results: they change with every sheet you enter.",
@@ -6253,7 +6344,8 @@
         "counted": "Counted",
         "no_scan": "Without a scan",
         "invalid": "Invalid",
-        "annulled": "Annulled"
+        "annulled": "Annulled",
+        "electronic": "From the cabinet"
       },
       "status": {
         "counted": "Counted",
@@ -6263,7 +6355,8 @@
       },
       "way": {
         "sheet": "Paper sheet",
-        "meeting": "At the meeting itself"
+        "meeting": "At the meeting itself",
+        "electronic": "Signed in the cabinet"
       },
       "voter": "Who votes",
       "find": "Find the premise or the owner",
@@ -6302,7 +6395,9 @@
       "saveScans": "Save the scan",
       "annul": "Annul the vote",
       "annulReason": "Reason",
-      "annulHint": "The vote is not counted but stays in the list. Enter the right one again."
+      "annulHint": "The vote is not counted but stays in the list. Enter the right one again.",
+      "copy": "The sheet with signature stamps",
+      "bundle": "The sheet and its signature file"
     },
     "invalid": {
       "incomplete": "A question has no answer",
@@ -6311,6 +6406,50 @@
       "not_owner": "Signed by someone with no right to vote",
       "late": "Signed outside the days of the survey",
       "other": "Another reason"
+    },
+    "remind": {
+      "title": "Voting in the cabinet",
+      "people": "Can vote in the cabinet but have not yet: {{count}}.",
+      "nobody": "Everyone who can vote in the cabinet has voted.",
+      "invited": "Invited {{at}}.",
+      "reminded": "Last reminded {{at}}.",
+      "auto": "The bot itself invites people when the survey begins and reminds them two days before its end.",
+      "button": "Remind",
+      "confirm": "The bot will write to everyone who has not voted yet. You can remind once a day.",
+      "done": "Reminders sent: {{count}}",
+      "error": {
+        "too_often": "A reminder was already sent today. Try tomorrow.",
+        "nobody": "There is nobody to remind."
+      }
+    },
+    "trial": {
+      "badge": "Trial",
+      "title": "Trial voting and messages",
+      "on": "Trial voting",
+      "hint": "Only the people of the chosen labels see it, are written to and vote, each for an invented apartment. The ownership register and real votings are not touched.",
+      "labels": "Who takes part",
+      "labelsHint": "For example, the label of the administrators' role. Chats with these labels get nothing.",
+      "confirm_one": "This is a trial voting: {{count}} person takes part.",
+      "confirm_few": "This is a trial voting: {{count}} people take part.",
+      "confirm_many": "This is a trial voting: {{count}} people take part.",
+      "confirm_other": "This is a trial voting: {{count}} people take part.",
+      "note": "A trial voting: the apartments are invented and only the chosen people see it. For the real one, create a new meeting as a copy of this.",
+      "voters": "The people of the chosen labels, each with an invented apartment.",
+      "premisesNote": "invented, one per person"
+    },
+    "tell": {
+      "title": "Whom the bot writes to",
+      "hint": "Invitations and reminders. It never changes who votes or how votes are counted.",
+      "voters": "Everyone who can vote in the cabinet",
+      "labels": "Of those, only the people of chosen labels",
+      "nobody": "Nobody",
+      "pick": "Labels",
+      "count_one": "The bot will invite {{count}} person.",
+      "count_few": "The bot will invite {{count}} people.",
+      "count_many": "The bot will invite {{count}} people.",
+      "count_other": "The bot will invite {{count}} people.",
+      "none": "The bot will write to nobody.",
+      "only": "The bot writes only to the people of the chosen labels, so only they are counted here."
     }
   }
 }
