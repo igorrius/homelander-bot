@@ -9,7 +9,7 @@ import (
 
 type demoMeetingText struct {
 	title, organisation, place, intro, surveyor string
-	chair, secretary, course                    string
+	chair, clerk, course                        string
 	questions                                   [][2]string
 }
 
