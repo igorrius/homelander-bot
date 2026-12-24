@@ -410,6 +410,9 @@ with nothing to contribute.
 With the **Estimate** [part](#parts) on, the project keeps what it plans to do and buy and what that should
 cost, next to what it really spent.
 
+![A project's estimate: plan and fact line by line](/screenshots/en/admin-project-estimate-light.webp){.shot .light-only}
+![A project's estimate: plan and fact line by line](/screenshots/en/admin-project-estimate-dark.webp){.shot .dark-only}
+
 - **Who:** the **Project** tick and admins switch it on and show it to residents; the **Money** and
   **Project** ticks and admins keep the lines.
 - **A line** is what (up to 200 characters), a quantity (up to three decimals), a unit and a price for one
