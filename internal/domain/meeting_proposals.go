@@ -12,6 +12,7 @@ const (
 	ProposalMeetingStart  = "meetings.start"
 	ProposalMeetingCancel = "meetings.cancel"
 	ProposalMeetingDelete = "meetings.delete"
+	ProposalMeetingClose  = "meetings.close"
 )
 
 // MeetingProposal is the payload of every meetings proposal. Rev is the revision the agent saw (start), Reason why the
@@ -84,6 +85,10 @@ func MeetingProposalKinds(s *MeetingService, tr *i18n.Bundle) map[string]Proposa
 		}),
 		ProposalMeetingCancel: kind(ProposalMeetingCancel, "meeting_cancel", MeetingOpen, func(ctx context.Context, in MeetingProposal, a Actor) error {
 			_, err := s.Cancel(ctx, in.ID, in.Reason, a)
+			return err
+		}),
+		ProposalMeetingClose: kind(ProposalMeetingClose, "meeting_close", MeetingOpen, func(ctx context.Context, in MeetingProposal, a Actor) error {
+			_, err := s.Close(ctx, in.ID, a)
 			return err
 		}),
 		ProposalMeetingDelete: kind(ProposalMeetingDelete, "meeting_delete", MeetingDraft, func(ctx context.Context, in MeetingProposal, a Actor) error {

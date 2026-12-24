@@ -36,6 +36,7 @@ func TestRiskFlags(t *testing.T) {
 		PermModulesManage:     true, // D1: a module runs code with the data it is given
 		PermRequestsManage:    true, // a process names who may act on requests (spec 2026-12-15 §8)
 		PermSignaturesManage:  true, // confirms whose certificate a person signs with; sees signatures carrying tax numbers
+		PermMeetingsVotes:     true, // sees how each person voted and enters votes
 		PermMeetingsManage:    true, // starts the formal vote; sees owners, shares and representatives
 		PermPeopleNotes:       true, // staff's private judgements about a person
 		PermPropertySensitive: true, // owners' taxpayer numbers

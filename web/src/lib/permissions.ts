@@ -11,7 +11,7 @@ export type Permission =
   | 'feed.publish' | 'polls.manage' | 'polls.results.view' | 'questionnaires.manage' | 'chats.manage' | 'pages.manage' | 'invite.send'
   | 'penalties.manage' | 'projects.manage' | 'vehicles.manage' | 'reports.view'
   | 'requests.file_for' | 'requests.dispatch' | 'requests.work' | 'requests.manage'
-  | 'signatures.manage' | 'meetings.manage'
+  | 'signatures.manage' | 'meetings.manage' | 'meetings.votes'
   | 'roles.manage' | 'stock.manage' | 'labels.manage' | 'site.manage' | 'modules.manage' | 'data.manage'
   | 'notifications.manage' | 'privacy.manage' | 'backups.manage' | 'audit.view' | 'integrations.manage'
 

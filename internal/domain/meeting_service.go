@@ -762,6 +762,13 @@ func (s *MeetingService) Start(ctx context.Context, id int64, rev int, a Actor) 
 		if err := s.R.Meetings.AddVoters(ctx, id, vs); err != nil {
 			return err
 		}
+		ps, err := s.meetingPremises(ctx, m.Settings)
+		if err != nil {
+			return err
+		}
+		if err := s.R.Meetings.AddPremises(ctx, id, ps); err != nil {
+			return err
+		}
 		return s.audit(ctx, a, ActMeetingStart, id, map[string]any{"title": m.Title, "votes": len(vs), "area": v.Roll.Area})
 	})
 	if err != nil {
@@ -816,7 +823,7 @@ func (s *MeetingService) sheet(ctx context.Context, id, ownership int64, lang st
 		return m, VotingSheet{}, err
 	}
 	loc := s.lang(ctx, lang)
-	out := VotingSheet{Lang: loc, Draft: m.State != MeetingOpen, Organisation: m.Organisation, HeldOn: m.HeldOn,
+	out := VotingSheet{Lang: loc, Draft: m.State != MeetingOpen && m.State != MeetingClosed, Organisation: m.Organisation, HeldOn: m.HeldOn,
 		SurveyFrom: m.SurveyFrom, SurveyTo: m.SurveyTo, Intro: pagemd.Blocks(m.Intro), Answers: m.Settings.Answers,
 		Surveyor: m.Surveyor, Made: s.Now()}
 	defs, err := s.sheetFields(ctx)

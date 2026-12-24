@@ -21,7 +21,7 @@ type meetingIDIn struct {
 type meetingRowOut struct {
 	ID         int64  `json:"id"`
 	Title      string `json:"title"`
-	State      string `json:"state" jsonschema:"draft, open (people vote; the agenda is frozen) or cancelled"`
+	State      string `json:"state" jsonschema:"draft, open (people vote; the agenda is frozen), closed (the count is final) or cancelled"`
 	HeldOn     string `json:"held_on"`
 	SurveyFrom string `json:"survey_from"`
 	SurveyTo   string `json:"survey_to"`
@@ -237,6 +237,7 @@ func pdfResult(name string, b []byte) *mcp.CallToolResult {
 }
 
 func (t tools) addMeetings(s *mcp.Server) {
+	t.addMeetingVotes(s)
 	d := t.d.Meetings
 	ask := func(ctx context.Context, kind string, p domain.MeetingProposal, note string, a domain.Actor) (proposalRef, error) {
 		if t.d.Proposals == nil {

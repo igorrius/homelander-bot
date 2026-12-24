@@ -31,6 +31,7 @@ func registerMeetingsAdmin(h handlerCtx, routes map[string]adminRoute) {
 	routes["GET /api/v1/admin/meetings/{id}/voters"] = adminRoute{p, h.meetingVoters}
 	routes["GET /api/v1/admin/meetings/{id}/sheet"] = adminRoute{p, h.meetingSheet}
 	routes["GET /api/v1/admin/meetings/{id}/sheet/preview"] = adminRoute{p, h.meetingSheetPreview}
+	registerMeetingVotes(h, routes)
 }
 
 // maxMeetingBody fits an agenda of the largest size.
@@ -65,6 +66,7 @@ type meetingRowDTO struct {
 	QuestionsNum int        `json:"questionCount"`
 	StartedAt    *time.Time `json:"startedAt"`
 	CancelledAt  *time.Time `json:"cancelledAt"`
+	ClosedAt     *time.Time `json:"closedAt"`
 	UpdatedAt    time.Time  `json:"updatedAt"`
 }
 
@@ -96,7 +98,7 @@ type meetingDTO struct {
 
 func toMeetingRow(m domain.Meeting) meetingRowDTO {
 	return meetingRowDTO{ID: m.ID, Title: m.Title, State: m.State, HeldOn: m.HeldOn, SurveyFrom: m.SurveyFrom, SurveyTo: m.SurveyTo,
-		QuestionsNum: len(m.Questions), StartedAt: m.StartedAt, CancelledAt: m.CancelledAt, UpdatedAt: m.UpdatedAt}
+		QuestionsNum: len(m.Questions), StartedAt: m.StartedAt, CancelledAt: m.CancelledAt, ClosedAt: m.ClosedAt, UpdatedAt: m.UpdatedAt}
 }
 
 func (h handlerCtx) meetingFile(r *http.Request, f domain.StoredFile) meetingFileDTO {

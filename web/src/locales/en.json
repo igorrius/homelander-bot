@@ -3364,7 +3364,11 @@
       "meetings": {
         "manage": {
           "name": "General meetings",
-          "description": "Prepare general meetings, start and cancel votings, print sheets. Sees owners, their shares and representatives."
+          "description": "Prepare general meetings, start, close and cancel votings, print sheets. Sees owners, their shares, the totals and which premises voted, but not how anyone voted."
+        },
+        "votes": {
+          "name": "Votes of general meetings",
+          "description": "Enter paper sheets and votes given at the meeting, annul mistaken ones. Sees how each person voted."
         }
       }
     }
@@ -3994,7 +3998,13 @@
         "start": "Started a meeting’s voting",
         "cancel": "Cancelled a meeting’s voting",
         "delete": "Deleted a meeting’s draft",
-        "sheet": "Opened a voting sheet with an owner’s data"
+        "sheet": "Opened a voting sheet with an owner’s data",
+        "close": "Closed a voting",
+        "reopen": "Reopened a voting",
+        "owners_total": "Set the number of co-owners",
+        "vote": "Entered a vote",
+        "vote_annul": "Annulled a vote",
+        "vote_scan": "Added a scan of a sheet"
       }
     }
   },
