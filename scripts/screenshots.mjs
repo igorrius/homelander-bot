@@ -372,6 +372,14 @@ const allShots = [
     } },
   { name: 'admin-meeting-sheet', path: '/admin/meetings/1', who: 'admin', size: desktop,
     act: meetingTab(3, (page) => page.locator('img[src^="data:image/png"]').first()) },
+  // The running voting: the count, and a paper sheet being entered.
+  { name: 'admin-meeting-results', path: '/admin/meetings/2', who: 'admin', size: desktop,
+    act: async (page) => {
+      await page.waitForLoadState('networkidle')
+      await page.waitForTimeout(400)
+    } },
+  { name: 'admin-meeting-votes', path: '/admin/meetings/2', who: 'admin', size: desktop,
+    act: meetingTab(1, (page) => page.getByTestId('ballot-add')) },
   { name: 'cabinet-polls', path: '/my/polls', who: 'resident', size: phone },
   { name: 'cabinet-poll', path: '/my/polls/2', who: 'resident', size: phone },
   { name: 'cabinet-property', path: '/my', who: 'resident', size: phone, act: storageRoom },

@@ -6210,6 +6210,8 @@
       "running": "Interim results: they change with every sheet you enter.",
       "final": "Final results.",
       "people_one": "{{count}} owner",
+      "people_few": "{{count}} owners",
+      "people_many": "{{count}} owners",
       "people_other": "{{count}} owners",
       "need": {
         "area": "Needs more than {{majority}}% of the area of all premises that vote.",
