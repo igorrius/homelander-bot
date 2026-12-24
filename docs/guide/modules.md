@@ -18,7 +18,7 @@ module as it was when it updated.
 | **Vehicles** | off | Residents' cars by plate, so admins can find a car's owner, and **Call the owner** from the bot and the cabinet. See [Vehicles](vehicles.md). |
 | **Property** | off | Owners of every premise with their shares, powers of attorney and scanned documents, each record checked by an admin against its papers. Admins only. See [Property](property.md). |
 | **Requests** | off | The community's service desk: residents and a dispatcher file requests (a leak, a stopped lift), each category's team takes them through its process, the resident hears about every step. See [Requests](requests.md). |
-| **Signatures (КЕП)** | off | Documents for signature: an admin uploads a PDF and picks the signers, each signs it in Diia or with any КЕП and uploads the signature, and the server checks it against the national trusted list. See [Documents for signature](signatures.md). |
+| **Signatures (КЕП)** | off | Documents for signature: an admin uploads a PDF and picks the signers, each signs it in Diia or with any КЕП and uploads the signature, or signs right on the page with a key file, and the server checks it against the national trusted list. See [Documents for signature](signatures.md). |
 
 While a module is off, residents don't see its section in the cabinet, its menu item is hidden in
 the panel, and its data doesn't reach the site. Everything it saved stays and comes back when you

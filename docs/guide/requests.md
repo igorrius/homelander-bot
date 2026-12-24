@@ -109,6 +109,9 @@ dispatcher can't skip an approval by moving the request by hand, unless the step
 
 ## Deadlines {#deadlines}
 
+![Deadlines and automatic requests in the setup](/screenshots/en/admin-requests-setup-light.webp){.shot .light-only}
+![Deadlines and automatic requests in the setup](/screenshots/en/admin-requests-setup-dark.webp){.shot .dark-only}
+
 **Requests → Setup → Deadlines** says how long requests may take. There are none until you add one. A deadline limits
 either one step of a process ("New: 2 hours to accept it") or the whole way **from filing to closing**, for every
 request or only for a category, an urgency level or both. When several fit, the most specific one applies.
@@ -212,6 +215,32 @@ module says that a lift has stopped. No code is needed. In **Requests → Setup 
 **Try on an example** shows what the rule would do with an event, without opening anything. The list shows when a rule
 last opened a request, or why it could not. An agent connected through [MCP](../mcp.md) can prepare a rule; it starts to
 work once an admin applies the proposal.
+
+### What the module must publish {#rules-event}
+
+A rule hears only what a module publishes, so a module that merely keeps states in its table needs a small update:
+
+1. In its manifest it names the topic and the fields, all of them plain values. The topic starts with the module's code:
+
+   ```json
+   "publishes": [{
+     "topic": "telemetry.state_changed",
+     "schema": {"kind": "string", "id": "string", "state": "string"}
+   }]
+   ```
+
+2. In its code it publishes **every change**, the recovery too, not only the trouble:
+
+   ```js
+   homelander.bus.publish("telemetry.state_changed", { kind: "lift", id: "2", state: "off" });
+   ```
+
+- `id` must stay the same for the same thing: the rule tells one lift from another by it.
+- When the link to the equipment is lost, publish `unknown`, not `off`: then no request is opened.
+- For the request to name the entrance, add a field with the entrance's id and choose it as the place in the rule.
+
+Once an admin installs the new version, the topic is in the rule's list of events. To have your agent do it, ask: "Publish
+an event from this module on every change of state, so that a request rule can use it".
 
 ## Requests and modules {#modules}
 

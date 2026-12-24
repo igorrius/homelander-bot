@@ -44,10 +44,10 @@ features:
     details: Polls with one vote per flat, turnout and results in the chats. Advanced polls with several questions and conditions, one answer per flat or per person, in the same Polls section. Projects with stages, an optional collection and expenses, run by a team, with a live status message in the chats and the whole thing from the bot.
   - icon: 🛠
     title: Requests
-    details: Residents report a leak or a broken lift with photos in the cabinet or the bot; a dispatcher files phone calls. Each category's team takes them on, the resident hears about every step, and admins draw the process in a visual editor, with approvals.
+    details: Residents report a leak or a broken lift with photos in the cabinet or the bot; a dispatcher files phone calls. Each category's team takes them on, the resident hears about every step, and admins draw the process in a visual editor, with approvals and deadlines. A stopped lift can open a request by itself.
   - icon: ✍️
     title: Documents for signature
-    details: Upload a PDF and choose who signs. People sign it with Diia.Signature or any qualified e-signature (КЕП), and the server checks every signature itself against Ukraine's trusted list.
+    details: Upload a PDF and choose who signs. People sign it with Diia.Signature or any qualified e-signature (КЕП), or right on the page with a key file, and the server checks every signature itself against Ukraine's trusted list.
   - icon: 🚗
     title: Cars and "call the owner"
     details: Residents register their cars; when one blocks the way, anyone types its plate and every owner gets the call at once. A phone number is shared only when its owner taps.
