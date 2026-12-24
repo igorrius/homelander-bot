@@ -172,7 +172,8 @@
       "vehicles": "Vehicles",
       "roles": "Roles",
       "requests": "Requests",
-      "signatures": "Signatures"
+      "signatures": "Signatures",
+      "meetings": "General meetings"
     },
     "applications": {
       "title": "Applications",
@@ -2642,6 +2643,13 @@
       "merge": {
         "phones": "Merge the account with {{from}} into the account with {{into}}.",
         "nobody": "These numbers don't belong to two accounts that can be merged now. Reject the proposal."
+      },
+      "meeting": {
+        "counts": "Questions: {{questions}}. Premises voting: {{premises}}. Confirmed ownership records: {{votes}}.",
+        "reason": "Reason: {{reason}}",
+        "start": "The agenda, the settings and the list of owners will be fixed and can’t be changed any more.",
+        "cancel": "The voting stops. It can’t be resumed.",
+        "delete": "The draft goes away with its questions and files."
       }
     },
     "installed": {
@@ -3352,8 +3360,20 @@
           "name": "Documents for signature",
           "description": "Upload documents to be signed with qualified electronic signatures, choose the signers, confirm whose certificate a person signs with and download the signed documents. Sees the signers' certificates."
         }
+      },
+      "meetings": {
+        "manage": {
+          "name": "General meetings",
+          "description": "Prepare general meetings, start and cancel votings, print sheets. Sees owners, their shares and representatives."
+        }
       }
     }
+  },
+  "outage": {
+    "title": "The system is being updated",
+    "text": "This usually takes up to a minute. The page will continue by itself as soon as the update is done.",
+    "longTitle": "The system is temporarily unavailable",
+    "longText": "This is taking longer than usual. The page will continue by itself as soon as the system answers."
   },
   "appError": {
     "title": "The page could not be opened",
@@ -3537,7 +3557,12 @@
     "step_only": "Only a deadline on a step can move a request",
     "needs_person": "This move needs a person",
     "own": "Events of requests themselves can't be used",
-    "not_for_modules": "The process does not let modules make this move"
+    "not_for_modules": "The process does not let modules make this move",
+    "too_many_questions": "Too many questions: 60 at most",
+    "too_many_files": "Too many files: 10 at most",
+    "too_many_fields": "Five fields at most",
+    "same_word": "This word is already one of the answers",
+    "before_meeting": "Earlier than the meeting day"
   },
   "qr": {
     "title": "QR code"
@@ -3962,6 +3987,14 @@
       "file": {
         "viewed": "File opened",
         "deleted": "File deleted"
+      },
+      "meetings": {
+        "create": "Created a meeting",
+        "update": "Changed a meeting’s draft",
+        "start": "Started a meeting’s voting",
+        "cancel": "Cancelled a meeting’s voting",
+        "delete": "Deleted a meeting’s draft",
+        "sheet": "Opened a voting sheet with an owner’s data"
       }
     }
   },
@@ -4308,6 +4341,10 @@
     "signatures": {
       "name": "Signatures (КЕП)",
       "description": "Documents signed with qualified electronic signatures: an admin uploads a PDF and picks the signers; each signs it in Diia or with any КЕП and uploads the signature; the server checks it against the national trusted list."
+    },
+    "meetings": {
+      "name": "General meetings",
+      "description": "Co-owners of a building vote by area: the agenda, the voting sheet as a PDF, blank or with an owner’s data, and the list of who votes with the weight of each vote."
     }
   },
   "simplePage": {
@@ -5925,6 +5962,209 @@
       "qesHint": "A qualified electronic signature: the key is on a secure device. Equal to a handwritten signature.",
       "ades": "AdES (УЕП)",
       "adesHint": "An advanced electronic signature on a qualified certificate: the key is not on a secure device, for example it is a file."
+    }
+  },
+  "meetings": {
+    "title": "General meetings",
+    "description": "Co-owners vote by the area they own: the agenda, the voting sheet and the list of who votes.",
+    "new": "New meeting",
+    "empty": "No meetings yet",
+    "emptyHint": "Create a draft, add the questions, and the system makes the voting sheet to print.",
+    "conflict": "Someone else changed this meeting, or its state changed. Reload the page to see the latest version.",
+    "unsaved": "You have unsaved changes",
+    "discard": "Discard",
+    "formErrors": "Fix the fields marked in red.",
+    "startedAt": "voting started {{at}}",
+    "openNote": "The voting is running. The agenda, the settings and the list of owners no longer change, so all sheets are the same. Print blank or filled-in sheets; entering paper votes comes in the next version.",
+    "delete": "Delete draft",
+    "deleteConfirm": "Delete this draft with its questions and files?",
+    "state": {
+      "draft": "Draft",
+      "open": "Voting",
+      "cancelled": "Cancelled"
+    },
+    "col": {
+      "title": "Meeting",
+      "state": "State",
+      "heldOn": "Meeting day",
+      "survey": "Survey",
+      "questions": "Questions"
+    },
+    "create": {
+      "heading": "New meeting",
+      "title": "Title",
+      "titlePlaceholder": "General meeting, December 2026",
+      "from": "Copy from an earlier meeting",
+      "fromHint": "Texts, questions and settings are copied. Add the dates and files again.",
+      "fromNone": "Start from scratch",
+      "submit": "Create"
+    },
+    "tabs": {
+      "meeting": "Meeting",
+      "questions": "Questions",
+      "settings": "Settings",
+      "sheet": "Sheet",
+      "voters": "Voters"
+    },
+    "form": {
+      "title": "Title",
+      "titleHint": "For the list of meetings; it is not on the sheet.",
+      "organisation": "Name of the association",
+      "organisationHint": "The full name, as it must appear on the sheet.",
+      "heldOn": "Meeting day",
+      "heldAt": "Time",
+      "place": "Place",
+      "surveyFrom": "Survey from",
+      "surveyTo": "Survey until (inclusive)",
+      "surveyor": "Who runs the survey",
+      "surveyHint": "The written survey is for those who did not vote at the meeting itself. If you leave out who runs it, the sheet has a line to write on.",
+      "intro": "Introduction",
+      "introHint": "Printed above the questions. May be left empty."
+    },
+    "question": {
+      "none": "Add the questions of the agenda. A question’s number is its place in the list.",
+      "untitled": "Untitled",
+      "title": "Question",
+      "resolution": "Draft decision",
+      "resolutionHint": "This is the text people vote on.",
+      "bold": "Bold",
+      "list": "List",
+      "boldSample": "text",
+      "attach": "Add a file",
+      "attachHint": "An estimate, a report or another attachment: PDF or photo. The sheet prints the file’s name.",
+      "counting": "How votes are counted",
+      "countingHint": "Usually by area.",
+      "majority": "Accepted when votes in favour are more than",
+      "majorityHint": "Of all votes of the building. The charter may require 50 to 75%.",
+      "onSheet": "Print on the sheet",
+      "onSheetHint": "Turn off if it was decided at the meeting itself. It keeps its number.",
+      "withdrawn": "Withdrawn from the vote",
+      "withdrawnHint": "Stays on the sheet with a note and no answer.",
+      "withdrawnBadge": "Withdrawn",
+      "offSheetBadge": "Not on the sheet",
+      "filesBadge": "Files: {{count}}",
+      "up": "Move up",
+      "down": "Move down",
+      "add": "Add a question",
+      "delete": "Delete question",
+      "deleteConfirm": "Delete this question? The numbers of the next ones will change."
+    },
+    "counting": {
+      "area": "By area (area × share)",
+      "owner": "One owner, one vote"
+    },
+    "answers": {
+      "for": {
+        "for": "For",
+        "against": "Against"
+      },
+      "support": {
+        "for": "I support",
+        "against": "I do not support"
+      },
+      "own": "Own words"
+    },
+    "settings": {
+      "answers": "Words of the answer",
+      "answersHint": "People write them on the sheet by hand. A sheet with another word or a missing answer is invalid.",
+      "for": "In favour",
+      "against": "Against",
+      "abstain": "A third answer",
+      "abstainNone": "none",
+      "abstainHint": "A third answer, such as “Abstain”, counts the same as “against”: a majority of all votes is needed. You usually don’t need it.",
+      "who": "Who votes and what the sheet says",
+      "types": "Premises that vote",
+      "typesHint": "The majority is counted from their total area.",
+      "houses": "Buildings",
+      "allHouses": "All buildings",
+      "fields": "Ownership record fields on the sheet",
+      "fieldsHint": "For example, the number of the ownership record. Five at most.",
+      "sheet": "If an owner has several premises",
+      "during": "While people vote",
+      "revote": "Let people change their vote",
+      "revoteHint": "The person signs a new sheet and the earlier one is annulled. Check that your charter allows it.",
+      "results": "Interim results",
+      "resultsHint": "How many are for and against each question.",
+      "turnout": "Which premises voted",
+      "turnoutHint": "Without how they voted."
+    },
+    "seen": {
+      "residents": "All residents see it",
+      "staff": "Only the board sees it"
+    },
+    "sheets": {
+      "each": "A sheet for each premise",
+      "eachHint": "They may vote differently for different premises.",
+      "one": "One sheet for all premises",
+      "oneHint": "Less paper; the answers are the same for all of the owner’s premises."
+    },
+    "sheet": {
+      "blank": "Blank form",
+      "sample": "Sample with data",
+      "print": "Open the PDF to print",
+      "unsaved": "This shows the saved version. Save your changes to see them on the sheet.",
+      "draftHint": "Until the voting starts, every page is marked as a draft.",
+      "openHint": "Print blank forms and leave them with the concierge. A sheet with an owner’s data is on the “Voters” tab.",
+      "page": "Page {{n}}"
+    },
+    "voters": {
+      "live": "Owners with confirmed ownership as of today. The list is fixed when the voting starts.",
+      "frozen": "The owners as they were when the voting started.",
+      "search": "Premise number or name",
+      "none": "No owner with confirmed ownership yet. Print blank forms.",
+      "notFound": "Nothing found",
+      "premise": "Premise",
+      "owner": "Owner",
+      "area": "Area",
+      "share": "Share",
+      "weight": "Weight",
+      "rep": "Representative: {{name}}",
+      "sheet": "Sheet with the owner’s data (PDF)"
+    },
+    "stats": {
+      "premises": "Premises voting",
+      "premisesNote": "of the chosen types",
+      "area": "Total area",
+      "areaNote": "the majority is counted from it",
+      "confirmed": "With confirmed ownership",
+      "confirmedNote": "of {{of}} premises",
+      "weight": "Their share of votes"
+    },
+    "start": {
+      "button": "Start the voting",
+      "confirm": "The agenda, the settings and the list of owners will be fixed and can’t be changed any more.",
+      "confirmVotes": "Premises voting: {{premises}}. Confirmed ownership records: {{votes}}.",
+      "done": "The voting has started",
+      "saveFirst": "Save your changes first."
+    },
+    "cancel": {
+      "button": "Cancel the voting",
+      "hint": "A cancelled voting can’t be resumed, but you can copy it into a new draft.",
+      "reason": "Reason",
+      "because": "Cancelled: {{reason}}"
+    },
+    "issues": {
+      "title": "Left to do before the start: {{count}}",
+      "ready": "Ready to start",
+      "notes": "Worth checking, but you can start anyway:",
+      "question": "Question {{n}}"
+    },
+    "issue": {
+      "no_organisation": "add the association’s name",
+      "no_date": "add the meeting day",
+      "no_survey": "add the survey dates",
+      "no_questions": "add at least one question to vote on",
+      "question_no_title": "has no wording",
+      "question_no_resolution": "has no draft decision",
+      "placeholder": "a template mark was left in the text: {{names}}",
+      "no_premises": "no premises vote: check the premise types",
+      "no_area": "premises without an area: {{count}} ({{names}})",
+      "shares_over": "owners’ shares add up to more than the whole, premises: {{count}} ({{names}})",
+      "long_survey": "the survey runs {{count}} days; the law allows up to 45",
+      "no_surveyor": "who runs the survey is not set: the sheet will have a line to write on",
+      "unconfirmed": "premises without a confirmed owner: {{count}}. Use a blank form for them",
+      "pending": "ownership records waiting for a check: {{count}}",
+      "property_off": "the Property module is off: only blank forms can be printed"
     }
   }
 }

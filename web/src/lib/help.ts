@@ -84,6 +84,8 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/requests/processes/:key', page: 'guide/requests', anchor: 'process-editor' },
   { path: '/admin/signatures', page: 'guide/signatures', anchor: 'new' },
   { path: '/admin/signatures/:id', page: 'guide/signatures', anchor: 'identity' },
+  { path: '/admin/meetings', page: 'guide/meetings' },
+  { path: '/admin/meetings/:id', page: 'guide/meetings', anchor: 'prepare' },
   { path: '/admin/modules/projects/settings', page: 'guide/projects', anchor: 'in-the-admin-panel' },
   { path: '/admin/modules/projects/:id', page: 'guide/projects', anchor: 'what-a-project-holds', tabs: { report: 'reports#project' } },
   { path: '/admin/notifications', page: 'guide/chats', anchor: 'notifications' },

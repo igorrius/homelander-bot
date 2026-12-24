@@ -43,6 +43,12 @@ describe('loadFresh', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
+  it('waits for the reload when Vite gives nothing for a file it could not load', async () => {
+    resetStaleReload(vi.fn())
+    reloadForNewRelease()
+    expect(await settle(loadFresh(() => Promise.resolve(undefined)))).toBe('pending')
+  })
+
   it('does not loop: right after a reload the error is shown', async () => {
     const reload = vi.fn()
     resetStaleReload(reload)

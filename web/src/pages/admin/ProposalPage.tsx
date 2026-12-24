@@ -102,6 +102,20 @@ function QuestionnairePreview({ p }: { p: Proposal }) {
   )
 }
 
+/** The voting a proposal starts, cancels or deletes. */
+function MeetingPreview({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const v = p.preview as { id: number; title: string; questions: number; premises: number; votes: number; reason: string } | null
+  return (
+    <Stack gap="xs">
+      {v && <Anchor component={Link} to={`/admin/meetings/${v.id}`} size="sm">{v.title}</Anchor>}
+      {v && <Text size="sm">{t('admin.proposals.meeting.counts', { questions: v.questions, premises: v.premises, votes: v.votes })}</Text>}
+      {v?.reason && <Text size="sm">{t('admin.proposals.meeting.reason', { reason: v.reason })}</Text>}
+      <Text size="sm">{t(`admin.proposals.meeting.${p.kind.replace('meetings.', '')}`)}</Text>
+    </Stack>
+  )
+}
+
 /** What a housing stock proposal would do. */
 function StockPreview({ p }: { p: Proposal }) {
   const { t } = useTranslation()
@@ -528,6 +542,7 @@ export function ProposalPage() {
           {p.kind === 'role.delete' && <RoleDelete p={p} />}
           {p.kind === 'role.assign' && <RoleAssign p={p} />}
           {p.kind === 'person.merge' && <PersonMerge p={p} />}
+          {p.kind.startsWith('meetings.') && <MeetingPreview p={p} />}
           {p.kind.startsWith('questionnaire.') && <QuestionnairePreview p={p} />}
         </Stack>
       </Card>

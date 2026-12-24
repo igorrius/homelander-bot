@@ -6,6 +6,50 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.57: general meetings, an update screen {#v1-57}
+
+*December 24, 2026*
+
+### General meetings: a vote by area, first part
+
+![A draft of a general meeting: what is left to do and the questions](/screenshots/en/admin-meeting-light.webp){.shot .light-only}
+![A draft of a general meeting: what is left to do and the questions](/screenshots/en/admin-meeting-dark.webp){.shot .dark-only}
+
+**What it is for.** Co-owners vote with the weight of the area they own. You write the agenda once; the system makes the
+voting sheet and knows who votes and with what weight.
+
+::: warning Votes can't be entered yet
+This version prepares a meeting and prints its sheets. Entering paper votes and counting them come next, so don't run a
+real vote in it yet.
+:::
+
+**How an admin turns it on:**
+
+1. Turn on **General meetings** in **Modules and integrations → Modules**. It is off by default and needs **Property**:
+   only confirmed ownership gives a vote.
+2. Create a meeting: the dates, the questions with their draft decisions, the words of the answer (For / Against or your
+   own), and which premises vote. The card at the top lists what is still missing.
+3. On the **Sheet** tab print blank forms, or take a sheet filled in for one owner from the **Voters** tab.
+
+![The voting sheet to print](/screenshots/en/admin-meeting-sheet-light.webp){.shot .light-only}
+![The voting sheet to print](/screenshots/en/admin-meeting-sheet-dark.webp){.shot .dark-only}
+
+**Good to know.** Everyone who votes needs an area on their premise. Starting the voting fixes the agenda, the settings
+and the list of owners. Only people whose role has the new **General meetings** permission see the section. AI agents
+prepare a meeting with the `meeting_*` tools; starting one is a proposal. More: [General meetings](guide/meetings.md).
+
+### An update no longer shows errors
+
+![An open page while the system is being updated](/screenshots/en/admin-update-screen-light.webp){.shot .light-only}
+![An open page while the system is being updated](/screenshots/en/admin-update-screen-dark.webp){.shot .dark-only}
+
+**What it is for.** While a new version is being installed, the system is away for some seconds. An open page used to say
+"Something went wrong". Now it is covered by **The system is being updated** and continues by itself once the system is
+back.
+
+**How to turn it on.** Nothing to do. The page loads the new version by itself; if you were typing something, it stays
+as it is and only fetches fresh data.
+
 ## 1.56: an estimate for projects, plan against fact {#v1-56}
 
 *December 24, 2026*

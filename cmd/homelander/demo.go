@@ -560,6 +560,7 @@ func (s *seeder) run() (demoOutput, error) {
 	s.projects(cookie, rc, houses, premise, people, label["residents"])
 	neighbour := s.vehicles(cookie, rc, people)
 	s.requests(cookie, rc, neighbour, houses, people)
+	s.meetings(cookie)
 	if s.err != nil {
 		return demoOutput{}, s.err
 	}

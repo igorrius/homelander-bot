@@ -48,6 +48,7 @@ var auditTargetKinds = map[string]auditTargetKind{
 	"request":         {query: `SELECT '#' || number || ' ' || title, 0, 0 FROM requests WHERE id = ?`},
 	"request_process": {query: `SELECT name, 1, 0 FROM request_processes WHERE key = ?`, byText: true},
 	"sign_document":   {query: `SELECT title, 0, 0 FROM sign_documents WHERE id = ?`},
+	"meeting":         {query: `SELECT title, 0, 0 FROM meetings WHERE id = ?`},
 	"proposal":        {query: `SELECT summary, 0, 0 FROM proposals WHERE id = ?`},
 	"module":          {query: `SELECT json_extract(manifest, '$.name'), 1, 0 FROM installed_modules WHERE code = ?`, byText: true},
 	"owner":           {query: `SELECT name, 0, 0 FROM property_owners WHERE id = ?`, personal: true},

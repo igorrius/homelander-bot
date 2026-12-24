@@ -70,6 +70,11 @@ var toolScopes = map[string]string{
 	// Requests carry residents' own words: moving them into projects (#459) needs the personal scope.
 	"requests_project_list": domain.ScopePersonal, "requests_project_link": domain.ScopePersonal,
 	"requests_project_unlink": domain.ScopePersonal, "requests_project_create": domain.ScopePersonal,
+	// General meetings (#109): drafts are written like questionnaires; who votes is owners' names.
+	"meeting_list": domain.ScopeRead, "meeting_get": domain.ScopeRead, "meeting_sheet": domain.ScopeRead,
+	"meeting_create": domain.ScopePages, "meeting_save": domain.ScopePages, "meeting_file_upload": domain.ScopePages,
+	"meeting_start": domain.ScopePages, "meeting_cancel": domain.ScopePages, "meeting_delete": domain.ScopePages,
+	"meeting_voters": domain.ScopePersonal, "meeting_voter_sheet": domain.ScopePersonal,
 	// Projects' estimates and expenses (#460): the lines are only for the team, so even reading
 	// them needs a scope an admin ticks.
 	"project_list": domain.ScopeRead, "project_estimate_get": domain.ScopeSettings,
@@ -91,7 +96,7 @@ var toolScopes = map[string]string{
 var scopeWords = map[string]string{
 	domain.ScopeRead:     "read",
 	domain.ScopeData:     "change the data space",
-	domain.ScopePages:    "write page, news and questionnaire drafts",
+	domain.ScopePages:    "write page, news, questionnaire and meeting drafts",
 	domain.ScopeStock:    "change the housing stock",
 	domain.ScopeSettings: "change the community's settings and its projects' estimates and expenses",
 	domain.ScopeModules:  "build modules",

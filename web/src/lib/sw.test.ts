@@ -6,13 +6,14 @@ type Listener = (event: unknown) => void
 /** Runs sw.js against a fake worker scope and returns its listeners and fakes. */
 function load(fetchImpl: (req: unknown) => Promise<unknown>) {
   const listeners: Record<string, Listener> = {}
-  const cache = { add: vi.fn(async () => {}) }
+  const cache = { addAll: vi.fn(async () => {}) }
   const offline = { offline: true }
+  const updating = { updating: true }
   const caches = {
     open: vi.fn(async () => cache),
     keys: vi.fn(async () => ['homelander-old', 'other']),
     delete: vi.fn(async () => true),
-    match: vi.fn(async (url: string) => (url === '/offline.html' ? offline : undefined)),
+    match: vi.fn(async (url: string) => ({ '/offline.html': offline, '/updating.html': updating })[url]),
   }
   const self = {
     location: { origin: 'https://example.com' },
@@ -24,7 +25,7 @@ function load(fetchImpl: (req: unknown) => Promise<unknown>) {
   }
   const fetch = vi.fn(fetchImpl)
   new Function('self', 'caches', 'fetch', source)(self, caches, fetch)
-  return { listeners, cache, caches, self, fetch, offline }
+  return { listeners, cache, caches, self, fetch, offline, updating }
 }
 
 function fetchEvent(url: string, mode = 'navigate', method = 'GET') {
@@ -45,10 +46,10 @@ async function waitUntil(type: string, sw: ReturnType<typeof load>) {
 }
 
 describe('service worker', () => {
-  it('keeps only the offline page on install and drops older caches on activate', async () => {
+  it('keeps only the offline and update pages on install and drops older caches on activate', async () => {
     const sw = load(async () => ({}))
     await waitUntil('install', sw)
-    expect(sw.cache.add).toHaveBeenCalledWith('/offline.html')
+    expect(sw.cache.addAll).toHaveBeenCalledWith(['/offline.html', '/updating.html'])
     expect(sw.self.skipWaiting).toHaveBeenCalled()
     await waitUntil('activate', sw)
     expect(sw.caches.delete.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['homelander-old', 'other'])
@@ -65,13 +66,20 @@ describe('service worker', () => {
     await expect(ev.response()).resolves.toBe(sw.offline)
   })
 
+  it('serves the update page while a proxy answers for the restarting service', async () => {
+    const sw = load(async () => ({ status: 502 }))
+    const ev = fetchEvent('https://example.com/admin/audit')
+    sw.listeners.fetch(ev)
+    await expect(ev.response()).resolves.toBe(sw.updating)
+  })
+
   it('passes a working navigation through without caching it', async () => {
-    const page = { page: true }
+    const page = { page: true, status: 200 }
     const sw = load(async () => page)
     const ev = fetchEvent('https://example.com/contacts')
     sw.listeners.fetch(ev)
     await expect(ev.response()).resolves.toBe(page)
-    expect(sw.cache.add).not.toHaveBeenCalled()
+    expect(sw.cache.addAll).not.toHaveBeenCalled()
   })
 
   it('leaves the API, page files, MCP, OAuth and every non-navigation request alone', () => {
