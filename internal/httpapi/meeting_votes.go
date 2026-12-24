@@ -27,6 +27,7 @@ func registerMeetingVotes(h handlerCtx, routes map[string]adminRoute) {
 	routes["GET /api/v1/admin/meetings/{id}/ballots/{ballot}/copy"] = adminRoute{votes, h.meetingBallotSigned(false)}
 	routes["GET /api/v1/admin/meetings/{id}/ballots/{ballot}/bundle"] = adminRoute{votes, h.meetingBallotSigned(true)}
 	routes["POST /api/v1/admin/meetings/{id}/remind"] = adminRoute{manage, h.remindMeeting}
+	registerMeetingReports(h, routes)
 	routes["POST /api/v1/admin/meetings/scans"] = adminRoute{votes, h.uploadMeetingScan}
 }
 

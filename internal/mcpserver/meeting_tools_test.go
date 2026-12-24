@@ -57,6 +57,22 @@ func TestMCPMeetings(t *testing.T) {
 	if res := call(t, e.session(e.tokenWith(e.admin, strings.Join([]string{domain.ScopeRead, domain.ScopePersonal}, " "), []string{domain.ScopeRead, domain.ScopePersonal})), "meeting_ballot_annul", map[string]any{"id": id, "ballot_id": 1, "reason": "x"}); !res.IsError || !strings.Contains(text(res), "conflict") {
 		t.Fatalf("a vote of a draft = %s", text(res))
 	}
+	if out := ok(t, s, "meeting_sends_get", map[string]any{"id": id}); len(out["rules"].([]any)) != 0 || out["sections"] == nil {
+		t.Fatalf("sends = %v", out)
+	}
+	rule := map[string]any{"report": "public", "at": "10:00"}
+	if res := call(t, s, "meeting_sends_save", map[string]any{"id": id, "rules": []any{rule}}); !res.IsError || !strings.Contains(text(res), "labelIds") {
+		t.Fatalf("a rule to nowhere = %s", text(res))
+	}
+	l := domain.Label{Name: "Правління"}
+	if err := e.r.Labels.Create(ctx, &l); err != nil {
+		t.Fatal(err)
+	}
+	rule["label_ids"] = []int64{l.ID}
+	ok(t, s, "meeting_sends_save", map[string]any{"id": id, "rules": []any{rule}})
+	if out := ok(t, s, "meeting_sends_get", map[string]any{"id": id}); len(out["rules"].([]any)) != 0 {
+		t.Fatal("an agent changed where reports go")
+	}
 	if p := ok(t, s, "meeting_delete", map[string]any{"id": id}); p["id"] == nil && p["proposal_id"] == nil {
 		t.Fatalf("delete = %v", p)
 	}

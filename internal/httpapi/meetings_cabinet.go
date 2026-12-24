@@ -23,6 +23,7 @@ func registerMeetingsCabinet(h handlerCtx) {
 	m.Handle("GET /api/v1/me/meetings", RequireUser(http.HandlerFunc(h.myMeetings)))
 	m.Handle("GET /api/v1/me/meetings/{id}", RequireUser(http.HandlerFunc(h.myMeeting)))
 	m.Handle("GET /api/v1/me/meetings/{id}/turnout", RequireUser(http.HandlerFunc(h.myMeetingTurnout)))
+	m.Handle("GET /api/v1/me/meetings/{id}/report", RequireUser(http.HandlerFunc(h.myMeetingReport)))
 	m.Handle("GET /api/v1/me/meetings/{id}/votes/{vote}/sheet", RequireUser(http.HandlerFunc(h.myMeetingSheet)))
 	m.Handle("POST /api/v1/me/meetings/{id}/votes/{vote}/sheet", RequireUser(http.HandlerFunc(h.prepareMeetingSheet)))
 }

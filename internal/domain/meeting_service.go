@@ -21,7 +21,9 @@ type MeetingService struct {
 	Modules *ModuleService
 	Files   *FileService
 	// Draw draws the sheets; nil: none.
-	Draw          SheetDrawer
+	Draw SheetDrawer
+	// Cards draws the pictures of the reports sent to chats; nil: none are sent.
+	Cards         ReportDrawer
 	I18n          Translator
 	DefaultLocale func(ctx context.Context) string
 	// Signatures signs the sheets made in the cabinet; nil, or its module off: only paper sheets.

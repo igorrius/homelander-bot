@@ -105,12 +105,18 @@ function QuestionnairePreview({ p }: { p: Proposal }) {
 /** The voting a proposal starts, cancels or deletes. */
 function MeetingPreview({ p }: { p: Proposal }) {
   const { t } = useTranslation()
-  const v = p.preview as { id: number; title: string; questions: number; premises: number; votes: number; reason: string } | null
+  const v = p.preview as { id: number; title: string; questions: number; premises: number; votes: number; reason: string; sends?: { report: string; at: string; onClose: boolean; active: boolean; to: string[] }[] } | null
   return (
     <Stack gap="xs">
       {v && <Anchor component={Link} to={`/admin/meetings/${v.id}`} size="sm">{v.title}</Anchor>}
       {v && <Text size="sm">{t('admin.proposals.meeting.counts', { questions: v.questions, premises: v.premises, votes: v.votes })}</Text>}
       {v?.reason && <Text size="sm">{t('admin.proposals.meeting.reason', { reason: v.reason })}</Text>}
+      {v?.sends?.map((x, i) => (
+        <Text key={i} size="sm">
+          {[t(`meetings.sends.report.${x.report}`), x.at && t('admin.proposals.meeting.daily', { at: x.at }), x.onClose && t('admin.proposals.meeting.final'),
+            !x.active && t('admin.proposals.meeting.off')].filter(Boolean).join(', ')}{x.to.length > 0 && ` → ${x.to.join('; ')}`}
+        </Text>
+      ))}
       <Text size="sm">{t(`admin.proposals.meeting.${p.kind.replace('meetings.', '')}`)}</Text>
     </Stack>
   )

@@ -7,7 +7,7 @@ module: only confirmed ownership gives a vote.
 
 ::: info Being built
 This version prepares a meeting, prints its sheets and counts the votes given in the cabinet, on paper and at the
-meeting. Reports in chats and the minutes come in the next versions.
+meeting, and sends reports to chats. The minutes come in the next version.
 :::
 
 The **General meetings** permission (`meetings.manage`, in **Community work**) lets a person do all of this. It is
@@ -159,6 +159,47 @@ Percentages are cut, not rounded, so 49.99% never looks like a half.
 
 **Turnout** lists which premises voted, in full or only a part of their area, without saying how.
 
+## Reports {#reports}
+
+![The Report tab of a general meeting](/screenshots/en/admin-meeting-report-light.webp){.shot .light-only}
+![The Report tab of a general meeting](/screenshots/en/admin-meeting-report-dark.webp){.shot .dark-only}
+
+The **Report** tab draws a report in the style of the other [reports](reports.md): a picture for a chat, a PDF to print, a
+CSV for spreadsheets.
+
+- **General**: turnout by area, the percentage for each decision and how many m² are missing, the sections compared.
+- **Section**: the turnout of one entrance (or of a house without entrances), how many premises voted in full, in part and
+  not yet, its place among the others and what the last day added.
+- **Public**: turnout and decisions alone, for people outside the community.
+
+No report shows how anyone voted. Which premises took part is in the PDF and the CSV, but never on the open level's
+picture, since that one goes to chats. While the settings keep the turnout or the interim results from residents, the open
+report leaves them out too until the voting closes; the closed level always has them, and its downloads are written to the
+action log. A trial voting has no sections.
+
+Residents download the general report as a PDF from the meeting's page in the cabinet, when they can see the turnout.
+
+## Send reports to chats {#sends}
+
+![The Sending tab: which reports go where and when](/screenshots/en/admin-meeting-sends-light.webp){.shot .light-only}
+![The Sending tab: which reports go where and when](/screenshots/en/admin-meeting-sends-dark.webp){.shot .dark-only}
+
+On the **Sending** tab you say which report goes where and when. The rules can be prepared in the draft and changed while
+people vote: they don't touch the voting itself. For example, the general report every day at 10:00 to the common chat, and
+each section's report at 20:00 to its own chat.
+
+- **Every day at**: by the server's clock, every day of the survey. An empty field means no daily report.
+- **Labels**: chats and people with these [labels](chats.md) get the report. For sections you choose labels one by one, and
+  each gets its own report only.
+- **Send the final results**: once, after the voting closes, between 9:00 and 20:00. Reopen and close the voting again, and
+  they are sent again.
+- **See the message** shows the picture, the text and who gets it. **Send now** doesn't wait for the schedule and doesn't
+  change it.
+
+A new time that has already passed today starts tomorrow. If the server was down at that time, the report goes out up to
+three hours late; later than that it is skipped. In a trial voting every report goes in private to those who try it out, and
+nothing goes to chats.
+
 ## Close the voting {#close}
 
 **Close the voting** makes the results final: each question is then accepted or not accepted, and votes can't be entered
@@ -168,5 +209,6 @@ or annulled. If a sheet was forgotten, **Reopen the voting** brings entering bac
 
 An agent with the `pages` scope can prepare a meeting with the [`meeting_*` tools](../mcp.md) and look at its sheet.
 Starting, closing, cancelling and deleting are proposals an administrator approves. The totals and the turnout can be read
-with the `read` scope, and `meeting_remind` (`pages`) reminds those who have not voted. Owners' names, filled-in sheets, how people voted and entering sheets, for example from their
+with the `read` scope, and `meeting_remind` (`pages`) reminds those who have not voted. Reports come from `report_data` and `report_file`, kind
+`meeting`; changing the rules that send them and sending one now are proposals. Owners' names, filled-in sheets, how people voted and entering sheets, for example from their
 scans, need the `personal` scope.

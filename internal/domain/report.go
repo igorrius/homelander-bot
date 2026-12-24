@@ -29,6 +29,7 @@ const (
 	ReportRegister ReportKind = "register"
 	ReportCoverage ReportKind = "coverage"
 	ReportDemo     ReportKind = "demo"
+	ReportMeeting  ReportKind = "meeting" // the voting of a general meeting (#109)
 )
 
 // ReportLevel is who a report is for.
@@ -108,9 +109,11 @@ type Report struct {
 	KPIs    []KPI    `json:"kpis,omitempty"`
 	Donut   *Donut   `json:"donut,omitempty"`
 	Ranking *Ranking `json:"ranking,omitempty"`
-	Bars    []Bars   `json:"bars,omitempty"`
-	Grids   []Grid   `json:"grids,omitempty"`
-	Table   *Table   `json:"table,omitempty"`
+	// BarsFirst has the card draw the bars over the ranking: the decisions matter more than who is ahead.
+	BarsFirst bool   `json:"-"`
+	Bars      []Bars `json:"bars,omitempty"`
+	Grids     []Grid `json:"grids,omitempty"`
+	Table     *Table `json:"table,omitempty"`
 	// Facts are a short list of what the report is about in words (status, dates, spent): beside the donut on the
 	// card, after it in the PDF.
 	Facts *Facts   `json:"facts,omitempty"`

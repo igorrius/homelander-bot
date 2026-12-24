@@ -73,3 +73,11 @@ func TestMeetingTurnoutCountsAShareOnce(t *testing.T) {
 		t.Errorf("turnout = %+v", r)
 	}
 }
+
+func TestCutPercent(t *testing.T) {
+	for want, x := range map[string][2]int64{"49,99%": {49999, 100000}, "50%": {1, 2}, "33,33%": {1, 3}, "0%": {0, 5}, "100%": {5, 5}, "12,5%": {1, 8}, "—": {1, 0}} {
+		if got := cutPercent("uk", x[0], x[1]); got != want {
+			t.Errorf("%v = %s, want %s", x, got, want)
+		}
+	}
+}

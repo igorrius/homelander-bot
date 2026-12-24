@@ -52,7 +52,7 @@ var demoVoteDocuments = map[string]string{"uk": "Витяг із реєстру 
 
 // meetings turns the General meetings module on with two meetings of the same agenda: a draft, and a voting that runs
 // with votes in it. The first question was decided at the meeting itself, the fourth is withdrawn from the vote.
-func (s *seeder) meetings(cookie string) {
+func (s *seeder) meetings(cookie string, residents int64) {
 	if s.err != nil {
 		return
 	}
@@ -65,7 +65,25 @@ func (s *seeder) meetings(cookie string) {
 	if m := s.meeting(cookie, t, true); s.err == nil {
 		s.call("POST", fmt.Sprintf("/api/v1/admin/meetings/%d/start", m.ID), cookie, map[string]any{"rev": m.Rev}, nil)
 		s.meetingVotes(cookie, m)
+		s.meetingSends(cookie, m, residents)
 	}
+}
+
+// meetingSends has the general report go to the residents' chat every morning and the first section's every evening.
+func (s *seeder) meetingSends(cookie string, m demoMeeting, residents int64) {
+	at := fmt.Sprintf("/api/v1/admin/meetings/%d", m.ID)
+	var secs struct {
+		Items []struct {
+			Key string `json:"key"`
+		} `json:"items"`
+	}
+	s.call("GET", at+"/sections", cookie, nil, &secs)
+	rules := []map[string]any{{"report": "all", "at": "10:00", "onClose": true, "active": true, "labelIds": []int64{residents}}}
+	if s.err == nil && len(secs.Items) > 0 {
+		rules = append(rules, map[string]any{"report": "section", "at": "20:00", "active": true,
+			"sections": []map[string]any{{"section": secs.Items[0].Key, "labelIds": []int64{residents}}}})
+	}
+	s.call("PUT", at+"/sends", cookie, map[string]any{"items": rules}, nil)
 }
 
 // demoDay is a day counted from today: the demo's voting always runs.
@@ -80,7 +98,8 @@ type demoMeeting struct {
 	} `json:"questions"`
 }
 
-// meeting saves the demo's agenda; a running one votes with the flats of the first house, whose areas are known.
+// meeting saves the demo's agenda; a running one votes with the flats of the first house and of the one
+// with four entrances, whose areas are known.
 func (s *seeder) meeting(cookie string, t demoMeetingText, running bool) demoMeeting {
 	var m demoMeeting
 	s.call("POST", "/api/v1/admin/meetings", cookie, map[string]any{"title": t.title, "from": 0}, &m)
@@ -88,7 +107,7 @@ func (s *seeder) meeting(cookie string, t demoMeetingText, running bool) demoMee
 		return m
 	}
 	if running {
-		m.Settings["types"], m.Settings["houseIds"] = []string{"apartment"}, []int64{1}
+		m.Settings["types"], m.Settings["houseIds"] = []string{"apartment"}, []int64{1, 5}
 	}
 	var qs []map[string]any
 	for i, q := range t.questions {
@@ -105,17 +124,15 @@ func (s *seeder) meeting(cookie string, t demoMeetingText, running bool) demoMee
 	return m
 }
 
-// meetingVotes enters votes for two flats of three: some at the meeting, the rest on sheets, one of them invalid.
+// meetingVotes enters votes for most flats: some at the meeting, the rest on sheets, one of them invalid.
 func (s *seeder) meetingVotes(cookie string, m demoMeeting) {
 	at := fmt.Sprintf("/api/v1/admin/meetings/%d", m.ID)
 	names := demoVoterNames[s.t.lang]
 	for n := 1; n <= 42 && s.err == nil; n++ {
-		if n%3 == 0 || n == 17 { // the demo resident of flat 17 has not voted yet
-			continue
-		}
 		var found struct {
 			Items []struct {
 				PremiseID int64  `json:"premiseId"`
+				House     string `json:"house"`
 				Number    string `json:"number"`
 				Voters    []struct {
 					OwnershipID int64 `json:"ownershipId"`
@@ -123,31 +140,40 @@ func (s *seeder) meetingVotes(cookie string, m demoMeeting) {
 			} `json:"items"`
 		}
 		s.call("GET", at+"/find-voters?q="+url.QueryEscape(strconv.Itoa(n)), cookie, nil, &found)
-		if len(found.Items) == 0 || found.Items[0].Number != strconv.Itoa(n) {
-			continue
-		}
-		p := found.Items[0]
-		share := map[string]any{"premiseId": p.PremiseID, "ownerName": names[n%len(names)], "share": "1"}
-		body := map[string]any{"way": "sheet", "signedOn": demoDay(-11 + n%8), "document": demoVoteDocuments[s.t.lang] + strconv.Itoa(n)}
-		if len(p.Voters) > 0 {
-			share, body["document"] = map[string]any{"ownershipId": p.Voters[0].OwnershipID}, ""
-		}
-		body["shares"] = []any{share}
-		answer := func(q int) map[string]any {
-			a := "for"
-			if (n+q)%(q+3) == 0 {
-				a = "against"
+		first := ""
+		for _, p := range found.Items {
+			if first == "" {
+				first = p.House
 			}
-			return map[string]any{"questionId": m.Questions[q].ID, "answer": a}
+			skip := n%3 == 0 || n == 17 // the demo resident of flat 17 has not voted yet
+			if p.House != first {
+				skip = n%7 > 6-n/10 // the further the entrance, the fewer votes
+			}
+			if p.Number != strconv.Itoa(n) || skip {
+				continue
+			}
+			share := map[string]any{"premiseId": p.PremiseID, "ownerName": names[n%len(names)], "share": "1"}
+			body := map[string]any{"way": "sheet", "signedOn": demoDay(-11 + n%8), "document": demoVoteDocuments[s.t.lang] + strconv.Itoa(n)}
+			if len(p.Voters) > 0 {
+				share, body["document"] = map[string]any{"ownershipId": p.Voters[0].OwnershipID}, ""
+			}
+			body["shares"] = []any{share}
+			answer := func(q int) map[string]any {
+				a := "for"
+				if (n+q)%(q+3) == 0 {
+					a = "against"
+				}
+				return map[string]any{"questionId": m.Questions[q].ID, "answer": a}
+			}
+			as := []any{answer(1), answer(2), answer(4)}
+			if n%7 == 1 && p.House == first {
+				body["way"], as = "meeting", append(as, answer(0))
+			}
+			if n == 20 && p.House == first {
+				body["invalid"], as = "words", nil
+			}
+			body["answers"] = as
+			s.call("POST", at+"/ballots", cookie, body, nil)
 		}
-		as := []any{answer(1), answer(2), answer(4)}
-		if n%7 == 1 {
-			body["way"], as = "meeting", append(as, answer(0))
-		}
-		if n == 20 {
-			body["invalid"], as = "words", nil
-		}
-		body["answers"] = as
-		s.call("POST", at+"/ballots", cookie, body, nil)
 	}
 }

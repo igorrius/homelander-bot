@@ -314,6 +314,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `meeting_voters`, `meeting_voter_sheet` | хто голосує, з частками й вагою голосу, і заповнений листок одного власника; потрібен `personal` |
 | `meeting_results`, `meeting_turnout` | підсумки голосування і які приміщення взяли участь (але не як голосували) |
 | `meeting_remind` | бот нагадує тим, хто може проголосувати в кабінеті, але ще не голосував, не частіше ніж раз на добу; потрібен `pages` |
+| `meeting_sends_get`, `meeting_sends_save`, `meeting_send_now` | які звіти голосування йдуть у які чати й коли; змінити правила або надіслати зараз: завжди [пропозиція](#proposals), потрібен `pages` |
 | `meeting_owners_total` | вказати кількість співвласників для питань «один власник, один голос»; потрібен `pages` |
 | `meeting_find_voters`, `meeting_ballots` | чий це листок і які голоси внесено; потрібен `personal` |
 | `meeting_scan_upload`, `meeting_ballot_add`, `meeting_ballot_scans`, `meeting_ballot_annul` | внести паперовий листок зі сканом або анулювати помилковий голос; потрібен `personal` |
@@ -343,7 +344,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `simple_page_list`, `simple_page_get`, `simple_page_list_versions` | читає прості сторінки (`/p/<slug>`), їхні редакції й чернетки |
 | `simple_page_create`, `simple_page_create_draft`, `simple_page_update_draft` | створює просту сторінку й пише її чернетки |
 | `report_guide` | як зробити власний звіт, плакат чи презентацію зі звітів, з обовʼязковим підписом (також ресурс `homelander://guide/report`) |
-| `report_list` | [звіти](guide/reports.md), які громада має зараз: опитування (обох видів), проєкти, реєстр, охоплення, з рівнями й файлами |
+| `report_list` | [звіти](guide/reports.md), які громада має зараз: опитування (обох видів), проєкти, голосування загальних зборів, реєстр, охоплення, з рівнями й файлами |
 | `report_data` | дані одного звіту як JSON на відкритому чи закритому рівні (лише приміщення, без імен і телефонів) |
 | `report_file` | власний PDF, картка PNG, SVG чи CSV звіту від Homelander |
 | `system_health` | як почувається сам Homelander, за його власними [метриками](configuration.md#metrics) за останні хвилини: типово лише те, що вирізняється (помилки, перезапуск, черга, що росте); з `metrics` (шаблони назв, як-от `homelander_outbox_*`) — їхні швидкості, квантилі й тренди |

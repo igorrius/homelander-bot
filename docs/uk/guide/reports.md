@@ -9,7 +9,7 @@
 
 Унизу кожного звіту й картки — «Працює на Homelander». Звітів пʼять: [**звіт опитування**](#poll),
 [**звіт проєкту**](#project), [**звіт розширеного опитування**](#questionnaire), [**реєстр власності**](#register) і
-[**хто в Homelander**](#coverage).
+[**хто в Homelander**](#coverage). Голосування загальних зборів має [власні звіти](meetings.md#reports) в тому ж стилі.
 
 ![Картка звіту опитування](/screenshots/uk/report-poll-card.webp){.shot}
 
