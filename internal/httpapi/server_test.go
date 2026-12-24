@@ -78,6 +78,20 @@ func TestSecurityHeadersOnEveryResponse(t *testing.T) {
 	}
 }
 
+func TestSigningWorkerPolicy(t *testing.T) {
+	static := testStatic().(fstest.MapFS)
+	static["assets/kep.worker-abc.js"] = &fstest.MapFile{Data: []byte("self")}
+	s, _ := newTestServer(t, static)
+	rec := get(t, s.Handler(), "/assets/kep.worker-abc.js")
+	want := "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'"
+	if got := rec.Header().Get("Content-Security-Policy"); rec.Code != 200 || got != want {
+		t.Errorf("worker: %d %q", rec.Code, got)
+	}
+	if got := get(t, s.Handler(), "/assets/app.js").Header().Get("Content-Security-Policy"); strings.Contains(got, "wasm") {
+		t.Errorf("another script: %q", got)
+	}
+}
+
 func TestUnknownAPIReturnsJSON404(t *testing.T) {
 	s, _ := newTestServer(t, testStatic())
 	for _, p := range []string{"/api/v1/nope", "/api", "/api/"} {

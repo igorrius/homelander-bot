@@ -5828,7 +5828,7 @@
       "howTitle": "How to sign",
       "how1": "Download the PDF above and keep it as it is.",
       "how2": "Sign the file with Diia.Signature or any КЕП, for example at",
-      "how3": "Upload the signature file (.p7s) you got, or a PDF with the signature inside as, for example, Vchasno gives it. In Diia choose PAdES or CAdES: XAdES and ASiC archives are not checked yet.",
+      "how3": "Upload the file the service gave you here: from Diia any format works, from Vchasno the PDF with the signature inside.",
       "file": "Signature file",
       "fileHint": "The file from Diia (.asice, .xml, .p7s) or a signed PDF",
       "upload": "Upload the signature",
@@ -5836,7 +5836,35 @@
       "checkingWait": "Your signature is being checked: the certificate servers did not answer yet. You will get a message.",
       "valid": "You signed this document. Thank you!",
       "yours": "Your signatures",
-      "diiaLink": "Diia: signing documents"
+      "diiaLink": "Diia: signing documents",
+      "wayService": "Diia or another service",
+      "wayKey": "Key file"
+    },
+    "key": {
+      "intro": "The document is signed right in your browser. The key and its password never leave this device: we get only the finished signature.",
+      "file": "Key file",
+      "fileHint": "Your provider, such as a bank or the tax service, gave it to you: .jks, .pfx, .p12, .pk8, .zs2 or Key-6.dat",
+      "password": "Key password",
+      "cert": "Certificate file",
+      "certHint": "A .cer, .crt or .p7b file from the same provider; you can download it on the provider’s site",
+      "open": "Open the key",
+      "issuer": "Provider: {{issuer}}",
+      "validTo": "Valid until {{date}}",
+      "choose": "Whose certificate to sign with",
+      "expired": "This certificate has expired. Get a new key from your provider.",
+      "early": "This certificate is not valid yet.",
+      "sign": "Sign the document",
+      "other": "Another key",
+      "error": {
+        "unsupported": "This browser cannot sign with a key. Update it or sign with Diia.",
+        "cannot_open": "The key could not be opened. Check that this is a key file and the password is right.",
+        "wrong_password": "Wrong password",
+        "no_certificate": "This file has no certificate in it. Add the certificate file too.",
+        "wrong_certificate": "This file is not a certificate of this key",
+        "no_signing_key": "This key is only for encryption and cannot sign",
+        "failed": "Signing failed. Open the key again.",
+        "load": "Could not load what signing needs. Check the connection and try again."
+      }
     }
   }
 }

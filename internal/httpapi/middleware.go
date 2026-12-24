@@ -22,11 +22,21 @@ const contentSecurityPolicy = "default-src 'self'; img-src 'self' data:; style-s
 const registerCSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
 	"frame-ancestors 'self' https://web.telegram.org; base-uri 'none'; form-action 'self'"
 
+// signWorkerCSP is the policy of the script that signs with a person's key file (web/src/lib/kep/kep.worker.ts). A
+// worker has its own script's policy, not the page's: only here may WebAssembly be compiled (the signing engine), and
+// nothing here may connect anywhere, so the code that holds the key and its password cannot send them.
+const signWorkerCSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'"
+
+// signWorkerPath starts the path of the built worker script: Vite adds a hash of its content.
+const signWorkerPath = "/assets/kep.worker-"
+
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		if r.URL.Path == "/register" || strings.HasPrefix(r.URL.Path, "/tg/form/") || strings.HasPrefix(r.URL.Path, "/tg/page/") {
 			h.Set("Content-Security-Policy", registerCSP)
+		} else if strings.HasPrefix(r.URL.Path, signWorkerPath) {
+			h.Set("Content-Security-Policy", signWorkerCSP)
 		} else {
 			h.Set("Content-Security-Policy", contentSecurityPolicy)
 		}
