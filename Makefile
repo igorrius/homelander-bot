@@ -7,7 +7,7 @@ COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null)
 PKG := github.com/igorrius/homelander-bot/internal/buildinfo
 LDFLAGS := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT)
 
-.PHONY: help web build test lint run docker docs docs-dev screenshots layout back clean
+.PHONY: help web build test lint run docker docs docs-dev screenshots layout back kep-engine clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -55,6 +55,9 @@ layout: build node_modules ## Check the housing stock pages at 1280 and 375 px o
 
 back: build node_modules ## Check the phone's back button on the demo in a real browser
 	node scripts/back-check.mjs
+
+kep-engine: ## Copy the signing engine of uapki-go for the browser (after updating uapki-go)
+	install -m 644 "$$(go list -m -f '{{.Dir}}' github.com/igorrius/uapki-go)/uapki.wasm" web/src/lib/kep/uapki.wasm
 
 clean: ## Remove build output
 	rm -f $(BINARY)

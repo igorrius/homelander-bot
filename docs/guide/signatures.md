@@ -6,7 +6,7 @@ key and uploads the signature in the cabinet; the system checks every signature 
 **Signed** when everyone has signed. It is off by default; turn it on in **Modules and integrations → Modules**.
 
 ::: info Being built
-This is the first stage. Signing in the browser with a file key and a "Sign in Diia" button come later; modules
+Signatures can be uploaded or made in the browser with a key file. A "Sign in Diia" button comes later; modules
 (board protocols, general meetings) will use the same checks.
 :::
 
@@ -28,7 +28,8 @@ Signers hear about the document in the bot, with a link to the cabinet.
 
 ## Signing {#signing}
 
-In the cabinet, **Signatures** lists the person's documents. The document's page has the PDF and three steps:
+In the cabinet, **Signatures** lists the person's documents. The document's page has the PDF and two ways to sign:
+with **Diia or another service**, described here, or with a [key file](#key-file) right on the page. With a service:
 
 1. Download the PDF.
 2. Sign it with Diia.Signature or any КЕП, for example in the
@@ -44,6 +45,26 @@ signature as an update at the end of the file, and the system checks that the up
 pictures, size or notes. Stamps a service draws on the page **after** signing (Vchasno does) are not covered by the
 signature and are ignored. Some services re-save the whole file instead; such a PDF is refused as "another document",
 and the signer uploads the separate `.p7s` instead.
+
+## Signing with a key file {#key-file}
+
+Someone whose key is a file (`.jks`, `.pfx`, `.p12`, `.pk8`, `.zs2`, `Key-6.dat`), as banks, the tax service and other
+providers give it, chooses **Key file** on the document's page, picks the file, enters its password and presses
+**Open the key**. The page shows whose certificate it is, the provider and until when it is valid; **Sign the
+document** makes the signature and sends it. If the key file has no certificate in it (often so with `Key-6.dat`),
+the page asks for the certificate file too (`.cer`, `.crt` or `.p7b` from the provider's site).
+
+**The key and its password never leave the device.** The signature is made in the browser by the same engine the
+server checks signatures with, in a separate worker that the browser does not let connect anywhere; it is closed,
+with the key, once the signature is sent or the page is left. The server gets a `.p7s` file and checks it like any
+uploaded one.
+
+Good to know:
+
+- Hardware tokens and cloud keys are not files: sign with their own program or service and upload the result.
+- The signature has the device's time and no qualified time-stamp (CAdES-BES). Its check right after signing covers
+  the certificate's validity and revocation at that moment.
+- An old browser may not be able to run the engine; the page then says so.
 
 ## The check {#check}
 
@@ -69,6 +90,17 @@ the provider's next update: a large provider's full list (Vchasno's is about 18 
 its small update list every couple of hours. The server needs outbound internet access to the providers' addresses
 named in the certificates.
 
+### КЕП or УЕП {#kind}
+
+Next to every signature the system shows its kind, read from the certificate:
+
+- **QES (КЕП)**: a qualified signature. The certificate says the key is on a secure device: Diia.Signature, a hardware
+  token, a provider's protected storage. By law it equals a handwritten signature.
+- **AdES (УЕП)**: an advanced signature on a qualified certificate. The key is not on a secure device, usually a file.
+
+Both are accepted; whether a УЕП is enough for a particular document is for the community to decide. The page for
+signing with a key file shows the kind before the person signs.
+
 ## Identity {#identity}
 
 The certificate names its holder by taxpayer number (РНОКПП). The system never stores the number itself, only a
@@ -86,7 +118,7 @@ signed PDF, `signed.N.asice` or `.asics` for an archive) and the verification re
 ## Copy with stamps {#copy}
 
 **Copy with stamps** (on the document's page once someone has signed) opens a PDF for reading and printing: every
-page of the document gets a thin line at the bottom ("Signed with QES: 2 of 3", the document's number, a short hash and
+page of the document gets a thin line at the bottom ("Signed with QES: 2 of 3", or "Signed electronically" when some are УЕП; the document's number, a short hash and
 the page number), and a **verification sheet** follows the last page with one stamp per valid signature: the name
 and the taxpayer number (РНОКПП, in full, as a paper stamp shows it) from the certificate, the provider, the
 certificate number, the time from the qualified time-stamp, the format and when it was checked. The stamps look the
