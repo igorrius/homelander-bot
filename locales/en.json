@@ -1199,6 +1199,7 @@
       "person_merge": "merge the account with {{.from}} into the account with {{.into}}",
       "meeting_start": "start the voting \"{{.title}}\": its agenda and list of owners will not change any more",
       "meeting_cancel": "cancel the voting \"{{.title}}\"",
+      "meeting_close": "close the voting of the meeting \"{{.title}}\"",
       "meeting_delete": "delete the draft of the meeting \"{{.title}}\"",
       "requests_rule": "turn on or change the rule \"{{.name}}\" that opens requests from events",
       "requests_process_publish": "publish version {{.version}} of the requests process \"{{.process}}\" (open requests moved: {{.moved}})"

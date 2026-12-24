@@ -70,8 +70,12 @@ GET /api/v1/admin/languages → site.manage
 GET /api/v1/admin/languages/{code}/file → site.manage
 GET /api/v1/admin/meetings → meetings.manage
 GET /api/v1/admin/meetings/{id} → meetings.manage
+GET /api/v1/admin/meetings/{id}/ballots → meetings.votes
+GET /api/v1/admin/meetings/{id}/find-voters → meetings.votes
+GET /api/v1/admin/meetings/{id}/results → meetings.manage
 GET /api/v1/admin/meetings/{id}/sheet → meetings.manage
 GET /api/v1/admin/meetings/{id}/sheet/preview → meetings.manage
+GET /api/v1/admin/meetings/{id}/turnout → meetings.manage
 GET /api/v1/admin/meetings/{id}/voters → meetings.manage
 GET /api/v1/admin/metrics/ → audit.view
 GET /api/v1/admin/module-network → modules.manage
@@ -247,7 +251,13 @@ POST /api/v1/admin/labels/{id}/test → labels.manage
 POST /api/v1/admin/languages → site.manage
 POST /api/v1/admin/meetings → meetings.manage
 POST /api/v1/admin/meetings/files → meetings.manage
+POST /api/v1/admin/meetings/scans → meetings.votes
+POST /api/v1/admin/meetings/{id}/ballots → meetings.votes
+POST /api/v1/admin/meetings/{id}/ballots/{ballot}/annul → meetings.votes
+POST /api/v1/admin/meetings/{id}/ballots/{ballot}/scans → meetings.votes
 POST /api/v1/admin/meetings/{id}/cancel → meetings.manage
+POST /api/v1/admin/meetings/{id}/close → meetings.manage
+POST /api/v1/admin/meetings/{id}/reopen → meetings.manage
 POST /api/v1/admin/meetings/{id}/start → meetings.manage
 POST /api/v1/admin/pages → site.manage
 POST /api/v1/admin/pages/unpublish → site.manage
@@ -363,6 +373,7 @@ PUT /api/v1/admin/installed-modules/{code} → modules.manage
 PUT /api/v1/admin/installed-modules/{code}/settings → modules.manage
 PUT /api/v1/admin/languages/{code}/file → site.manage
 PUT /api/v1/admin/meetings/{id} → meetings.manage
+PUT /api/v1/admin/meetings/{id}/owners → meetings.manage
 PUT /api/v1/admin/module-network → modules.manage
 PUT /api/v1/admin/modules/{code} → modules.manage
 PUT /api/v1/admin/penalties/settings → penalties.manage

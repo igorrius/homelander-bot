@@ -14,19 +14,21 @@ type Meetings struct{ DB DB }
 var _ domain.MeetingRepo = Meetings{}
 
 const meetingCols = `id, title, organisation, held_on, held_at, place, survey_from, survey_to, intro, surveyor, state, settings, rev,
-	total_area, premises, created_by, created_at, updated_at, started_by, started_at, cancelled_by, cancelled_at, cancel_reason`
+	total_area, premises, created_by, created_at, updated_at, started_by, started_at, cancelled_by, cancelled_at, cancel_reason,
+	closed_by, closed_at, owners_total`
 
 func scanMeeting(s scanner) (domain.Meeting, error) {
 	var (
 		m                          domain.Meeting
 		settings, created, updated string
 		area, premises, by         sql.NullInt64
-		startedBy, cBy             sql.NullInt64
-		started, cancelled         sql.NullString
+		startedBy, cBy, closedBy   sql.NullInt64
+		owners                     sql.NullInt64
+		started, cancelled, closed sql.NullString
 	)
 	if err := s.Scan(&m.ID, &m.Title, &m.Organisation, &m.HeldOn, &m.HeldAt, &m.Place, &m.SurveyFrom, &m.SurveyTo, &m.Intro,
 		&m.Surveyor, &m.State, &settings, &m.Rev, &area, &premises, &by, &created, &updated, &startedBy, &started, &cBy, &cancelled,
-		&m.CancelReason); err != nil {
+		&m.CancelReason, &closedBy, &closed, &owners); err != nil {
 		return m, mapErr(err)
 	}
 	if err := json.Unmarshal([]byte(settings), &m.Settings); err != nil {
@@ -34,7 +36,11 @@ func scanMeeting(s scanner) (domain.Meeting, error) {
 	}
 	m.TotalArea, m.VotingPremises, m.CreatedBy, m.StartedBy, m.CancelledBy = intPtr(area), intPtr(premises), intPtr(by), intPtr(startedBy), intPtr(cBy)
 	m.CreatedAt, m.UpdatedAt = parseTime(created), parseTime(updated)
-	m.StartedAt, m.CancelledAt = parseTimePtr(started), parseTimePtr(cancelled)
+	m.StartedAt, m.CancelledAt, m.ClosedAt = parseTimePtr(started), parseTimePtr(cancelled), parseTimePtr(closed)
+	m.ClosedBy, m.OwnersTotal = intPtr(closedBy), intPtr(owners)
+	if m.State == domain.MeetingOpen && m.ClosedAt != nil {
+		m.State = domain.MeetingClosed
+	}
 	return m, nil
 }
 
@@ -62,12 +68,18 @@ func (r Meetings) Update(ctx context.Context, m *domain.Meeting) error {
 	if err != nil {
 		return err
 	}
+	state := m.State
+	if state == domain.MeetingClosed { // stored as open with closed_at
+		state = domain.MeetingOpen
+	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE meetings SET title = ?, organisation = ?, held_on = ?, held_at = ?, place = ?,
 		survey_from = ?, survey_to = ?, intro = ?, surveyor = ?, state = ?, settings = ?, rev = rev + 1, total_area = ?, premises = ?,
-		updated_at = ?, started_by = ?, started_at = ?, cancelled_by = ?, cancelled_at = ?, cancel_reason = ?
+		updated_at = ?, started_by = ?, started_at = ?, cancelled_by = ?, cancelled_at = ?, cancel_reason = ?,
+		closed_by = ?, closed_at = ?, owners_total = ?
 		WHERE id = ? AND rev = ?`, m.Title, m.Organisation, m.HeldOn, m.HeldAt, m.Place, m.SurveyFrom, m.SurveyTo, m.Intro,
-		m.Surveyor, m.State, string(set), nullInt(m.TotalArea), nullInt(m.VotingPremises), fmtTime(m.UpdatedAt), nullInt(m.StartedBy), fmtTimePtr(m.StartedAt),
-		nullInt(m.CancelledBy), fmtTimePtr(m.CancelledAt), m.CancelReason, m.ID, m.Rev)
+		m.Surveyor, state, string(set), nullInt(m.TotalArea), nullInt(m.VotingPremises), fmtTime(m.UpdatedAt), nullInt(m.StartedBy), fmtTimePtr(m.StartedAt),
+		nullInt(m.CancelledBy), fmtTimePtr(m.CancelledAt), m.CancelReason,
+		nullInt(m.ClosedBy), fmtTimePtr(m.ClosedAt), nullInt(m.OwnersTotal), m.ID, m.Rev)
 	if err != nil {
 		return mapErr(err)
 	}

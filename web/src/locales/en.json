@@ -3364,7 +3364,11 @@
       "meetings": {
         "manage": {
           "name": "General meetings",
-          "description": "Prepare general meetings, start and cancel votings, print sheets. Sees owners, their shares and representatives."
+          "description": "Prepare general meetings, start, close and cancel votings, print sheets. Sees owners, their shares, the totals and which premises voted, but not how anyone voted."
+        },
+        "votes": {
+          "name": "Votes of general meetings",
+          "description": "Enter paper sheets and votes given at the meeting, annul mistaken ones. Sees how each person voted."
         }
       }
     }
@@ -3562,7 +3566,15 @@
     "too_many_files": "Too many files: 10 at most",
     "too_many_fields": "Five fields at most",
     "same_word": "This word is already one of the answers",
-    "before_meeting": "Earlier than the meeting day"
+    "before_meeting": "Earlier than the meeting day",
+    "outside_survey": "Outside the days of the survey",
+    "one_premise": "In this voting every premise has its own sheet",
+    "in_list": "This owner is in the list: choose them there",
+    "repeated": "This premise is already added",
+    "one_owner": "All premises must belong to one owner",
+    "already_voted": "This vote is already counted",
+    "before_last": "Earlier than this person’s last sheet",
+    "shares_over": "With the votes already entered, the shares exceed the whole premise"
   },
   "qr": {
     "title": "QR code"
@@ -3994,7 +4006,13 @@
         "start": "Started a meeting’s voting",
         "cancel": "Cancelled a meeting’s voting",
         "delete": "Deleted a meeting’s draft",
-        "sheet": "Opened a voting sheet with an owner’s data"
+        "sheet": "Opened a voting sheet with an owner’s data",
+        "close": "Closed a voting",
+        "reopen": "Reopened a voting",
+        "owners_total": "Set the number of co-owners",
+        "vote": "Entered a vote",
+        "vote_annul": "Annulled a vote",
+        "vote_scan": "Added a scan of a sheet"
       }
     }
   },
@@ -5975,13 +5993,14 @@
     "discard": "Discard",
     "formErrors": "Fix the fields marked in red.",
     "startedAt": "voting started {{at}}",
-    "openNote": "The voting is running. The agenda, the settings and the list of owners no longer change, so all sheets are the same. Print blank or filled-in sheets; entering paper votes comes in the next version.",
+    "openNote": "People are voting. The agenda, the settings and the list of owners no longer change, so every sheet is the same. Enter signed sheets and the votes given at the meeting on the Votes tab.",
     "delete": "Delete draft",
     "deleteConfirm": "Delete this draft with its questions and files?",
     "state": {
       "draft": "Draft",
       "open": "Voting",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "closed": "Closed"
     },
     "col": {
       "title": "Meeting",
@@ -6004,7 +6023,10 @@
       "questions": "Questions",
       "settings": "Settings",
       "sheet": "Sheet",
-      "voters": "Voters"
+      "voters": "Voters",
+      "results": "Results",
+      "ballots": "Votes",
+      "turnout": "Turnout"
     },
     "form": {
       "title": "Title",
@@ -6128,7 +6150,16 @@
       "areaNote": "the majority is counted from it",
       "confirmed": "With confirmed ownership",
       "confirmedNote": "of {{of}} premises",
-      "weight": "Their share of votes"
+      "weight": "Their share of votes",
+      "voted": "Area that voted",
+      "votedNote": "{{voted}} of {{area}}",
+      "took": "Premises that voted",
+      "tookNote": "of {{of}}",
+      "tookPart": "of {{of}}, in part: {{part}}",
+      "sheets": "Sheets counted",
+      "sheetsNote": "at the meeting itself: {{count}}",
+      "check": "Sheets without a scan",
+      "checkNote": "invalid: {{count}}"
     },
     "start": {
       "button": "Start the voting",
@@ -6165,6 +6196,121 @@
       "unconfirmed": "premises without a confirmed owner: {{count}}. Use a blank form for them",
       "pending": "ownership records waiting for a check: {{count}}",
       "property_off": "the Property module is off: only blank forms can be printed"
+    },
+    "close": {
+      "button": "Close the voting",
+      "confirm": "The results become final and no more votes can be entered. If you forgot something, you can reopen it.",
+      "early": "The survey runs until {{day}} inclusive.",
+      "noScan": "Sheets without a scan: {{count}}.",
+      "done": "The voting was closed on {{at}}. The results are final.",
+      "reopen": "Reopen the voting",
+      "reopenConfirm": "The results become interim again until you close the voting once more."
+    },
+    "results": {
+      "running": "Interim results: they change with every sheet you enter.",
+      "final": "Final results.",
+      "people_one": "{{count}} owner",
+      "people_few": "{{count}} owners",
+      "people_many": "{{count}} owners",
+      "people_other": "{{count}} owners",
+      "need": {
+        "area": "Needs more than {{majority}}% of the area of all premises that vote.",
+        "owners": "Needs more than {{majority}}% of all co-owners.",
+        "present": "Decided by those at the meeting: needs more than {{majority}}% of them."
+      },
+      "missing": "{{amount}} more needed.",
+      "verdict": {
+        "accepted": "Accepted",
+        "rejected": "Not accepted",
+        "waiting": "Not enough votes yet",
+        "no_owners": "Enter the number of owners",
+        "withdrawn": "Withdrawn"
+      },
+      "owners": "How many co-owners there are",
+      "ownersHint": "For the questions where one owner has one vote. Not every owner is confirmed in the register, so enter the number yourself."
+    },
+    "turnout": {
+      "hint": "Which premises took part. How they voted is not shown here.",
+      "search": "Premise number",
+      "all": "All",
+      "full": "In full",
+      "part": "In part",
+      "none": "No",
+      "partOf": "{{voted}} of {{area}}",
+      "state": {
+        "full": "Voted",
+        "part": "In part",
+        "none": "Not voted"
+      }
+    },
+    "ballot": {
+      "title": "Vote",
+      "add": "Enter a vote",
+      "none": "No votes yet. Enter the first signed sheet.",
+      "filter": "Which votes to show",
+      "filters": {
+        "all": "All",
+        "counted": "Counted",
+        "no_scan": "Without a scan",
+        "invalid": "Invalid",
+        "annulled": "Annulled"
+      },
+      "status": {
+        "counted": "Counted",
+        "noScan": "No scan",
+        "invalid": "Invalid",
+        "annulled": "Annulled"
+      },
+      "way": {
+        "sheet": "Paper sheet",
+        "meeting": "At the meeting itself"
+      },
+      "voter": "Who votes",
+      "find": "Find the premise or the owner",
+      "notFound": "No such premise or owner among those who vote.",
+      "more": "There are more matches: type the number more exactly.",
+      "pick": "Choose",
+      "voted": {
+        "sheet": "Has a sheet",
+        "meeting": "Voted at the meeting"
+      },
+      "other": "The owner is not in the list",
+      "ownerName": "The owner’s full name",
+      "remove": "Remove",
+      "addPremise": "Add another premise of this owner",
+      "replaces": "This person already gave a sheet. The new one replaces it; the earlier one stays in the list as annulled.",
+      "signedOn": "Date on the sheet",
+      "signer": "Representative",
+      "signerHint": "Only if someone other than the owner signed.",
+      "document": "Proof of ownership",
+      "documentHint": "What you checked, such as a register extract and its number.",
+      "bad": "The sheet is invalid",
+      "badHint": "It is kept with the reason but not counted. The owner may give a new one.",
+      "reason": "Why it is invalid",
+      "answers": "Answers: {{n}} of {{of}}",
+      "all": "All “{{word}}”",
+      "note": "Note",
+      "scan": "Add a scan",
+      "scanHint": "PDF or photo. You can add it later.",
+      "next": "Save and enter the next",
+      "saved": "Vote entered: {{place}}",
+      "savedInvalid": "Invalid sheet kept: {{place}}",
+      "enteredAt": "Entered",
+      "invalidBecause": "Not counted: {{reason}}",
+      "annulledBecause": "Annulled: {{reason}}",
+      "replaced": "the owner gave a new sheet",
+      "saveScans": "Save the scan",
+      "annul": "Annul the vote",
+      "annulReason": "Reason",
+      "annulHint": "The vote is not counted but stays in the list. Enter the right one again."
+    },
+    "invalid": {
+      "incomplete": "A question has no answer",
+      "words": "An answer in other words than the sheet asks for",
+      "no_signature": "Not signed",
+      "not_owner": "Signed by someone with no right to vote",
+      "late": "Signed outside the days of the survey",
+      "other": "Another reason"
     }
   }
 }

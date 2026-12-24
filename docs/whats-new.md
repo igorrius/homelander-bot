@@ -6,6 +6,40 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.58: general meetings count votes {#v1-58}
+
+*December 24, 2026*
+
+![The results of a voting: for, against and how much is missing](/screenshots/en/admin-meeting-results-light.webp){.shot .light-only}
+![The results of a voting: for, against and how much is missing](/screenshots/en/admin-meeting-results-dark.webp){.shot .dark-only}
+
+**What it is for.** The second part of [General meetings](#v1-57). Enter the signed paper sheets and the votes given at
+the meeting itself; the system counts them by area and says for each question how much is missing to the majority.
+
+**How an admin starts:**
+
+1. Give the people who enter votes a role with the new **Votes of general meetings** permission: they see how each
+   person voted. System administrators have it already.
+2. Start the voting, then open **Votes → Enter a vote**: find the owner by the premise or the name, enter the date and
+   the answers, add a scan.
+3. Follow **Results** and **Turnout**. When all sheets are in, choose **Close the voting**.
+
+![The votes entered so far](/screenshots/en/admin-meeting-votes-light.webp){.shot .light-only}
+![The votes entered so far](/screenshots/en/admin-meeting-votes-dark.webp){.shot .dark-only}
+
+**Good to know:**
+
+- A sheet with a missing answer, other words or no signature is kept as invalid and not counted. The owner may give a
+  new one.
+- An owner who isn't in the system can vote on paper too: write down which document you checked.
+- One share votes on a question once. A mistake is annulled with a reason; nothing is deleted.
+- Residents don't see the results yet. Voting in the cabinet with a signature, reports in chats and the minutes come
+  next.
+- AI agents read the results and, with the `personal` scope, enter sheets from their scans. Closing a voting is a
+  proposal.
+
+More: [Enter votes](guide/meetings.md#votes).
+
 ## 1.57: general meetings, an update screen {#v1-57}
 
 *December 24, 2026*
@@ -19,8 +53,8 @@ Your version is at the bottom of the admin menu.
 voting sheet and knows who votes and with what weight.
 
 ::: warning Votes can't be entered yet
-This version prepares a meeting and prints its sheets. Entering paper votes and counting them come next, so don't run a
-real vote in it yet.
+This version prepares a meeting and prints its sheets. Entering paper votes and counting them came in [1.58](#v1-58), so
+update before a real vote.
 :::
 
 **How an admin turns it on:**

@@ -11,8 +11,8 @@ import (
 )
 
 // General meetings of co-owners (#109): the agenda, how it is voted on, the voting sheet and who votes with what
-// weight. Stage 1 prepares a voting and starts it: people vote on the printed sheets. Entering their votes, voting in
-// the cabinet and the results come in later stages.
+// weight. People vote on the printed sheets and at the meeting itself; meeting_votes.go has the votes and the count.
+// Voting in the cabinet comes in a later stage.
 
 // MeetingsCode is the module's code; it is off by default.
 const MeetingsCode = "meetings"
@@ -23,7 +23,8 @@ const FileOwnerMeeting = "meeting"
 // Meeting states.
 const (
 	MeetingDraft     = "draft"
-	MeetingOpen      = "open" // the voting started: nothing on the sheet changes any more
+	MeetingOpen      = "open"   // the voting started: nothing on the sheet changes any more
+	MeetingClosed    = "closed" // the count is final
 	MeetingCancelled = "cancelled"
 )
 
@@ -139,7 +140,11 @@ type Meeting struct {
 	CancelledBy    *int64
 	CancelledAt    *time.Time
 	CancelReason   string
-	Questions      []MeetingQuestion
+	ClosedBy       *int64
+	ClosedAt       *time.Time
+	// OwnersTotal is how many co-owners there are, as the board entered it; nil: not entered.
+	OwnersTotal *int64
+	Questions   []MeetingQuestion
 }
 
 // MeetingField is a value of an ownership record the sheet prints: the field's name and its value.
@@ -265,6 +270,15 @@ type MeetingRepo interface {
 	SaveQuestions(ctx context.Context, meetingID int64, qs []MeetingQuestion) error
 	AddVoters(ctx context.Context, meetingID int64, vs []MeetingVoter) error
 	Voters(ctx context.Context, meetingID int64) ([]MeetingVoter, error)
+	AddPremises(ctx context.Context, meetingID int64, ps []MeetingPremise) error
+	Premises(ctx context.Context, meetingID int64) ([]MeetingPremise, error)
+	// CreateBallot stores a ballot with its shares, answers and Files (by ID) and sets its ID.
+	CreateBallot(ctx context.Context, b *MeetingBallot) error
+	// Ballots returns every ballot of a meeting in the order they were entered; their Files carry only ids.
+	Ballots(ctx context.Context, meetingID int64) ([]MeetingBallot, error)
+	// AnnulBallot takes a ballot out of the count; ErrConflict when it already is.
+	AnnulBallot(ctx context.Context, id int64, by *int64, at time.Time, reason string) error
+	AddBallotFiles(ctx context.Context, id int64, fileIDs []int64) error
 }
 
 // Audit actions.
@@ -275,7 +289,13 @@ const (
 	ActMeetingCancel = "meetings.cancel"
 	ActMeetingDelete = "meetings.delete"
 	// ActMeetingSheet is opening a sheet filled with an owner's data.
-	ActMeetingSheet = "meetings.sheet"
+	ActMeetingSheet  = "meetings.sheet"
+	ActMeetingClose  = "meetings.close"
+	ActMeetingReopen = "meetings.reopen"
+	ActMeetingOwners = "meetings.owners_total"
+	ActMeetingVote   = "meetings.vote"
+	ActMeetingAnnul  = "meetings.vote_annul"
+	ActMeetingScan   = "meetings.vote_scan"
 )
 
 // MeetingTarget is the audit target of a meeting.

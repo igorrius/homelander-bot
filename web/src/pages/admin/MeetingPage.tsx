@@ -1,31 +1,36 @@
 import { Alert, Anchor, Button, Card, Group, List, Loader, Modal, SimpleGrid, Stack, Tabs, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
-import { IconCircleCheck, IconFileText, IconBuildingBank, IconListNumbers, IconPlayerPlay, IconSettings, IconTrash, IconUsers, IconX } from '@tabler/icons-react'
+import { IconCircleCheck, IconFileText, IconBuildingBank, IconChartBar, IconChecklist, IconHome, IconListNumbers, IconPlayerPlay, IconSettings, IconTrash, IconUsers, IconX } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import {
-  useCancelMeeting, useDeleteMeeting, useMeeting, useSaveMeeting, useStartMeeting, type Meeting, type MeetingDraft, type MeetingIssue,
+  useCancelMeeting, useCloseMeeting, useDeleteMeeting, useMeetingResults, useReopenMeeting, useMeeting, useSaveMeeting, useStartMeeting, type Meeting, type MeetingDraft, type MeetingIssue,
 } from '../../api/meetings'
+import { formatDay } from '../../api/property'
 import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { CountBadge } from '../../components/CountBadge'
 import { DayInput } from '../../components/DayInput'
 import { PageHeader } from '../../components/PageHeader'
-import { formatArea } from '../../lib/area'
+import { formatArea, formatPart } from '../../lib/area'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
+import { useCan } from '../../lib/permissions'
+import { BallotsTab } from './meetings/BallotsTab'
 import { MarkdownArea } from './meetings/MarkdownArea'
 import { withKey, type EditedQuestion } from './meetings/editedQuestion'
 import { QuestionsTab } from './meetings/QuestionsTab'
+import { ResultsTab } from './meetings/ResultsTab'
 import { SettingsTab } from './meetings/SettingsTab'
 import { SheetTab } from './meetings/SheetTab'
+import { TurnoutTab } from './meetings/TurnoutTab'
 import { VotersTab } from './meetings/VotersTab'
 import { MeetingStateBadge } from './MeetingsAdminPage'
 import { ModuleGate } from './ModuleOff'
 
-type Tab = 'meeting' | 'questions' | 'settings' | 'sheet' | 'voters'
+type Tab = 'meeting' | 'questions' | 'settings' | 'sheet' | 'voters' | 'results' | 'ballots' | 'turnout'
 type Edited = Omit<MeetingDraft, 'questions'> & { questions: EditedQuestion[] }
 
 const edited = (m: Meeting): Edited => ({
@@ -98,12 +103,18 @@ function Readiness({ m, dirty, onGo }: { m: Meeting; dirty: boolean; onGo(i: Mee
 function Stats({ m }: { m: Meeting }) {
   const { t, i18n } = useTranslation()
   const r = m.roll
-  const pct = r.area > 0 ? new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format((r.weight * 100) / r.area) : '0'
-  const cells: [string, string, string][] = [
+  const votes = useMeetingResults(m.id, m.state !== 'draft').data?.turnout
+  const share = (n: number, of: number) => formatPart(n, of, i18n.language)
+  const cells: [string, string, string][] = votes ? [
+    ['voted', share(votes.voted, votes.area), t('meetings.stats.votedNote', { voted: formatArea(votes.voted, i18n.language), area: formatArea(votes.area, i18n.language) })],
+    ['took', String(votes.full + votes.part), t(votes.part ? 'meetings.stats.tookPart' : 'meetings.stats.tookNote', { of: votes.premises, part: votes.part })],
+    ['sheets', String(votes.sheets), t('meetings.stats.sheetsNote', { count: votes.atMeeting })],
+    ['check', String(votes.noScan), t('meetings.stats.checkNote', { count: votes.invalid })],
+  ] : [
     ['premises', String(r.premises), t('meetings.stats.premisesNote')],
     ['area', formatArea(r.area, i18n.language), t('meetings.stats.areaNote')],
     ['confirmed', String(r.confirmed), t('meetings.stats.confirmedNote', { of: r.premises })],
-    ['weight', `${pct} %`, formatArea(r.weight, i18n.language)],
+    ['weight', share(r.weight, r.area), formatArea(r.weight, i18n.language)],
   ]
   return (
     <SimpleGrid cols={{ base: 2, md: 4 }}>
@@ -124,13 +135,21 @@ function Editor({ m }: { m: Meeting }) {
   const save = useSaveMeeting(m.id)
   const cancel = useCancelMeeting(m.id)
   const del = useDeleteMeeting()
+  const close = useCloseMeeting(m.id)
+  const reopen = useReopenMeeting(m.id)
+  const seesVotes = useCan('meetings.votes')
+  const started = m.state !== 'draft'
+  const turnout = useMeetingResults(m.id, started).data?.turnout
+  const ballots = turnout ? turnout.sheets + turnout.atMeeting + turnout.invalid + turnout.annulled : 0
   const [d, setD] = useState<Edited>(() => edited(m))
-  const [tab, setTab] = useState<Tab>(m.state === 'draft' ? 'meeting' : 'voters')
+  const [tab, setTab] = useState<Tab>(m.state === 'draft' ? 'meeting' : 'results')
   const [opened, setOpened] = useState<string | null>(null)
   const [cancelling, cancelModal] = useDisclosure(false)
   const [reason, setReason] = useState('')
   const { message, fields } = useApiErrors(save.error)
   const readOnly = m.state !== 'draft'
+  const [today] = useState(() => new Date().toLocaleDateString('sv-SE')) // the browser's day is close enough for a warning
+  const surveyRuns = m.surveyTo >= today
   const dirty = !readOnly && print(draftOf(d)) !== print(draftOf(edited(m)))
   const set = (v: Partial<Edited>) => setD((x) => ({ ...x, ...v }))
   useEffect(() => {
@@ -171,16 +190,34 @@ function Editor({ m }: { m: Meeting }) {
             <ConfirmButton color="red" variant="light" leftSection={<IconTrash size={16} />} message={t('meetings.deleteConfirm')} loading={del.isPending}
               onConfirm={() => del.mutate(m.id, { onSuccess: () => navigate('/admin/meetings') })}>{t('meetings.delete')}</ConfirmButton>
           ) : m.state === 'open' ? (
-            <Button color="red" variant="light" leftSection={<IconX size={16} />} onClick={cancelModal.open}>{t('meetings.cancel.button')}</Button>
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+              <Button color="red" variant="light" leftSection={<IconX size={16} />} onClick={cancelModal.open}>{t('meetings.cancel.button')}</Button>
+              <ConfirmButton leftSection={<IconCircleCheck size={16} />} loading={close.isPending} onConfirm={() => close.mutate()} message={
+                <Stack gap="xs" mb="lg">
+                  <Text>{t('meetings.close.confirm')}</Text>
+                  {surveyRuns && <Text c="orange">{t('meetings.close.early', { day: formatDay(m.surveyTo, i18n.language) })}</Text>}
+                  {!!turnout?.noScan && <Text c="orange">{t('meetings.close.noScan', { count: turnout.noScan })}</Text>}
+                </Stack>
+              }>{t('meetings.close.button')}</ConfirmButton>
+            </SimpleGrid>
+          ) : m.state === 'closed' ? (
+            <ConfirmButton variant="default" loading={reopen.isPending} message={t('meetings.close.reopenConfirm')} onConfirm={() => reopen.mutate()}>{t('meetings.close.reopen')}</ConfirmButton>
           ) : undefined
         } />
       {m.state === 'cancelled' && <Alert color="red" variant="light">{t('meetings.cancel.because', { reason: m.cancelReason })}</Alert>}
       {m.state === 'open' && <Alert color="green" variant="light">{t('meetings.openNote')}</Alert>}
+      {m.state === 'closed' && m.closedAt && <Alert color="blue" variant="light">{t('meetings.close.done', { at: formatDateTime(m.closedAt, i18n.language) })}</Alert>}
+      {(close.isError || reopen.isError) && <Alert color="red">{errorText(t, close.error ?? reopen.error)}</Alert>}
       {del.isError && <Alert color="red">{errorText(t, del.error)}</Alert>}
       <Stats m={m} />
       {m.state === 'draft' && <Readiness m={m} dirty={dirty} onGo={go} />}
-      <Tabs value={tab} onChange={(v) => setTab(v as Tab)} keepMounted={false}>
+      <Tabs value={tab} onChange={(v) => setTab(v as Tab)} keepMounted={false} styles={{ tab: { flexShrink: 0 }, tabSection: { flexShrink: 0 } }}>
         <Tabs.List mb="md" style={{ overflowX: 'auto', overflowY: 'hidden', flexWrap: 'nowrap' }}>
+          {started && <Tabs.Tab value="results" leftSection={<IconChartBar size={16} />}>{t('meetings.tabs.results')}</Tabs.Tab>}
+          {started && seesVotes && <Tabs.Tab value="ballots" leftSection={<IconChecklist size={16} />}
+            rightSection={ballots > 0 && <CountBadge n={ballots} variant="light" />}>{t('meetings.tabs.ballots')}</Tabs.Tab>}
+          {started && <Tabs.Tab value="turnout" leftSection={<IconHome size={16} />}
+            rightSection={!!turnout && turnout.full + turnout.part > 0 && <CountBadge n={turnout.full + turnout.part} variant="light" />}>{t('meetings.tabs.turnout')}</Tabs.Tab>}
           <Tabs.Tab value="meeting" leftSection={<IconFileText size={16} />} color={wrong('meeting') ? 'red' : undefined}>{t('meetings.tabs.meeting')}</Tabs.Tab>
           <Tabs.Tab value="questions" leftSection={<IconListNumbers size={16} />} color={wrong('questions') ? 'red' : undefined}
             rightSection={d.questions.length > 0 && <CountBadge n={d.questions.length} variant="light" />}>{t('meetings.tabs.questions')}</Tabs.Tab>
@@ -189,6 +226,9 @@ function Editor({ m }: { m: Meeting }) {
           <Tabs.Tab value="voters" leftSection={<IconUsers size={16} />}
             rightSection={m.roll.votes > 0 && <CountBadge n={m.roll.votes} variant="light" />}>{t('meetings.tabs.voters')}</Tabs.Tab>
         </Tabs.List>
+        {started && <Tabs.Panel value="results"><ResultsTab m={m} /></Tabs.Panel>}
+        {started && seesVotes && <Tabs.Panel value="ballots"><BallotsTab m={m} /></Tabs.Panel>}
+        {started && <Tabs.Panel value="turnout"><TurnoutTab m={m} /></Tabs.Panel>}
         <Tabs.Panel value="meeting">
           <Card withBorder>
             <Stack>
