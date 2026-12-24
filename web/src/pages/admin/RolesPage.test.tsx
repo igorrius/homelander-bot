@@ -30,9 +30,10 @@ function sectionKey(title: string): string {
   return ['people', 'communication', 'work', 'system'][groupNames.indexOf(title)]
 }
 
-// Unfolds a section by its heading.
+// Unfolds a section by its heading. Its content shows a frame after the heading says it is open.
 async function openSection(user: { click(e: Element): Promise<void> }, title: string) {
   await user.click(await screen.findByRole('button', { name: new RegExp(`^${title}`) }))
+  await screen.findByRole('group', { name: title })
 }
 
 // A staff member who may edit roles and publish news, and nothing else.
