@@ -260,6 +260,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	users.Events = moduleRuntime.OnCoreEvent
 	fields.Events, moduleRuntime.Fields = moduleRuntime.OnCoreEvent, fields
 	vehicles.Events, moduleRuntime.Vehicles = moduleRuntime.OnCoreEvent, vehicles
+	requests.Events, moduleRuntime.Requests = moduleRuntime.OnCoreEvent, requests
 	bus.Subscribe(events, "ext-events", extEvents.Publish)
 	packs, err := privacy.Builtin()
 	if err != nil {

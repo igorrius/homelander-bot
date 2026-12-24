@@ -35,6 +35,7 @@ type ModuleManifest struct {
 	Messages  ModuleMessages  `json:"messages"`
 	Members   ModuleMembers   `json:"members,omitzero"`
 	Vehicles  ModuleVehicles  `json:"vehicles,omitzero"`
+	Requests  ModuleRequests  `json:"requests,omitzero"`
 	Stock     ModuleStock     `json:"stock,omitzero"`
 	// Property lets it read a premise's ownership records, owners as ids only (property.ownerships).
 	Property ModuleProperty `json:"property,omitzero"`
@@ -175,7 +176,7 @@ var (
 // moduleReservedCodes cannot name a module: the core's own data prefixes and
 // words that would read as the system.
 var moduleReservedCodes = []string{"core", "system", "homelander", "module", "modules", "admin", "admins", "data",
-	"site", "mcp", "api", "bus", "premises", "stock", "service", "user", "users", "residents", "public", "vehicle"}
+	"site", "mcp", "api", "bus", "premises", "stock", "service", "user", "users", "residents", "public", "vehicle", "request"}
 
 // Validate checks the manifest on its own; Install also checks it against the
 // built-in modules and the data space. builtin are the built-in module codes.
@@ -197,6 +198,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 	checkLocalized(v, "description", m.Description, 500, false)
 	checkLocalized(v, "changes", m.Changes, 500, false)
 	m.Fields.check(v)
+	m.Requests.check(v.add)
 	topics := map[string]bool{}
 	if len(m.Publishes) > moduleMaxPublishes {
 		v.add("publishes", "too_many")
@@ -373,6 +375,9 @@ func (m *ModuleManifest) checkEvent(e string, hooks map[string]bool) string {
 		}
 		if strings.HasPrefix(topic, VehicleTopicPrefix) && !m.Vehicles.Read {
 			return "needs_vehicles_read"
+		}
+		if strings.HasPrefix(topic, RequestTopicPrefix) && !m.Requests.Read {
+			return "needs_requests_read"
 		}
 		if strings.HasPrefix(topic, FieldTopicPrefix) && len(m.Fields.Read)+len(m.Fields.Write) == 0 {
 			return "needs_fields_read"

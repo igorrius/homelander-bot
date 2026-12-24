@@ -46,6 +46,8 @@ type ModuleRuntime struct {
 	Admitters map[string]ChatAdmitter
 	// Vehicles serves vehicles.lookup and vehicles.call (#344); nil: modules cannot.
 	Vehicles *VehicleService
+	// Requests serves requests.* (#445); nil: modules cannot.
+	Requests *RequestService
 	// Fields serves fields.* (#382); nil: modules cannot.
 	Fields *FieldService
 	// Files is the file store behind form files, page files, files.* and messages with files (#499); nil: modules
@@ -598,9 +600,17 @@ func (r *ModuleRuntime) OnDataChanged(ctx context.Context, e DataChanged) {
 }
 
 // OnCoreEvent queues an event of a built-in module (such as questionnaire.response) for the modules that listen to
-// "bus:<topic>"; the publisher is "core".
+// "bus:<topic>"; the publisher is "core". A module does not hear about what it did itself, and what it caused counts
+// as one more hop.
 func (r *ModuleRuntime) OnCoreEvent(ctx context.Context, topic string, payload map[string]any) {
-	if _, err := r.deliver(ctx, ModuleEventBus+topic, map[string]any{"topic": topic, "payload": payload, "publisher": "core"}, 0, ""); err != nil {
+	by, hops := actingOf(ctx), 0
+	if by.code != "" {
+		if hops = by.hops + 1; hops > ModuleMaxHops {
+			r.Log.Warn("module event dropped: too many hops", "event", topic, "module", by.code, "hops", hops)
+			return
+		}
+	}
+	if _, err := r.deliver(ctx, ModuleEventBus+topic, map[string]any{"topic": topic, "payload": payload, "publisher": "core"}, hops, by.code); err != nil {
 		r.Log.Warn("queueing a core event for modules failed", "topic", topic, "err", err)
 	}
 	if topic == UserActivatedTopic {
@@ -816,13 +826,15 @@ type moduleRun struct {
 	logs    []ModuleLogEntry
 	dropped int
 	calls   int
-	sent    int // messages sent in this run
-	deleted int // msg.delete calls in this run
-	edited  int // msg.edit calls in this run
-	pinned  int // msg.pin and msg.unpin calls in this run
-	admits  int // chat.approve, chat.decline and chat.invite calls in this run
-	tagged  int // members msg.tag_members tagged (or would have) in this run
-	private int // msg.send_premise calls in this run
+	sent    int  // messages sent in this run
+	deleted int  // msg.delete calls in this run
+	edited  int  // msg.edit calls in this run
+	pinned  int  // msg.pin and msg.unpin calls in this run
+	admits  int  // chat.approve, chat.decline and chat.invite calls in this run
+	tagged  int  // members msg.tag_members tagged (or would have) in this run
+	replay  bool // redoes what earlier events of a module test wrote
+	noted   int  // requests.comment and requests.transition calls in this run
+	private int  // msg.send_premise calls in this run
 	// shadowed counts private messages shown to the shadow recipients in this run.
 	shadowed int
 	fetches  int // HTTP requests made in this run

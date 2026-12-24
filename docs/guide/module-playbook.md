@@ -14,6 +14,7 @@ your languages and with your settings, and you change whatever does not fit.
 | [Clean up join and leave notices](#join-cleaner) | `group.message`, deleting messages | Tidy house groups |
 | [A schedule from a public site](#schedule-feed) | a schedule, `http.fetch`, replacing a message | Outage schedules, waste days, any feed that changes |
 | [States from the building's systems](#telemetry) | a webhook, tables, a value for the site | Power inputs, lifts, pumps, meters |
+| [A request when a lift stops](#lift-request) | another module's event, `requests.create` | Lifts, pumps, power: the dispatcher hears first |
 | [Member tags from residency](#member-tags) | `group.message`, member tags | Seeing who is who in a big group |
 | [Let residents into a closed group](#closed-group) | join requests, invite links | A residents-only group |
 | [From registration to the group](resident-group.md) | invites, join requests, member tags in one module | The whole path of a new resident into the group |
@@ -202,6 +203,65 @@ Read module_guide first and show me the plan.
 send changes, and a full state now and then, not every second. To tell residents in the chat when
 the power goes out, add messages to this module or let it `bus.publish` a topic and build a second
 module that listens to it.
+
+## A request when a lift stops {#lift-request}
+
+**Problem.** The building's system already knows that a lift has stopped, yet the dispatcher learns it from a resident's
+call. The request should open itself, once, and note when the lift runs again.
+
+**Ask your agent:**
+
+```text
+Build a Homelander module that opens a request when a
+lift stops.
+- It listens to the telemetry module's event about a
+  changed state.
+- When a lift has been off for longer than N minutes (a
+  setting), open a request in the category "Lifts":
+  "Lift 2 has stopped". One request per lift while it
+  is open.
+- When the lift runs again, add a public comment to that
+  request.
+Read module_guide first and show me the plan.
+```
+
+**The heart of it:**
+
+```js
+export function on_event(e) {
+  const { requests, kv, now, settings } = homelander;
+  if (e.type === "bus:telemetry.state_changed") {
+    const { kind, id, state } = e.data.payload;
+    if (kind !== "lift") return;
+    kv.set("down:" + id, state === "off" ? now() : null);
+    const open = state === "on" && requests.get("lift:" + id);
+    if (open) requests.comment(open.id, "The lift runs again", { public: true });
+  }
+  if (e.type === "schedule:*/5 * * * *") {
+    for (const { key } of kv.list({ prefix: "down:" }).keys) {
+      const id = key.slice(5);
+      if (Date.parse(now()) - Date.parse(kv.get(key)) < settings.minutes * 60000) continue;
+      requests.create({ category: settings.category, title: "Lift " + id + " has stopped", key: "lift:" + id });
+      kv.set(key, null); // filed once per stop, even if people close it early
+    }
+  }
+}
+```
+
+**What makes it work well:**
+
+- **The key keeps it to one.** `key: "lift:2"` returns the open request about that lift instead of a second one, even if
+  the dispatcher merged it into a resident's request.
+- **A pause before filing.** Lifts restart; the setting keeps a two-minute stop from calling the team.
+- **People close it.** The module only comments. To let it close the request itself, add a step to the
+  [process](requests.md#process-editor) with **Module** in **Who** and call `requests.transition`.
+
+**Set it up.** Turn on [Requests](requests.md), create the category with its team, and give the agent its name. The
+proposal shows which categories the module may use. A new module starts in shadow mode: its log says which requests it
+would have opened.
+
+**Watch out.** The telemetry module has to publish its changes with `bus.publish`. If the link to the building's system
+drops, the state is `unknown`, not `off`: file nothing for it.
 
 ## Member tags from residency {#member-tags}
 

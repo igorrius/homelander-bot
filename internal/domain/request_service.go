@@ -69,11 +69,14 @@ func (s *RequestService) event(ctx context.Context, topic string, r Request, ext
 			p[k.key] = *k.v
 		}
 	}
+	if r.AuthorModule != "" {
+		p["module"] = r.AuthorModule
+	}
 	for k, v := range extra {
 		p[k] = v
 	}
-	events := s.Events
-	storage.AfterCommitCtx(ctx, func(ctx context.Context) { events(context.WithoutCancel(ctx), topic, p) })
+	events, by := s.Events, actingOf(ctx)
+	storage.AfterCommitCtx(ctx, func(ctx context.Context) { events(withActing(context.WithoutCancel(ctx), by), topic, p) })
 }
 
 // ---- the catalog ----
@@ -390,6 +393,19 @@ func (s *RequestService) File(ctx context.Context, u User, in NewRequest, a Acto
 	if !staff && !u.Resident() {
 		return Request{}, ErrForbidden
 	}
+	return s.file(ctx, requestFiler{user: u, viewer: v, staff: staff}, in, a)
+}
+
+// requestFiler is who files a request: a person, or a module (which files as staff does, for any place).
+type requestFiler struct {
+	user   User
+	viewer requestViewer
+	staff  bool
+	module string
+}
+
+func (s *RequestService) file(ctx context.Context, by requestFiler, in NewRequest, a Actor) (Request, error) {
+	u, v, staff := by.user, by.viewer, by.staff
 	val := validation{}
 	in.Title = strings.Join(strings.Fields(in.Title), " ")
 	in.Text = strings.TrimSpace(in.Text)
@@ -433,11 +449,15 @@ func (s *RequestService) File(ctx context.Context, u User, in NewRequest, a Acto
 			in.Source = RequestSourcePanel
 		}
 	case RequestSourceCabinet, RequestSourceBot, RequestSourcePanel, RequestSourceDispatcher, RequestSourceMCP:
+	case RequestSourceModule:
+		if by.module == "" {
+			return Request{}, &ValidationError{Fields: map[string]string{"source": "invalid"}}
+		}
 	default:
 		return Request{}, &ValidationError{Fields: map[string]string{"source": "invalid"}}
 	}
 	var r Request
-	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		cat, err := s.R.Requests.Category(ctx, in.CategoryID)
 		if err != nil || cat.Archived || (!staff && !cat.ResidentsMayFile) {
 			return &ValidationError{Fields: map[string]string{"categoryId": "invalid"}}
@@ -465,8 +485,11 @@ func (s *RequestService) File(ctx context.Context, u User, in NewRequest, a Acto
 			return errors.New("requests: process " + cat.Process + ": " + err.Error())
 		}
 		r = Request{Title: in.Title, CategoryID: cat.ID, UrgencyID: urgency, Scope: in.Scope, PlaceText: in.PlaceText,
-			AuthorUserID: &u.ID, Source: in.Source, Process: proc.ID, ProcessVersion: proc.Version, State: proc.Start(), Assignees: []int64{},
+			AuthorModule: by.module, Source: in.Source, Process: proc.ID, ProcessVersion: proc.Version, State: proc.Start(), Assignees: []int64{},
 			CallerName: in.CallerName, CallerPhone: in.CallerPhone, CreatedAt: s.Now(), UpdatedAt: s.Now()}
+		if by.module == "" {
+			r.AuthorUserID = &u.ID
+		}
 		if err := s.place(ctx, v, staff, in, &r); err != nil {
 			return err
 		}
@@ -555,6 +578,8 @@ func (s *RequestService) addEntry(ctx context.Context, u User, r Request, e Requ
 	e.RequestID, e.CreatedAt = r.ID, s.Now()
 	if u.ID != 0 {
 		e.AuthorUserID = &u.ID
+	} else if e.AuthorModule == "" {
+		e.AuthorModule = actingOf(ctx).code
 	}
 	if err := s.R.Requests.AddEntry(ctx, &e); err != nil {
 		return e, err

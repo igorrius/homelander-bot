@@ -114,6 +114,8 @@ export interface ModuleInstallPreview {
   diff?: ModuleDiffLine[]
   /** The permissions it declares for roles, each with how many roles hold it now (a reinstalled module's kept ones). */
   rolePermissions?: ModulePermissionPreview[]
+  /** Ids of the request categories it may open and move requests in. */
+  requests?: string[]
 }
 
 /** A permission a module to install declares for roles; key is short. */
@@ -183,6 +185,8 @@ export interface ModulePermissions {
   actions?: string[]
   /** Additional fields, "code (read)" / "code (write)". */
   fields?: string[]
+  /** Ids of the request categories it may open and move requests in. */
+  requests?: string[]
   /** The module's own permissions for roles, "key" or "key (risk)". */
   rolePermissions?: string[]
 }

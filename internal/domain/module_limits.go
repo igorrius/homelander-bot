@@ -63,6 +63,8 @@ func ModuleLimits() []ModuleLimit {
 		{"msg.send", fmt.Sprintf("text ≤ %d characters; ≤ %d per event, ≤ %d an hour; buttons ≤ %d rows of ≤ %d, a label ≤ %d characters",
 			moduleMsgMaxText, moduleMsgPerRun, moduleMsgPerHour, moduleMsgMaxRows, moduleMsgMaxPerRow, moduleMsgButtonText)},
 		{"msg.send_premise", fmt.Sprintf("≤ %d per event, ≤ %d an hour; in shadow mode the first %d of a run go to the admins", moduleMsgPremisePerRun, moduleMsgPremisePerHour, moduleShadowPerRun)},
+		{"Requests", fmt.Sprintf("requests.create ≤ %d a day; requests.comment and requests.transition ≤ %d per event; ≤ %d categories in the manifest; requests.get returns the last %d public comments",
+			moduleRequestsPerDay, moduleRequestNotes, moduleMaxRequestCats, moduleRequestsComments)},
 		{"stock.premises", fmt.Sprintf("limit 1–%d (default %d); page with offset", moduleStockMax, moduleStockDefault)},
 		{"people.with_permission", fmt.Sprintf("≤ %d people", peopleMax)},
 		{"Files", fmt.Sprintf("photos (JPEG, PNG, WebP) and PDFs ≤ %s each; a files field takes ≤ %d; a module keeps ≤ %d files and ≤ %s; one person has ≤ %d uploads waiting; an upload no form took is deleted after %s; a message takes ≤ %d files, one file and a text ≤ %d characters go as one message (the text is its caption), otherwise the files go first and the text with the buttons after them; files.list ≤ %d at once",

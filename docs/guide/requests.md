@@ -195,6 +195,17 @@ riser), a [project](projects.md) can lead their requests. The Projects module mu
 - Moves into and out of projects are written to the audit log; modules get the
   `request.linked_to_project` and `request.unlinked_from_project` events.
 
+## Requests and modules {#modules}
+
+A [module](build-a-module.md) can open requests itself: a telemetry module opens "Lift 3 has stopped" the moment the
+signal comes, and adds a comment when the lift runs again. The admin approves which categories a module may use when
+installing it. The request's author is then the module, and it goes through the same process, team and deadlines as any
+other. While a request about the same thing is open, the module gets that one instead of filing another.
+
+A module can also take a step by itself, for example close the request when the lift is back, if the
+[process](#process-editor) lets it: the step's **Who** must name **Module**. A module with the right to read requests
+hears about new, moved, assigned, overdue and closed ones. It never sees who filed a request or who works on it.
+
 ## Public and closed parts {#parts}
 
 Everything added to a request is either **public** (the resident and the neighbours who follow it read it) or in

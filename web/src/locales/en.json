@@ -2599,14 +2599,16 @@
           "stock_read": "reads the housing stock (houses, entrances, premise numbers, never who lives where) and learns the premises of whoever presses its buttons",
           "people_read": "reads the names of the people whose roles hold its permissions (no phones or other contacts)",
           "remove": "takes people out of the house's groups (no ban: they can come back by invitation)",
-          "property_read": "reads premises' ownership records (shares, dates, state; the owner only as a card number, never a name)"
+          "property_read": "reads premises' ownership records (shares, dates, state; the owner only as a card number, never a name)",
+          "requests_read": "reads requests (step, place, public comments, never people) and hears when they are filed, moved, assigned, overdue or closed"
         },
         "skipped": "… unchanged lines: {{count}}",
         "fields": "Additional fields",
         "rolePermissions": "Permissions for roles",
         "rolePermissionsHint": "Roles can be given these on the roles page; the module learns which of them the person pressing its buttons holds.",
         "risk": "Sensitive",
-        "rolesHolding": "Roles that already hold it: {{count}}"
+        "rolesHolding": "Roles that already hold it: {{count}}",
+        "requests": "opens and moves requests in the categories"
       },
       "role": {
         "name": "Role: {{name}}",

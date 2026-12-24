@@ -192,6 +192,14 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.vehiclesLookup(ctx, args)
 	case "vehicles.call":
 		return run.vehiclesCall(ctx, args)
+	case "requests.create":
+		return run.requestsCreate(ctx, args)
+	case "requests.comment":
+		return run.requestsComment(ctx, args)
+	case "requests.transition":
+		return run.requestsTransition(ctx, args)
+	case "requests.get":
+		return run.requestsGet(ctx, args)
 	case "fields.list":
 		return run.fieldsList(ctx)
 	case "fields.get":

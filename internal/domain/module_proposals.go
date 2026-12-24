@@ -87,6 +87,7 @@ type ModuleInstallPreview struct {
 	Messages    []string           `json:"messages"`
 	Actions     []string           `json:"actions"`
 	Fields      []string           `json:"fields"`
+	Requests    []string           `json:"requests"`
 	Source      string             `json:"source"`
 	Lines       int                `json:"lines"`
 	Test        *ModuleTestSummary `json:"test"`
@@ -134,7 +135,8 @@ func InstalledModuleProposalKinds(r *ModuleRuntime, tr *i18n.Bundle) map[string]
 				perm := permissionsOf(m)
 				p := ModuleInstallPreview{Code: d.Code, Version: d.Version, Name: m.Name, Description: m.Description,
 					Events: perm.Events, Publishes: perm.Publishes, Webhooks: perm.Webhooks, Own: perm.Own, Read: perm.Read,
-					HTTP: perm.HTTP, Settings: perm.Settings, Messages: perm.Messages, Actions: perm.Actions, Fields: perm.Fields, Source: d.Source,
+					HTTP: perm.HTTP, Settings: perm.Settings, Messages: perm.Messages, Actions: perm.Actions, Fields: perm.Fields,
+					Requests: perm.Requests, Source: d.Source,
 					Lines: strings.Count(d.Source, "\n") + 1, Test: d.Test, Hash: d.Hash}
 				if p.RolePermissions, err = modulePermissionPreview(ctx, r.R, m); err != nil {
 					return nil, "", err

@@ -7,6 +7,7 @@ import { MergeReportView } from './UserMerge'
 import { Link, useParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
 import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type RoleAssignPreview, type RoleDeletePreview, type RoleSavePreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { useRequestCatalog } from '../../api/requests'
 import { usePermissionCatalog } from '../../api/roles'
 import { BackLink } from '../../components/BackLink'
 import { PageHeader } from '../../components/PageHeader'
@@ -138,16 +139,24 @@ function StockPreview({ p }: { p: Proposal }) {
   )
 }
 
+/** Names for the request categories a module may use; an unknown one shows as its id. */
+function useRequestCategoryNames(enabled: boolean) {
+  const catalog = useRequestCatalog(enabled)
+  return (ids: string[] | undefined) => (ids ?? []).map((id) => catalog.data?.categories.find((c) => String(c.id) === id)?.name ?? `#${id}`)
+}
+
 /** What installing a module an agent built would let it do, its code and its last test. */
 function ModuleInstall({ p }: { p: Proposal }) {
   const { t, i18n } = useTranslation()
   const v = p.preview as ModuleInstallPreview | null
+  const categories = useRequestCategoryNames((v?.requests ?? []).length > 0)
   if (!v) return null
   const name = v.name[i18n.language] ?? v.name.en ?? v.name.uk ?? v.code
   const description = v.description?.[i18n.language] ?? v.description?.en ?? v.description?.uk
   const rows: [string, string[]][] = [
     ['listens', v.events], ['writes', v.own], ['reads', v.read], ['publishes', v.publishes],
     ['messages', (v.messages ?? []).map((m) => t(`admin.proposals.module.message.${m}`))], ['http', v.http ?? []], ['settings', v.settings],
+    ...((v.requests ?? []).length > 0 ? [['requests', categories(v.requests)] as [string, string[]]] : []),
     ...((v.actions ?? []).length > 0 ? [['offers', v.actions ?? []] as [string, string[]]] : []),
     ...((v.fields ?? []).length > 0 ? [['fields', v.fields ?? []] as [string, string[]]] : []),
   ]
@@ -237,11 +246,13 @@ function RolePermissions({ perms }: { perms: ModulePermissionPreview[] }) {
 /** What an update may do that the installed version may not. */
 function AddedPermissions({ added }: { added: ModulePermissions }) {
   const { t } = useTranslation()
+  const categories = useRequestCategoryNames((added.requests ?? []).length > 0)
   const rows: [string, string[]][] = [
     ['listens', added.events], ['writes', added.own], ['reads', added.read], ['publishes', added.publishes],
     ['webhooks', added.webhooks], ['messages', (added.messages ?? []).map((m) => t(`admin.proposals.module.message.${m}`))],
     ['http', added.http], ['settings', added.settings], ['offers', added.actions ?? []], ['fields', added.fields ?? []],
     ['rolePermissions', added.rolePermissions ?? []],
+    ['requests', categories(added.requests)],
   ]
   const some = rows.filter(([, l]) => l.length > 0)
   if (some.length === 0) return <Alert color="green" variant="light">{t('admin.proposals.module.noNew')}</Alert>

@@ -36,6 +36,7 @@ const (
 	RequestSourceBot        = "bot"
 	RequestSourcePanel      = "panel"
 	RequestSourceDispatcher = "dispatcher"
+	RequestSourceModule     = "module"
 	RequestSourceMCP        = "mcp"
 )
 
@@ -311,6 +312,12 @@ type RequestRepo interface {
 	AddProcessVersion(ctx context.Context, key string, version int, p Process, at time.Time, by *int64) error
 	// OpenStates counts a process's open requests by version and node.
 	OpenStates(ctx context.Context, key string) ([]ProcessStateCount, error)
+
+	// SetModuleKey keeps a module's own key of what a request is about; OpenByModuleKey finds the open one (a merged
+	// one's main request); CountModuleFiledSince counts what a module filed.
+	SetModuleKey(ctx context.Context, id int64, key string) error
+	OpenByModuleKey(ctx context.Context, module, key string) (Request, error)
+	CountModuleFiledSince(ctx context.Context, module string, t time.Time) (int, error)
 
 	// Deadlines lists the deadline rules; SaveDeadline inserts (ID 0) or updates one.
 	Deadlines(ctx context.Context) ([]RequestDeadline, error)

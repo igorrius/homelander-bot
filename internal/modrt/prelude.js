@@ -84,6 +84,12 @@
       lookup: (plate) => host("vehicles.lookup", [plate]),
       call: (plate, reason, note) => host("vehicles.call", [plate, reason, opt(note)]),
     },
+    requests: {
+      create: (request) => host("requests.create", [request]),
+      comment: (id, text, options) => host("requests.comment", [id, text, opt(options)]),
+      transition: (id, edge, options) => host("requests.transition", [id, edge, opt(options)]),
+      get: (id) => host("requests.get", [id]),
+    },
     stock: {
       houses: () => host("stock.houses", []),
       premise: (id, locale) => host("stock.premise", [id, opt(locale)]),
