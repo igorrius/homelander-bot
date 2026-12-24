@@ -5081,19 +5081,16 @@
     "erased": "Removed at the person's request.",
     "history": "History",
     "publicPart": "What the resident reads",
-    "publicPartHint": "The resident who filed it, the one it was filed for and neighbours who follow it read this part.",
+    "publicPartHint": "Read by who filed it, who it was filed for and neighbours who follow it.",
     "teamPart": "Closed part (team)",
-    "teamPartHint": "Only dispatchers, the category's team and the assignees read it.",
+    "teamPartHint": "Read only by dispatchers, the category's team and the assignees.",
     "teamEmpty": "Nothing in the closed part yet.",
     "publish": "Show to the resident",
     "publishHint": "Move this comment to the public part. It can't be hidden again.",
     "follow": "Follow",
     "unfollow": "Stop following",
     "followers": "Following: {{count}}",
-    "filedBy": "Filed by {{name}}",
-    "filedByModule": "Filed by module {{code}}",
     "filedByRule": "Opened automatically by an event",
-    "filedFor": "For {{name}}",
     "attach": "Attach files",
     "attachHint": "Photos or PDF, up to {{max}}, 10 MB each",
     "assign": "Assignees",
@@ -5132,10 +5129,14 @@
     "comment": {
       "placeholder": "Write a comment…",
       "teamPlaceholder": "A note for the team…",
-      "public": "The resident reads it",
-      "publicHint": "Untick to keep it in the closed part, for the team only.",
+      "publicHint": "The resident and neighbours who follow the request read it.",
       "send": "Send",
-      "sendTeam": "Send to the team"
+      "sendTeam": "Send to the team",
+      "to": "Who you write to",
+      "toTeam": "The team",
+      "toResident": "The resident",
+      "teamHint": "Only the team sees it: dispatchers and assignees.",
+      "sendResident": "Send to the resident"
     },
     "move": {
       "button": "Move",
@@ -5713,6 +5714,12 @@
       "daysOff": "Holidays and other days off",
       "addDay": "Add the date",
       "removeDay": "Remove {{day}}"
+    },
+    "facts": {
+      "place": "Where",
+      "filedBy": "Filed by",
+      "filedFor": "Filed for",
+      "caller": "Who called"
     }
   },
   "signatures": {

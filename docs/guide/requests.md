@@ -153,7 +153,7 @@ teams, the urgency levels, the processes and the deadlines.
 A request's page shows its title, category, number, step, urgency, assignees, place and who filed it, then the
 moves the person may take now (**Accept**, **Mark done**, **Close**, **Reject**…), and for a dispatcher
 **Assignees** and **Move**. Below, the two parts side by side: what the resident reads, and the closed part. The
-comment box sends to the team by default; tick **The resident reads it** to make it public.
+comment box writes to **The team** by default; switch it to **The resident** to write to them.
 
 ## Duplicates {#duplicates}
 

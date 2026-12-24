@@ -1,28 +1,26 @@
 import { Accordion, Alert, Badge, Button, Card, Grid, Group, Loader, Stack, Text, Title } from '@mantine/core'
-import { IconBell, IconBellOff, IconCopy, IconEye, IconHandGrab, IconLink, IconLock, IconPhone } from '@tabler/icons-react'
+import { IconBell, IconBellOff, IconCopy, IconEye, IconHandGrab, IconLink, IconLock } from '@tabler/icons-react'
 import { PageLink } from '../PageLink'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useComment, useFollow, usePublishEntry, useRequest, useTake, type RequestView } from '../../api/requests'
 import { errorText } from '../../lib/errors'
 import { DispatcherTools, EdgeButtons, Votes } from './actions'
 import { CommentBox, RequestFacts, Timeline } from './parts'
 import { ProjectNote } from './ProjectLink'
-import { personName } from '../../lib/requests'
 
-function Who({ v }: { v: RequestView }) {
-  const { t } = useTranslation()
-  const lines: string[] = []
-  if (v.authorModule?.startsWith('rule:')) lines.push(t('requests.filedByRule'))
-  else if (v.authorModule) lines.push(t('requests.filedByModule', { code: v.authorModule }))
-  else if (v.authorUserId) lines.push(t('requests.filedBy', { name: personName(v, v.authorUserId, t) }))
-  if (v.onBehalfUserId) lines.push(t('requests.filedFor', { name: [personName(v, v.onBehalfUserId, t), v.onBehalfPhone].filter(Boolean).join(' · ') }))
+/** One of the two parts, a card of its own: the cards stand side by side at one height, whatever the hints' length. */
+function Part({ icon, title, hint, children }: { icon: ReactNode; title: string; hint: string; children: ReactNode }) {
   return (
-    <Stack gap={2}>
-      {lines.map((l) => <Text key={l} size="sm">{l}</Text>)}
-      {(v.callerName || v.callerPhone) && (
-        <Group gap={6}><IconPhone size={14} /><Text size="sm">{[v.callerName, v.callerPhone].filter(Boolean).join(' · ')}</Text></Group>
-      )}
-    </Stack>
+    <Card withBorder h="100%">
+      <Stack gap="sm">
+        <div>
+          <Group gap={6} wrap="nowrap">{icon}<Title order={3} size="h5">{title}</Title></Group>
+          <Text size="xs" c="dimmed">{hint}</Text>
+        </div>
+        {children}
+      </Stack>
+    </Card>
   )
 }
 
@@ -82,10 +80,8 @@ export function RequestDetail({ id }: { id: number }) {
   const send = (c: { text: string; public: boolean; fileIds: number[] }, done: () => void) => comment.mutate(c, { onSuccess: done })
   const head = (
     <Card withBorder>
-      <Stack gap="sm">
-        <Title order={2} size="h3">{v.title}</Title>
+      <Stack gap="md">
         <RequestFacts v={v} isPublicView={!team} />
-        {team && <Who v={v} />}
         <Group gap="xs" justify="space-between">
           <Group gap="xs">
             {v.canTake && (
@@ -127,20 +123,16 @@ export function RequestDetail({ id }: { id: number }) {
       {head}
       <Grid gap="md">
         <Grid.Col span={{ base: 12, md: 6 }}>
-          <Stack gap="xs">
-            <Group gap={6}><IconEye size={16} /><Title order={3} size="h5">{t('requests.publicPart')}</Title></Group>
-            <Text size="xs" c="dimmed">{t('requests.publicPartHint')}</Text>
+          <Part icon={<IconEye size={16} />} title={t('requests.publicPart')} hint={t('requests.publicPartHint')}>
             <Timeline v={v} isPublicView={false} filter={(e) => e.public} />
-          </Stack>
+          </Part>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
-          <Stack gap="xs">
-            <Group gap={6}><IconLock size={16} /><Title order={3} size="h5">{t('requests.teamPart')}</Title></Group>
-            <Text size="xs" c="dimmed">{t('requests.teamPartHint')}</Text>
+          <Part icon={<IconLock size={16} />} title={t('requests.teamPart')} hint={t('requests.teamPartHint')}>
             <Timeline v={v} isPublicView={false} filter={(e) => !e.public} empty={t('requests.teamEmpty')}
               onPublish={(entry) => publish.mutate(entry)} />
             {publish.error && <Alert color="red">{errorText(t, publish.error)}</Alert>}
-          </Stack>
+          </Part>
         </Grid.Col>
       </Grid>
       {v.canComment && <CommentBox team pending={comment.isPending} error={comment.error} onSend={send} />}
