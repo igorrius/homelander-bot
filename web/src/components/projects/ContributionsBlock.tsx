@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Modal, NumberInput, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Text, Textarea, TextInput, Timeline, Title } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Text, Textarea, TextInput, Timeline, Title } from '@mantine/core'
 import { IconCheck, IconDownload, IconHistory, IconPencil, IconPlus, IconX } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
 import { useState } from 'react'
@@ -14,6 +14,7 @@ import { premisePlace } from '../../lib/premises'
 import { today, useDays } from '../../lib/projects'
 import { ReasonModal } from '../../pages/admin/property/ReasonModal'
 import { DayInput } from '../DayInput'
+import { DecimalInput } from '../DecimalInput'
 import { EmptyState } from '../EmptyState'
 import { PremisePicker } from '../PremisePicker'
 import { CollectedBar, ContributionStateBadge, MoneyLines } from '../ProjectParts'
@@ -69,8 +70,8 @@ function RecordModal({ p, editing, onClose }: { p: Project; editing?: Contributi
             data={p.stages.map((s, i) => ({ value: String(s.id), label: `${i + 1}. ${s.title}` }))} />
         )}
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-          <NumberInput label={t('cabinet.contribute.amount', { currency: currencySign(p.currency, i18n.language) })} value={amount} min={0} decimalScale={2} thousandSeparator=" "
-            onChange={(v) => setAmount(typeof v === 'number' ? v : '')} error={fields.amount} required />
+          <DecimalInput label={t('cabinet.contribute.amount', { currency: currencySign(p.currency, i18n.language) })} value={amount}
+            onChange={setAmount} error={fields.amount} required />
           <Select label={t('cabinet.contribute.way')} value={way} allowDeselect={false} onChange={(v) => setWay((v ?? 'cash') as PayWayKind)}
             data={payWayKinds.map((k) => ({ value: k, label: t(`projects.pay.${k}`) }))} error={fields.way} />
         </SimpleGrid>

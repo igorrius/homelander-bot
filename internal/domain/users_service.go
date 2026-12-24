@@ -64,6 +64,8 @@ type Repos struct {
 	Contributions ContributionRepo
 	// Expenses are the projects module's expenses and files.
 	Expenses ExpenseRepo
+	// Estimates are the projects module's estimates.
+	Estimates EstimateRepo
 	// Privacy holds the personal data rules, the consent texts and the consent log.
 	Privacy PrivacyRepo
 	// ReportCards are the report cards the bot posted in chats.

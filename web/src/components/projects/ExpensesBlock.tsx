@@ -1,9 +1,9 @@
-import { ActionIcon, Alert, Button, Card, Checkbox, Group, Modal, NumberInput, Select, SimpleGrid, Skeleton, Stack, Switch, Text, Textarea, TextInput, Timeline, Title, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Button, Card, Checkbox, Group, Modal, Select, Skeleton, Stack, Switch, Text, Textarea, TextInput, Timeline, Title, Tooltip } from '@mantine/core'
 import { IconDownload, IconHistory, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  csvUrl, maxExpenseFiles, useDeleteExpense, useExpenseHistory, useExpenses, useProjectsPlace, useSaveExpense, useUpdateProject,
+  csvUrl, maxExpenseFiles, useDeleteExpense, useExpenseHistory, useEstimate, useExpenses, useProjectsPlace, useSaveExpense, useUpdateProject,
   type Expense, type Project,
 } from '../../api/projects'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -11,6 +11,8 @@ import { currencySign, formatMoney, fromMinor, toMinor } from '../../lib/money'
 import { today, useDays } from '../../lib/projects'
 import { ReasonModal } from '../../pages/admin/property/ReasonModal'
 import { DayInput } from '../DayInput'
+import { DecimalInput } from '../DecimalInput'
+import { FieldRow } from '../FieldRow'
 import { filesOk, useFileError } from '../../lib/projectFiles'
 import { FileList, FilePicker } from './ProjectFiles'
 
@@ -20,12 +22,29 @@ function stageName(p: Project, stageId: number): string {
   return i < 0 ? '' : `${i + 1}. ${p.stages[i].title}`
 }
 
+/** The estimate line of an expense in words, for the team while the project keeps an estimate. */
+function useLineName(p: Project): (lineId?: number) => string {
+  const { t } = useTranslation()
+  const estimate = useEstimate(p.id, p.can.seeEstimate)
+  if (!estimate.data?.full) return () => ''
+  const lines = estimate.data.lines
+  return (lineId) => {
+    const line = lines.find((l) => l.id === lineId)
+    return line ? t('projects.estimate.line', { what: line.what }) : t('projects.estimate.outside')
+  }
+}
+
 /** Add an expense, or correct one with a reason: stage, what, amount, day, receipts (up to five). */
 function ExpenseModal({ p, editing, onClose }: { p: Project; editing?: Expense; onClose(): void }) {
   const { t, i18n } = useTranslation()
   const save = useSaveExpense(p.id)
   const stageDefault = editing?.stageId ?? p.openCollection?.stageId ?? [...p.stages].reverse().find((s) => s.status !== 'done' && s.status !== 'cancelled')?.id ?? p.stages.at(-1)?.id
   const [stage, setStage] = useState<string | null>(stageDefault ? String(stageDefault) : null)
+  const estimate = useEstimate(p.id, p.can.estimate)
+  const [line, setLine] = useState<string | null>(editing?.estimateLineId ? String(editing.estimateLineId) : null)
+  const lines = (estimate.data?.lines ?? []).filter((l) => p.stages.length === 0 || String(l.stageId) === stage)
+  // A line deleted since, or of another stage, is no line: the expense is outside the estimate.
+  const lineValue = lines.some((l) => String(l.id) === line) ? line : null
   const [what, setWhat] = useState(editing?.what ?? '')
   const [amount, setAmount] = useState<number | ''>(editing ? fromMinor(editing.amount) : '')
   const [day, setDay] = useState(editing?.day ?? today())
@@ -39,6 +58,7 @@ function ExpenseModal({ p, editing, onClose }: { p: Project; editing?: Expense; 
   const submit = () => save.mutate({
     eid: editing?.id ?? null,
     input: { stageId: stage && p.stages.length > 0 ? Number(stage) : undefined, what, amount: amount === '' ? 0 : toMinor(amount), day, files,
+      estimateLineId: estimate.data ? Number(lineValue ?? 0) : undefined,
       removeFiles: remove, reason: editing ? reason : undefined },
   }, { onSuccess: onClose })
   return (
@@ -50,11 +70,16 @@ function ExpenseModal({ p, editing, onClose }: { p: Project; editing?: Expense; 
           <Select label={t('manage.expenses.stage')} value={stage} onChange={setStage} allowDeselect={false} error={fields.stageId}
             data={p.stages.map((s, i) => ({ value: String(s.id), label: `${i + 1}. ${s.title}` }))} />
         )}
-        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-          <NumberInput label={t('manage.expenses.amount', { currency: currencySign(p.currency, i18n.language) })} value={amount} min={0} decimalScale={2}
-            thousandSeparator=" " onChange={(v) => setAmount(typeof v === 'number' ? v : '')} error={fields.amount} required />
+        {p.can.estimate && (
+          <Select label={t('manage.expenses.line')} description={t('manage.expenses.lineHint')} placeholder={t('projects.estimate.outside')} clearable
+            searchable value={lineValue} onChange={setLine} error={fields.estimateLineId} disabled={!estimate.data}
+            data={lines.map((l) => ({ value: String(l.id), label: l.what }))} data-testid="expense-line" />
+        )}
+        <FieldRow>
+          <DecimalInput label={t('manage.expenses.amount', { currency: currencySign(p.currency, i18n.language) })} value={amount}
+            onChange={setAmount} error={fields.amount} required />
           <DayInput label={t('manage.expenses.day')} value={day} onChange={setDay} error={fields.day} />
-        </SimpleGrid>
+        </FieldRow>
         {editing && editing.files.length > 0 && (
           <Stack gap={4}>
             <Text size="sm" fw={500}>{t('manage.expenses.files')}</Text>
@@ -87,6 +112,7 @@ function ExpenseHistoryModal({ p, eid, onClose }: { p: Project; eid: number; onC
   const { t, i18n } = useTranslation()
   const { day } = useDays()
   const history = useExpenseHistory(p.id, eid)
+  const lineName = useLineName(p)
   const when = (s: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s))
   return (
     <Modal opened onClose={onClose} title={t('manage.expenses.history')} centered size="lg">
@@ -95,7 +121,7 @@ function ExpenseHistoryModal({ p, eid, onClose }: { p: Project; eid: number; onC
           {history.data.history.map((e, i) => (
             <Timeline.Item key={i} color={actionColors[e.action]} title={<Text size="sm" fw={600}>{t(`manage.expenses.action.${e.action}`)}</Text>}>
               <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
-                {[e.what, formatMoney(e.amount, p.currency, i18n.language), day(e.day), stageName(p, e.stageId)].filter(Boolean).join(' · ')}
+                {[e.what, formatMoney(e.amount, p.currency, i18n.language), day(e.day), stageName(p, e.stageId), lineName(e.estimateLineId)].filter(Boolean).join(' · ')}
               </Text>
               <Text size="xs" c="dimmed">{t('manage.expenses.fileCount', { count: e.fileIds.length })}</Text>
               {e.reason && <Text size="xs">{t('projects.money.reason', { reason: e.reason })}</Text>}
@@ -109,7 +135,7 @@ function ExpenseHistoryModal({ p, eid, onClose }: { p: Project; eid: number; onC
 }
 
 /** One expense line: what, amount, stage and day, receipts; the team's actions when given. */
-function ExpenseRow({ p, e, onEdit, onDelete, onHistory }: { p: Project; e: Expense; onEdit?(): void; onDelete?(): void; onHistory?(): void }) {
+function ExpenseRow({ p, e, line, onEdit, onDelete, onHistory }: { p: Project; e: Expense; line?: string; onEdit?(): void; onDelete?(): void; onHistory?(): void }) {
   const { t, i18n } = useTranslation()
   const { day } = useDays()
   const deleted = e.state === 'deleted'
@@ -120,7 +146,7 @@ function ExpenseRow({ p, e, onEdit, onDelete, onHistory }: { p: Project; e: Expe
           <Stack gap={2} style={{ minWidth: 0 }}>
             <Text fw={500} td={deleted ? 'line-through' : undefined} style={{ overflowWrap: 'anywhere' }}>{e.what}</Text>
             <Text size="xs" c="dimmed">
-              {[stageName(p, e.stageId), day(e.day), e.createdBy ? t('manage.expenses.recordedBy', { name: e.createdBy }) : ''].filter(Boolean).join(' · ')}
+              {[stageName(p, e.stageId), day(e.day), e.createdBy ? t('manage.expenses.recordedBy', { name: e.createdBy }) : '', deleted ? '' : line].filter(Boolean).join(' · ')}
             </Text>
           </Stack>
           <Text fw={700} style={{ flex: 'none' }} td={deleted ? 'line-through' : undefined}>{formatMoney(e.amount, p.currency, i18n.language)}</Text>
@@ -189,6 +215,7 @@ function ExpensesList({ p }: { p: Project }) {
   const [deleting, setDeleting] = useState<Expense | null>(null)
   const [history, setHistory] = useState<number | null>(null)
   const can = p.can.expenses
+  const lineName = useLineName(p)
   return (
     <>
       {can && (
@@ -199,7 +226,7 @@ function ExpensesList({ p }: { p: Project }) {
       {list.isPending ? <Skeleton h={60} /> : list.isError ? <Alert color="red">{errorText(t, list.error)}</Alert>
         : list.data.items.length === 0 ? <Text size="sm" c="dimmed">{t('projects.expenses.none')}</Text>
         : list.data.items.map((e) => (
-          <ExpenseRow key={e.id} p={p} e={e} onEdit={can ? () => setEditing(e) : undefined} onDelete={can ? () => setDeleting(e) : undefined}
+          <ExpenseRow key={e.id} p={p} e={e} line={lineName(e.estimateLineId)} onEdit={can ? () => setEditing(e) : undefined} onDelete={can ? () => setDeleting(e) : undefined}
             onHistory={list.data.full ? () => setHistory(e.id) : undefined} />
         ))}
       {editing && <ExpenseModal p={p} editing={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}

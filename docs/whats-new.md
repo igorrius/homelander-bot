@@ -6,9 +6,16 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
-## 1.56: an update screen instead of errors {#v1-56}
+## 1.57: general meetings, an update screen {#v1-57}
+
+*DATE_EN*
+
+MEETINGS_EN
 
 ### An update no longer shows errors
+
+![An open page while the system is being updated](/screenshots/en/admin-update-screen-light.webp){.shot .light-only}
+![An open page while the system is being updated](/screenshots/en/admin-update-screen-dark.webp){.shot .dark-only}
 
 **What it is for.** While a new version is being installed, the system is away for some seconds. An open page used to say
 "Something went wrong". Now it is covered by **The system is being updated** and continues by itself once the system is
@@ -16,6 +23,46 @@ back.
 
 **How to turn it on.** Nothing to do. The page loads the new version by itself; if you were typing something, it stays
 as it is and only fetches fresh data.
+
+## 1.56: an estimate for projects, plan against fact {#v1-56}
+
+*December 24, 2026*
+
+![A project's estimate: plan and fact line by line](/screenshots/en/admin-project-estimate-light.webp){.shot .light-only}
+![A project's estimate: plan and fact line by line](/screenshots/en/admin-project-estimate-dark.webp){.shot .dark-only}
+
+**What it is for.** Before collecting money, write down what the project will buy and pay for, and what each thing should
+cost. Then see next to it what was really spent: which line went over the plan, what is left and what nobody planned.
+
+**How to turn it on.** The estimate is off until a project needs it. Open the project's management and switch on
+**Keep an estimate** in the **Estimate** block. Add lines: what, how many, the price for one; the sum is counted for you.
+A project with stages has a plan for each stage.
+
+**Plan and fact.** When you record an expense, choose the line it pays for. You don't have to: the rest is shown as
+**Outside the estimate**. The fact comes from the project's expenses, so switch those on too.
+
+**The target counts itself.** Switch on **Target from the estimate** in a stage, and the amount to collect always equals
+its estimate.
+
+### What residents see
+
+![The estimate in the cabinet on a phone](/screenshots/en/cabinet-project-estimate-light.webp){.shot .phone .light-only}
+![The estimate in the cabinet on a phone](/screenshots/en/cabinet-project-estimate-dark.webp){.shot .phone .dark-only}
+
+Nothing, until the team switches on **Show the estimate to residents**. Then neighbours see the lines with plan and fact in
+the cabinet. Contractors' files, the history of changes and the Excel file stay with the team and the admins.
+
+### A bill sorted by an AI agent
+
+Give an agent connected over [MCP](mcp.md) a contractor's quote, and it makes the estimate. Give it a bill, and it
+records each row as an expense on the right line, with the bill attached. Check the result in the project, as you would
+after a person.
+
+**Good to know.** The agent needs the **Settings** permission. Agents that already have it can now read and change
+projects' estimates and expense lines too, but never see receipts or who recorded an expense. If one should not, take the
+permission away.
+
+More: [Estimate](guide/projects.md#estimate).
 
 ## 1.55: deadlines and automatic requests, signing with a key file {#v1-55}
 

@@ -70,6 +70,11 @@ var toolScopes = map[string]string{
 	// Requests carry residents' own words: moving them into projects (#459) needs the personal scope.
 	"requests_project_list": domain.ScopePersonal, "requests_project_link": domain.ScopePersonal,
 	"requests_project_unlink": domain.ScopePersonal, "requests_project_create": domain.ScopePersonal,
+	// Projects' estimates and expenses (#460): the lines are only for the team, so even reading
+	// them needs a scope an admin ticks.
+	"project_list": domain.ScopeRead, "project_estimate_get": domain.ScopeSettings,
+	"project_estimate_save": domain.ScopeSettings, "project_expense_save": domain.ScopeSettings,
+	"project_expense_delete": domain.ScopeSettings,
 	// Merging duplicate accounts (#497) names people by phone: personal.
 	"person_merge": domain.ScopePersonal,
 
@@ -88,7 +93,7 @@ var scopeWords = map[string]string{
 	domain.ScopeData:     "change the data space",
 	domain.ScopePages:    "write page, news and questionnaire drafts",
 	domain.ScopeStock:    "change the housing stock",
-	domain.ScopeSettings: "change the community's settings",
+	domain.ScopeSettings: "change the community's settings and its projects' estimates and expenses",
 	domain.ScopeModules:  "build modules",
 	domain.ScopeRoles:    "see and change roles",
 }

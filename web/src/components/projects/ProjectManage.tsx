@@ -4,17 +4,20 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   isFinished, maxPayWays, payWayKinds, projectStatuses, useAddStage, useDeleteStage, useProjectOptions, useSetCover,
-  useUpdateProject, useUpdateStage, type PayWay, type PayWayKind, type Project, type ProjectInput, type ProjectScope, type ProjectStage,
+  useEstimate, useUpdateProject, useUpdateStage, type PayWay, type PayWayKind, type Project, type ProjectInput, type ProjectScope, type ProjectStage,
   type ProjectStatus, type SuggestMode,
 } from '../../api/projects'
 import { premiseTypes, type PremiseType } from '../../api/types'
 import { ConfirmButton } from '../ConfirmButton'
 import { DayInput } from '../DayInput'
+import { DecimalInput } from '../DecimalInput'
+import { FieldRow } from '../FieldRow'
 import { ProjectStatusBadge } from '../ProjectParts'
 import { useApiErrors } from '../../lib/errors'
 import { currencySign, formatMoney, fromMinor, toMinor } from '../../lib/money'
 import { ContributionsBlock } from './ContributionsBlock'
 import { ExpensesBlock } from './ExpensesBlock'
+import { EstimateBlock } from './EstimateBlock'
 import { ClosingView, CloseStageModal } from './StageClosing'
 import { FinishHint } from './FinishHint'
 import { StatusMessageBlock } from './StatusMessageBlock'
@@ -193,20 +196,41 @@ function ScopeBlock({ p }: { p: Project }) {
   )
 }
 
+/** The target of a collection as its form edits it: typed, or following the estimate (then the estimate's total). */
+function useTarget(p: Project, stageId: number | null, target: number | null | undefined, follows: boolean) {
+  const [typed, setTyped] = useState<number | ''>(fromMinor(target))
+  const [follow, setFollow] = useState(follows)
+  const estimate = useEstimate(p.id, p.can.seeEstimate)
+  const plan = (estimate.data?.lines ?? []).filter((l) => stageId === null || l.stageId === stageId).reduce((n, l) => n + l.sum, 0)
+  return {
+    canFollow: p.estimateOn, follow, value: follow ? fromMinor(plan) : typed, setTyped,
+    // Switched off, the target starts from the number it had.
+    setFollow: (on: boolean) => {
+      if (!on && plan > 0) setTyped(fromMinor(plan))
+      setFollow(on)
+    },
+    input: { ...(follow ? {} : { target: typed === '' ? 0 : toMinor(typed) }), ...(p.estimateOn ? { targetFromEstimate: follow } : {}) },
+  }
+}
+
 /** Target, open / closed and the suggested amount: of the project (no stages) or of a stage. */
-function CollectionFields({ target, open, suggest, onTarget, onOpen, onSuggest, currency, errors }: {
-  target: number | ''; open: boolean; suggest: SuggestMode; currency: string
-  onTarget(v: number | ''): void; onOpen(v: boolean): void; onSuggest(v: SuggestMode): void; errors: Record<string, string>
+function CollectionFields({ target, open, suggest, onOpen, onSuggest, currency, errors }: {
+  target: ReturnType<typeof useTarget>; open: boolean; suggest: SuggestMode; currency: string
+  onOpen(v: boolean): void; onSuggest(v: SuggestMode): void; errors: Record<string, string>
 }) {
   const { t, i18n } = useTranslation()
   return (
     <>
-      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-        <NumberInput label={t('manage.money.target', { currency: currencySign(currency, i18n.language) })} value={target} min={0} decimalScale={2} thousandSeparator=" "
-          onChange={(v) => onTarget(typeof v === 'number' ? v : '')} error={errors.target} />
+      {target.canFollow && (
+        <Switch label={t('manage.money.fromEstimate')} description={t('manage.money.fromEstimateHint')} checked={target.follow}
+          onChange={(e) => target.setFollow(e.currentTarget.checked)} error={errors.targetFromEstimate} data-testid="target-from-estimate" />
+      )}
+      <FieldRow>
+        <DecimalInput disabled={target.follow} label={t('manage.money.target', { currency: currencySign(currency, i18n.language) })} value={target.value}
+          onChange={target.setTyped} error={errors.target} />
         <Select label={t('manage.money.suggest')} value={suggest} allowDeselect={false} onChange={(v) => onSuggest((v ?? 'none') as SuggestMode)}
           data={(['none', 'equal', 'area'] as const).map((m) => ({ value: m, label: t(`manage.money.suggestMode.${m}`) }))} error={errors.suggest} />
-      </SimpleGrid>
+      </FieldRow>
       <Switch label={t('manage.money.open')} description={t('manage.money.openHint')} checked={open}
         onChange={(e) => onOpen(e.currentTarget.checked)} error={errors.collectionOpen} />
     </>
@@ -249,14 +273,14 @@ function MoneyFields({ p }: { p: Project }) {
   const { t } = useTranslation()
   const patch = usePatch(p)
   const c = p.collection
-  const [target, setTarget] = useState<number | ''>(fromMinor(c?.target))
+  const target = useTarget(p, null, c?.target, c?.targetFromEstimate ?? false)
   const [open, setOpen] = useState(c?.open ?? false)
   const [suggest, setSuggest] = useState<SuggestMode>(c?.suggest ?? 'none')
   const [ways, setWays] = useState<PayWay[]>(p.payWays)
   const [contributors, setContributors] = useState(p.showContributors)
   const save = () => {
     const input: ProjectInput = { payWays: ways, showContributors: contributors }
-    if (c) input.collection = { target: target === '' ? 0 : toMinor(target), collectionOpen: open, suggest }
+    if (c) input.collection = { ...target.input, collectionOpen: open, suggest }
     patch.save(input)
   }
   const collectionErrors = Object.fromEntries(Object.entries(patch.fields).filter(([k]) => !k.startsWith('payWays')))
@@ -264,7 +288,7 @@ function MoneyFields({ p }: { p: Project }) {
     <>
       <Text size="sm" c="dimmed">{t(c ? 'manage.money.hintNoStages' : 'manage.money.hintStages')}</Text>
       {c && (
-        <CollectionFields target={target} open={open} suggest={suggest} currency={p.currency} onTarget={setTarget} onOpen={setOpen}
+        <CollectionFields target={target} open={open} suggest={suggest} currency={p.currency} onOpen={setOpen}
           onSuggest={setSuggest} errors={collectionErrors} />
       )}
       <Switch label={t('manage.residents.contributors')} description={t('manage.residents.contributorsHint')} checked={contributors}
@@ -309,12 +333,12 @@ function StageEditModal({ p, stage, onClose }: { p: Project; stage: ProjectStage
   const update = useUpdateStage(p.id)
   const isNew = stage === 'new'
   const [title, setTitle] = useState(isNew ? '' : stage.title)
-  const [target, setTarget] = useState<number | ''>(isNew ? '' : fromMinor(stage.target))
+  const target = useTarget(p, isNew ? 0 : stage.id, isNew ? null : stage.target, !isNew && (stage.targetFromEstimate ?? false))
   const [open, setOpen] = useState(isNew ? false : stage.collectionOpen ?? false)
   const [suggest, setSuggest] = useState<SuggestMode>(isNew ? 'none' : stage.suggest ?? 'none')
   const { message, fields } = useApiErrors(add.error ?? update.error)
   const save = () => {
-    const input = p.collectionOn ? { title, target: target === '' ? 0 : toMinor(target), collectionOpen: open, suggest } : { title }
+    const input = p.collectionOn ? { title, ...target.input, collectionOpen: open, suggest } : { title }
     const done = { onSuccess: onClose }
     if (isNew) add.mutate(input, done)
     else update.mutate({ stageId: stage.id, input }, done)
@@ -326,7 +350,7 @@ function StageEditModal({ p, stage, onClose }: { p: Project; stage: ProjectStage
         <TextInput label={t('manage.stages.name')} value={title} onChange={(e) => setTitle(e.currentTarget.value)} required maxLength={120}
           error={fields.title} data-autofocus />
         {p.collectionOn && (
-          <CollectionFields target={target} open={open} suggest={suggest} currency={p.currency} onTarget={setTarget} onOpen={setOpen}
+          <CollectionFields target={target} open={open} suggest={suggest} currency={p.currency} onOpen={setOpen}
             onSuggest={setSuggest} errors={fields} />
         )}
         {(message || fields.stages || fields.collection) && <Alert color="red">{message ?? fields.stages ?? fields.collection}</Alert>}
@@ -446,6 +470,7 @@ export function ProjectManageBlocks({ p }: { p: Project }) {
       {p.can.edit && <StatusBlock p={p} />}
       {p.can.edit && <StatusMessageBlock p={p} />}
       {p.can.seeMoney && <ContributionsBlock p={p} />}
+      {(p.can.edit || p.can.seeEstimate) && <EstimateBlock p={p} />}
       {(p.can.edit || p.can.expenses || (p.expensesOn && p.can.export)) && <ExpensesBlock p={p} />}
       {p.can.edit && <AboutBlock p={p} />}
       {(p.can.edit || p.can.stageStatus) && <StagesBlock p={p} />}

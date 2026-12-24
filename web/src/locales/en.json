@@ -3432,6 +3432,7 @@
     "project_has_contributions": "The project has confirmed contributions: cancel it instead of deleting.",
     "collection_off": "The project does not collect money from residents now.",
     "expenses_off": "The project does not keep expenses now.",
+    "estimate_off": "The project does not keep an estimate now.",
     "expense_deleted": "This expense was deleted: it cannot be changed.",
     "project_has_expenses": "The project has expenses: cancel it instead of deleting.",
     "consent_required": "We need your consent to process your data.",
@@ -3505,6 +3506,10 @@
     "from_stages": "The project has stages: progress comes from them",
     "off": "The project does not collect money: switch the collection on first",
     "has_expenses": "The stage has expenses: it cannot be deleted",
+    "has_estimate": "The stage has estimate lines: delete them or move them to another stage first",
+    "line_has_expenses": "This line already has expenses: its stage cannot change",
+    "total_too_large": "The estimate’s total is too large",
+    "estimate_off": "The project does not keep an estimate now",
     "outdated": "The text changed — please read it again",
     "no_chats": "No accepted chat or topic has these labels",
     "disabled": "This language is turned off",
@@ -3861,6 +3866,11 @@
         "updated": "Expense changed",
         "deleted": "Expense deleted"
       },
+      "estimate": {
+        "line_created": "Estimate line added",
+        "line_updated": "Estimate line changed",
+        "line_deleted": "Estimate line deleted"
+      },
       "entrance": {
         "updated": "Entrance changed",
         "deleted": "Entrance deleted"
@@ -3980,7 +3990,7 @@
       "data": "Change site data and upload images",
       "pages": "Write drafts of site pages, text pages, news posts and advanced polls",
       "stock": "Set up houses, entrances and premises (deleting needs an admin's approval)",
-      "settings": "Change the community's settings: the site's name and texts, residency statuses, modules and their settings, labels and chats (turning a module off, deleting a label or leaving a chat needs an admin's approval)",
+      "settings": "Change the community's settings: the site's name and texts, residency statuses, modules and their settings, labels and chats, projects' estimates and expenses (turning a module off, deleting a label or leaving a chat needs an admin's approval)",
       "modules": "Build modules: write, test and propose small programs that react to events and keep their own data (only an admin installs them)",
       "roles": "See and change roles; giving roles and wider rights wait for an administrator",
       "personal": "See personal data unmasked: phone numbers in the data space. Without it the agent sees them masked (+38•••••••67)"
@@ -4458,6 +4468,21 @@
       "stageSpent": "spent {{amount}}",
       "none": "No expenses yet."
     },
+    "estimate": {
+      "title": "Estimate",
+      "none": "The estimate has no lines yet.",
+      "planned": "Planned {{plan}}",
+      "spentOf": "Spent {{spent}} of the planned {{plan}}",
+      "left": "{{amount}} left",
+      "over": "Over by {{amount}}",
+      "progress": "Spent of the planned",
+      "qty": "Quantity",
+      "price": "Price",
+      "plan": "Plan",
+      "fact": "Fact",
+      "outside": "Outside the estimate",
+      "line": "estimate: {{what}}"
+    },
     "closing": {
       "by": "Closed: {{by}}"
     },
@@ -4528,6 +4553,8 @@
       "hintNoStages": "The collection of the project and the ways to pay.",
       "hintStages": "The project has stages: each stage has its own collection. The ways to pay are shared.",
       "target": "Target, {{currency}}",
+      "fromEstimate": "Target from the estimate",
+      "fromEstimateHint": "The target is always the estimate’s total and changes with it. Switch it off to type your own.",
       "suggest": "Suggested amount per premise",
       "suggestMode": {
         "none": "None",
@@ -4649,6 +4676,8 @@
       "what": "What",
       "whatHint": "Battery 200 Ah, cable 30 m…",
       "stage": "Stage",
+      "line": "Estimate line",
+      "lineHint": "Optional. Without a line the expense counts as outside the estimate.",
       "amount": "Amount, {{currency}}",
       "day": "Date",
       "files": "Receipts",
@@ -4669,6 +4698,32 @@
       "deleteTitle": "Delete the expense",
       "deleteHint": "It stops counting as spent. The line and its receipts stay in the team’s history with your reason.",
       "filesPrivacy": "Before adding a receipt or photo, cover other people’s names, phones and card numbers on it."
+    },
+    "estimate": {
+      "hint": "What is planned to do and buy, and what it should cost.",
+      "hintFact": "What is planned to do and buy, and what it should cost. The fact is counted from the project’s expenses.",
+      "switch": "Keep an estimate",
+      "switchHint": "Off: there is no estimate anywhere. Switch it on to compare the plan with the expenses.",
+      "switchHintOn": "Switching it off hides the estimate; its lines stay and come back when it is on again.",
+      "show": "Show the estimate to residents",
+      "showHint": "Residents see the lines, plan and fact in the cabinet. Off: only the team and admins see the estimate. Residents never see contractors’ files.",
+      "add": "Add line",
+      "addTitle": "New estimate line",
+      "editTitle": "Change the estimate line",
+      "unit": "Unit",
+      "units": "pcs,m,m²,m³,kg,h,service",
+      "price": "Price, {{currency}}",
+      "sum": "The sum is counted for you",
+      "addFile": "Add file",
+      "history": "History",
+      "action": {
+        "created": "Added",
+        "updated": "Changed",
+        "deleted": "Deleted"
+      },
+      "deleteTitle": "Delete the estimate line",
+      "deleteText": "Delete “{{what}}” from the estimate? The line stays in the history.",
+      "deleteSpent": "Delete “{{what}}” from the estimate? Its expenses stay and count as outside the estimate."
     },
     "closing": {
       "title": "Close the stage “{{name}}”",
