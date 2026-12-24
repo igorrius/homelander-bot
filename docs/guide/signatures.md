@@ -48,6 +48,9 @@ and the signer uploads the separate `.p7s` instead.
 
 ## Signing with a key file {#key-file}
 
+![The opened key on the document's page](/screenshots/en/cabinet-sign-key-light.webp){.shot .phone .light-only}
+![The opened key on the document's page](/screenshots/en/cabinet-sign-key-dark.webp){.shot .phone .dark-only}
+
 Someone whose key is a file (`.jks`, `.pfx`, `.p12`, `.pk8`, `.zs2`, `Key-6.dat`), as banks, the tax service and other
 providers give it, chooses **Key file** on the document's page, picks the file, enters its password and presses
 **Open the key**. The page shows whose certificate it is, the provider and until when it is valid; **Sign the

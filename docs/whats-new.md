@@ -6,6 +6,63 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.55: deadlines and automatic requests, signing with a key file {#v1-55}
+
+*December 24, 2026*
+
+### Deadlines for requests
+
+![The requests board shows how much time is left](/screenshots/en/admin-requests-light.webp){.shot .light-only}
+![The requests board shows how much time is left](/screenshots/en/admin-requests-dark.webp){.shot .dark-only}
+
+**What it is for.** No request is forgotten: the bot reminds the people it waits for, tells the dispatchers or a label,
+raises the urgency or moves the request on by itself.
+
+**How an admin turns it on.** There are no deadlines until you add one in **Requests → Setup → Deadlines**, for a step or
+for the whole way from filing to closing. Time can count day and night or only in your working hours. The board then
+shows how much time is left, and **Overdue** keeps only the late requests. Residents don't see deadlines. More:
+[Deadlines](guide/requests.md#deadlines).
+
+### Requests that open by themselves
+
+![Deadlines and a rule that opens a request when a lift stops](/screenshots/en/admin-requests-setup-light.webp){.shot .light-only}
+![Deadlines and a rule that opens a request when a lift stops](/screenshots/en/admin-requests-setup-dark.webp){.shot .dark-only}
+
+**What it is for.** The building's system already knows that a lift has stopped. Now the request opens without a
+resident's call, once for each lift, and gets a comment when the lift runs again.
+
+**How an admin turns it on:**
+
+1. **The module must report changes.** Modules you already have do not start doing it by themselves. Whoever looks after
+   the module adds the event: [what the module must publish](guide/requests.md#rules-event), with an example.
+2. **Create a rule** in **Requests → Setup → Automatic requests**: which event, how long the trouble must last, which
+   category gets the request. **Try on an example** shows the result without opening anything. More:
+   [Automatic requests](guide/requests.md#rules).
+
+A module can also open and move requests from its own code, in the categories an admin approved: see the
+[lift example](guide/module-playbook.md#lift-request).
+
+### Signing with a key file
+
+![Signing a document with a key file on a phone](/screenshots/en/cabinet-sign-key-light.webp){.shot .phone .light-only}
+![Signing a document with a key file on a phone](/screenshots/en/cabinet-sign-key-dark.webp){.shot .phone .dark-only}
+
+**What it is for.** Someone whose e-signature key is a file from a bank or another provider signs a document right on its
+page, without another service. The key and its password never leave the device.
+
+**How people use it.** Open the document in **Signatures**, choose **Key file**, pick the file, enter the password, press
+**Open the key**, then **Sign the document**. The **Signatures (КЕП)** module must be on. More:
+[Signing with a key file](guide/signatures.md#key-file).
+
+**Good to know.** So far this was tried with test `.p12` keys, not with every provider's files. If your key does not open,
+sign with Diia or the provider's own service and upload the result, as before.
+
+**QES or AdES.** Next to every signature you now see whether it is qualified (QES, КЕП) or advanced (AdES, УЕП); a key
+file usually gives the second. [What the difference is](guide/signatures.md#kind).
+
+**For AI agents.** An agent with the `settings` scope can set up deadlines and prepare rules; an admin turns a rule on by
+applying the proposal. See [AI agents (MCP)](mcp.md).
+
 ## 1.54: how the community is doing, on the Overview {#v1-54}
 
 *December 22, 2026*
