@@ -27,6 +27,9 @@ export interface SigningCert {
   issuer: string
   validFrom: string
   validTo: string
+  /** The certificate is qualified, and its key is on a secure device (then the signature is a КЕП, else a УЕП). */
+  qualified: boolean
+  qscd: boolean
 }
 
 interface KeyReply {
@@ -70,6 +73,15 @@ function maySign(info: CertInfo): boolean {
   return usage?.digitalSignature === true
 }
 
+/** ETSI EN 319 412-5 statements of a qualified certificate, as the server reads them (uapki-go, cert.go). */
+const qcCompliance = '0.4.0.1862.1.1'
+const qcSSCD = '0.4.0.1862.1.4'
+
+function hasStatement(info: CertInfo, id: string): boolean {
+  const list = info.extensions?.find((e) => e.decoded?.id === 'qcStatements')?.decoded?.value?.qcStatements
+  return Array.isArray(list) && list.some((q: { statementId?: string }) => q.statementId === id)
+}
+
 /** A person's key container, opened inside the engine. */
 export class KeyFile {
   readonly certs: SigningCert[]
@@ -107,6 +119,8 @@ export class KeyFile {
         issuer: info.issuer.CN ?? info.issuer.O ?? '',
         validFrom: isoTime(info.validity.notBefore),
         validTo: isoTime(info.validity.notAfter),
+        qualified: hasStatement(info, qcCompliance),
+        qscd: hasStatement(info, qcSSCD),
       })
       // Sign as the provider signed the certificate where the key can: whatever checks the certificate then also
       // checks the signature (a DSTU 4145 key can be used with the hash GOST 34.311 or Kupyna).

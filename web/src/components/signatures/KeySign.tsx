@@ -7,6 +7,7 @@ import { errorText } from '../../lib/errors'
 import { formatDate } from '../../lib/format'
 import { openKeyFile, type KeySession } from '../../lib/kep/client'
 import { KeyError } from '../../lib/kep/keyfile'
+import { SignatureKind } from './parts'
 import { useSendSignature } from './useSendSignature'
 
 /** No key container or certificate is larger; a bigger file is a mistake. */
@@ -128,7 +129,7 @@ export function KeySign({ doc }: { doc: MySignDoc }) {
         <>
           {session.certs.length === 1 && cert ? (
             <Stack gap={2} data-testid="key-cert-facts">
-              <Text fw={600}>{cert.name}</Text>
+              <Group gap="xs"><Text fw={600}>{cert.name}</Text><SignatureKind s={cert} /></Group>
               {cert.organisation && cert.organisation !== cert.name && <Text size="sm">{cert.organisation}</Text>}
               <Text size="sm" c="dimmed">{t('signatures.key.issuer', { issuer: cert.issuer })}</Text>
               <Text size="sm" c="dimmed">{t('signatures.key.validTo', { date: formatDate(cert.validTo, i18n.language) })}</Text>
@@ -137,13 +138,15 @@ export function KeySign({ doc }: { doc: MySignDoc }) {
             <Radio.Group label={t('signatures.key.choose')} value={chosen} onChange={setChosen}>
               <Stack gap="xs" mt="xs">
                 {session.certs.map((c) => (
-                  <Radio key={c.keyId} value={c.keyId} label={[c.name, c.organisation !== c.name && c.organisation].filter(Boolean).join(', ')}
+                  <Radio key={c.keyId} value={c.keyId} 
+                    label={<Group gap="xs">{[c.name, c.organisation !== c.name && c.organisation].filter(Boolean).join(', ')}<SignatureKind s={c} /></Group>}
                     description={`${t('signatures.key.issuer', { issuer: c.issuer })} · ${t('signatures.key.validTo', { date: formatDate(c.validTo, i18n.language) })}`} />
                 ))}
               </Stack>
             </Radio.Group>
           )}
           {(expired || early) && <Alert color="red">{t(expired ? 'signatures.key.expired' : 'signatures.key.early')}</Alert>}
+          {cert && !cert.qualified && <Alert color="orange">{t('signatures.key.notQualified')}</Alert>}
           {(error || upload.error) && <Text c="red" size="sm" role="alert">{error || errorText(t, upload.error)}</Text>}
           <Group>
             <Button leftSection={<IconSignature size={16} />} disabled={expired || early} loading={busy || upload.pending}

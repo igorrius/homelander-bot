@@ -24,7 +24,7 @@ const doc = async (): Promise<MySignDoc> => {
     file: { id: 8, kind: 'document', fileName: 'protocol.pdf', size: 5, sha256: sha, uploadedAt: '2026-12-24T09:00:00Z' } }
 }
 const cert = (over: Partial<SigningCert> = {}): SigningCert => ({ keyId: 'A1', name: 'Коваленко Олена', organisation: '', issuer: 'Надавач',
-  validFrom: '2020-01-01T00:00:00Z', validTo: '2090-01-01T00:00:00Z', ...over })
+  validFrom: '2020-01-01T00:00:00Z', validTo: '2090-01-01T00:00:00Z', qualified: true, qscd: false, ...over })
 const uploaded = { id: 1, signerId: 1, fileId: 9, status: 'confirm' }
 
 async function openPage(d: MySignDoc, more: Record<string, Route> = {}) {
@@ -51,6 +51,7 @@ describe('MySignaturePage with a key file', () => {
     await user.type(screen.getByTestId('key-password'), 'secret')
     await user.click(screen.getByTestId('key-open'))
     expect(await screen.findByTestId('key-cert-facts')).toHaveTextContent('Коваленко Олена')
+    expect(screen.getByTestId('signature-kind')).toHaveTextContent('УЕП')
     await user.click(screen.getByTestId('key-sign'))
     await waitFor(() => expect(callsTo(calls, 'POST /me/signatures/5/sign')).toHaveLength(1))
     const body = callsTo(calls, 'POST /me/signatures/5/sign')[0].body as FormData

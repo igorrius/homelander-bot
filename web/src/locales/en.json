@@ -5753,8 +5753,6 @@
     "facts": {
       "cert": "{{name}}, certificate by {{issuer}}",
       "signed": "Signed {{at}}",
-      "qualified": "qualified",
-      "qscd": "secure device",
       "checking": "The certificate servers did not answer yet; it is checked again every 15 minutes."
     },
     "admin": {
@@ -5864,7 +5862,14 @@
         "no_signing_key": "This key is only for encryption and cannot sign",
         "failed": "Signing failed. Open the key again.",
         "load": "Could not load what signing needs. Check the connection and try again."
-      }
+      },
+      "notQualified": "This certificate is not qualified, so the system will not accept the signature."
+    },
+    "kind": {
+      "qes": "QES (КЕП)",
+      "qesHint": "A qualified electronic signature: the key is on a secure device. Equal to a handwritten signature.",
+      "ades": "AdES (УЕП)",
+      "adesHint": "An advanced electronic signature on a qualified certificate: the key is not on a secure device, for example it is a file."
     }
   }
 }

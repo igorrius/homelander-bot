@@ -90,6 +90,17 @@ the provider's next update: a large provider's full list (Vchasno's is about 18 
 its small update list every couple of hours. The server needs outbound internet access to the providers' addresses
 named in the certificates.
 
+### КЕП or УЕП {#kind}
+
+Next to every signature the system shows its kind, read from the certificate:
+
+- **QES (КЕП)**: a qualified signature. The certificate says the key is on a secure device: Diia.Signature, a hardware
+  token, a provider's protected storage. By law it equals a handwritten signature.
+- **AdES (УЕП)**: an advanced signature on a qualified certificate. The key is not on a secure device, usually a file.
+
+Both are accepted; whether a УЕП is enough for a particular document is for the community to decide. The page for
+signing with a key file shows the kind before the person signs.
+
 ## Identity {#identity}
 
 The certificate names its holder by taxpayer number (РНОКПП). The system never stores the number itself, only a
@@ -107,7 +118,7 @@ signed PDF, `signed.N.asice` or `.asics` for an archive) and the verification re
 ## Copy with stamps {#copy}
 
 **Copy with stamps** (on the document's page once someone has signed) opens a PDF for reading and printing: every
-page of the document gets a thin line at the bottom ("Signed with QES: 2 of 3", the document's number, a short hash and
+page of the document gets a thin line at the bottom ("Signed with QES: 2 of 3", or "Signed electronically" when some are УЕП; the document's number, a short hash and
 the page number), and a **verification sheet** follows the last page with one stamp per valid signature: the name
 and the taxpayer number (РНОКПП, in full, as a paper stamp shows it) from the certificate, the provider, the
 certificate number, the time from the qualified time-stamp, the format and when it was checked. The stamps look the

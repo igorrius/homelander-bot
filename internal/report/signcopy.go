@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -115,7 +116,11 @@ func (d *doc) pageStrip(s *sheet, c domain.SignedCopy, n, of int) {
 	fb := s.face(6.5, true, colSeal)
 	right := d.t("report.signcopy.strip.page", map[string]any{"Hash": shortHash(c.SHA256), "N": n, "Of": of})
 	rw := s.textMid(x+w-2, cy, f, right, alignRight, 0)
-	used := s.textMid(x+6.4, cy, fb, d.t("report.signcopy.strip.signed", map[string]any{"N": len(c.Stamps), "Of": c.Signers}),
+	signed := "report.signcopy.strip.signed"
+	if slices.ContainsFunc(c.Stamps, func(st domain.SignStamp) bool { return !st.QSCD }) {
+		signed = "report.signcopy.strip.signedAny" // not all are qualified signatures
+	}
+	used := s.textMid(x+6.4, cy, fb, d.t(signed, map[string]any{"N": len(c.Stamps), "Of": c.Signers}),
 		alignLeft, 0)
 	rest := "  ·  " + d.t("report.signcopy.strip.doc", map[string]any{"ID": c.DocID})
 	s.textMid(x+6.4+used, cy, f, rest, alignLeft, w-6.4-used-rw-6)
@@ -226,9 +231,13 @@ func (d *doc) stamp(s *sheet, x, y float64, st domain.SignStamp, n int) {
 	s.rect(x+2, y+2, stampW-4, stampH-4, 2, colWhite)
 	s.rect(x+2, y+2, stampW-4, 0.35, 0, colSeal)
 	ix, iw := x+6, stampW-12
-	// The band: "QUALIFIED ELECTRONIC SIGNATURE" and the number.
+	// The band: "QUALIFIED ELECTRONIC SIGNATURE" (or an advanced one: its key is not on a secure device) and the number.
+	kind := "report.signcopy.stamp.kind"
+	if !st.QSCD {
+		kind = "report.signcopy.stamp.kindAdvanced"
+	}
 	fh := s.face(6.4, true, colSeal)
-	s.text(ix, y+8, fh, strings.ToUpper(d.t("report.signcopy.stamp.kind", nil)), alignLeft, iw-10)
+	s.text(ix, y+8, fh, strings.ToUpper(d.t(kind, nil)), alignLeft, iw-10)
 	s.text(ix+iw, y+8, fh, "#"+strconv.Itoa(n), alignRight, 0)
 	name := st.CertName
 	if name == "" {

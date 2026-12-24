@@ -47,7 +47,8 @@ describe('signing with a key file', () => {
 
   it('signs with a DSTU 4145 key and its certificate file', () => {
     const file = KeyFile.open(engine, diia, 'testpassword', signCert)
-    expect(file.certs).toEqual([expect.objectContaining({ name: 'ДП ДІЯ (Тестування)', validTo: '2024-04-05T17:57:59Z' })])
+    expect(file.certs).toEqual([expect.objectContaining({ name: 'ДП ДІЯ (Тестування)', validTo: '2024-04-05T17:57:59Z',
+      qualified: true, qscd: false })])
     const p7s = file.sign(file.certs[0].keyId, document)
     expect(verify(engine, p7s, document)).toMatchObject({ statusSignature: 'VALID', statusMessageDigest: 'VALID', signatureFormat: 'CAdES-BES' })
     expect(verify(engine, p7s, new TextEncoder().encode('another'))).toMatchObject({ statusMessageDigest: 'INVALID' })
@@ -61,7 +62,7 @@ describe('signing with a key file', () => {
   it('uses the certificate inside the container', () => {
     vi.setSystemTime(new Date('2027-06-01T10:00:00Z'))
     const file = KeyFile.open(engine, ecdsa, 'тест123')
-    expect(file.certs).toEqual([expect.objectContaining({ name: 'Коваленко Олена Іванівна', issuer: 'Тестовий надавач' })])
+    expect(file.certs).toEqual([expect.objectContaining({ name: 'Коваленко Олена Іванівна', issuer: 'Тестовий надавач', qualified: false })])
     expect(verify(engine, file.sign(file.certs[0].keyId, document), document)).toMatchObject({ statusSignature: 'VALID' })
   })
 
