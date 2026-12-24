@@ -26,6 +26,8 @@ type RequestService struct {
 	Region string
 	// PublicURL is the community's address, for links in messages ("" leaves them out).
 	PublicURL string
+	// Location is the community's time zone, for working hours; nil: the process's.
+	Location *time.Location
 	// Events hands the core events (bus:request.*) to the modules once the transaction is done; nil: none.
 	Events func(ctx context.Context, topic string, payload map[string]any)
 	// FileAdded is told when a file is stored, so the document backup runs soon; nil: nothing.
@@ -641,6 +643,8 @@ type RequestView struct {
 	Project *RequestProjectRef
 	// CanLinkProject: a dispatcher may move it into a project, or take it out (the Projects module on).
 	CanLinkProject bool
+	// Dues are its deadlines, the nearest first, for the team.
+	Dues []RequestDue
 }
 
 // Get returns a request as the person sees it.
@@ -739,6 +743,14 @@ func (s *RequestService) view(ctx context.Context, v requestViewer, r Request) (
 			out.Edges = append(out.Edges, RequestEdgeView{ID: e.ID, To: e.To, Label: e.Label, Require: e.Require})
 		}
 	}
+	out.Dues = []RequestDue{}
+	if out.Team {
+		ds, err := s.deadlineSet(ctx)
+		if err != nil {
+			return out, err
+		}
+		out.Dues = ds.dues(r, proc, entries)
+	}
 	out.CanMove, out.CanAssign = v.dispatch && r.DuplicateOf == nil, v.dispatch && !proc.Final(r.State)
 	out.CanTake = r.DuplicateOf == nil && s.mayTakeOn(ctx, v.user, out.Category, r)
 	out.CanMerge = v.dispatch && r.DuplicateOf == nil && !proc.Final(r.State)
@@ -814,7 +826,9 @@ type RequestListItem struct {
 	Request
 	Place RequestPlace
 	// Project is the project it is done in, as the viewer may see it; nil: none.
-	Project   *RequestProjectRef
+	Project *RequestProjectRef
+	// Due is its nearest deadline, for the team; nil: none.
+	Due       *RequestDue
 	Team      bool
 	Own       bool
 	Following bool
@@ -840,6 +854,15 @@ func (s *RequestService) List(ctx context.Context, u User, q RequestQuery, mine 
 	}
 	// The board shows a main request once, with a count of its duplicates; a search by number still finds them.
 	q.HideDuplicates = !mine && q.Q == ""
+	var dues map[int64]RequestDue
+	if !mine {
+		if dues, err = s.openDues(ctx); err != nil {
+			return nil, 0, err
+		}
+	}
+	if q.Overdue {
+		q.IDs = overdueIDs(dues)
+	}
 	rs, total, err := s.R.Requests.List(ctx, q)
 	if err != nil {
 		return nil, 0, err
@@ -855,6 +878,9 @@ func (s *RequestService) List(ctx context.Context, u User, q RequestQuery, mine 
 		}
 		it := RequestListItem{Request: r, Place: p, Team: v.team(r), Own: v.own(r)}
 		it.Project = s.projectRef(ctx, r, it.Team)
+		if d, ok := dues[r.ID]; ok && it.Team {
+			it.Due = &d
+		}
 		if !it.Team {
 			it.CallerName, it.CallerPhone, it.Assignees = "", "", []int64{}
 			if !v.author(r) {
@@ -873,7 +899,12 @@ func (s *RequestService) Stats(ctx context.Context) (RequestStats, error) {
 	if err := s.Modules.Require(ctx, RequestsCode); err != nil {
 		return RequestStats{}, err
 	}
-	return s.R.Requests.Stats(ctx, s.Now().Add(-90*24*time.Hour))
+	st, err := s.R.Requests.Stats(ctx, s.Now().Add(-90*24*time.Hour))
+	if err != nil {
+		return st, err
+	}
+	st.Overdue, err = s.OverdueCount(ctx)
+	return st, err
 }
 
 // TeamRoles returns the roles a category's team may be made of: every role but the automatic Residents.

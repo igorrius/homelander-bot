@@ -220,6 +220,9 @@ type RequestQuery struct {
 	// ProjectID keeps the requests done in that project; ProjectStageID those linked to that stage of it.
 	ProjectID      int64
 	ProjectStageID int64
+	// Overdue keeps the open requests past a deadline (the service turns it into IDs); IDs, when not nil, only those.
+	Overdue bool
+	IDs     []int64
 	// Q matches the number or the title.
 	Q      string
 	Limit  int
@@ -248,6 +251,8 @@ type RequestStats struct {
 	ByUrgency  map[int64]int
 	// MedianCloseHours is the median time from filing to closing of the requests closed in the last 90 days.
 	MedianCloseHours float64
+	// Overdue is how many open requests are past a deadline.
+	Overdue int
 }
 
 // RequestRepo stores the requests module's catalog, requests, timelines, followers and files.
@@ -306,6 +311,22 @@ type RequestRepo interface {
 	AddProcessVersion(ctx context.Context, key string, version int, p Process, at time.Time, by *int64) error
 	// OpenStates counts a process's open requests by version and node.
 	OpenStates(ctx context.Context, key string) ([]ProcessStateCount, error)
+
+	// Deadlines lists the deadline rules; SaveDeadline inserts (ID 0) or updates one.
+	Deadlines(ctx context.Context) ([]RequestDeadline, error)
+	SaveDeadline(ctx context.Context, d *RequestDeadline) error
+	DeleteDeadline(ctx context.Context, id int64) error
+	// DeleteProcessDeadlines deletes the rules on the steps of a process.
+	DeleteProcessDeadlines(ctx context.Context, key string) error
+	// WorkHours returns the saved working hours, or DefaultWorkHours.
+	WorkHours(ctx context.Context) (WorkHours, error)
+	SaveWorkHours(ctx context.Context, h WorkHours) error
+	// OpenMoves returns the timeline entries of open requests that may have moved them (transitions and system
+	// entries, without files), oldest first, by request.
+	OpenMoves(ctx context.Context) (map[int64][]RequestEntry, error)
+	// OpenFired returns what deadlines did to open requests; MarkFired remembers one more.
+	OpenFired(ctx context.Context) (map[DeadlineFired]bool, error)
+	MarkFired(ctx context.Context, f DeadlineFired, at time.Time) error
 }
 
 // RequestTarget is the audit target of a request.
@@ -313,17 +334,20 @@ func RequestTarget(id int64) string { return "request:" + strconv.FormatInt(id, 
 
 // Requests audit actions.
 const (
-	ActRequestFiled          = "requests.filed"
-	ActRequestCommented      = "requests.commented"
-	ActRequestTransitioned   = "requests.transitioned"
-	ActRequestMoved          = "requests.moved"
-	ActRequestVoted          = "requests.voted"
-	ActRequestAssigned       = "requests.assigned"
-	ActRequestEntryPublished = "requests.entry_published"
-	ActRequestCategorySaved  = "requests.category_saved"
-	ActRequestUrgencySaved   = "requests.urgency_saved"
-	ActRequestMerged         = "requests.merged"
-	ActRequestUnmerged       = "requests.unmerged"
+	ActRequestFiled           = "requests.filed"
+	ActRequestCommented       = "requests.commented"
+	ActRequestTransitioned    = "requests.transitioned"
+	ActRequestMoved           = "requests.moved"
+	ActRequestVoted           = "requests.voted"
+	ActRequestAssigned        = "requests.assigned"
+	ActRequestEntryPublished  = "requests.entry_published"
+	ActRequestCategorySaved   = "requests.category_saved"
+	ActRequestUrgencySaved    = "requests.urgency_saved"
+	ActRequestMerged          = "requests.merged"
+	ActRequestUnmerged        = "requests.unmerged"
+	ActRequestDeadlineSaved   = "requests.deadline_saved"
+	ActRequestDeadlineDeleted = "requests.deadline_deleted"
+	ActRequestWorkHours       = "requests.work_hours_saved"
 )
 
 // The core events about requests, on the bus for modules: no names, phones, texts or files.
@@ -332,4 +356,6 @@ const (
 	RequestTransitionedTopic = "request.transitioned"
 	RequestAssignedTopic     = "request.assigned"
 	RequestClosedTopic       = "request.closed"
+	// RequestOverdueTopic: a deadline passed; payload adds due and whole (from filing to closing, or on its step).
+	RequestOverdueTopic = "request.overdue"
 )

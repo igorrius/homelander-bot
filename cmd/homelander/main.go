@@ -582,6 +582,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go domain.RunQuestionnaireTimer(ctx, questionnaires, log)
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
 	go domain.NewVehicleCallTimer(vehicles, log).Run(ctx)
+	go domain.RunRequestDeadlines(ctx, requests, log)
 	go domain.RunFileUploadsCleaner(ctx, fileStore, log)
 	go signatures.RunChecks(ctx)
 	go leaveDue(ctx, chats, log)

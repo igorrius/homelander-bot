@@ -73,3 +73,29 @@ planned. These tools need the personal scope.
 4. A category runs on a process by its `process` key (`requests_category_save`); new requests take its latest version.
 
 Basic is built in: it can be edited but not deleted. Rolling back is publishing an older version's graph again.
+
+## 3. Deadlines
+
+A deadline rule limits how long a request may stand on one step (`process` + `state`), or take from filing to closing
+(both absent), and says what happens around that moment. `requests_setup_get` lists the rules and the working hours;
+`requests_deadline_save` creates or replaces one, `requests_deadline_delete` deletes it.
+
+```json
+{"process": "basic", "state": "done", "limit_minutes": 4320,
+ "steps": [
+   {"after": -1440, "do": "remind"},
+   {"after": 0, "do": "edge", "edge": "close", "text": "Closed: no answer in 72 hours"}
+ ]}
+```
+
+- **Which rule applies.** `category_id` and `urgency_id` narrow a rule. For one request the most specific rule wins:
+  category and urgency, then category, then urgency, then neither. One step limit and one whole limit can run at once.
+- **The clock** runs day and night, or with `work_hours: true` only in the community's working hours
+  (`requests_work_hours_save`: seven days Monday to Sunday and the dates off). Coming back to a step starts its clock anew.
+- **Pauses.** A node with `"pauses_deadline": true` ("Waiting for parts") stops the clock from filing to closing while a
+  request is there; so does the project node. A limit on that step itself still runs.
+- **steps**: `after` is in minutes from the deadline (negative: before it), on the same clock. `do`: `remind` (who the
+  request waits for: approvers who have not voted, else the assignees, else the team or the dispatchers), `dispatchers`,
+  `label` (`label_id`), `urgency` (`urgency_id`), `edge` (only for a rule on a step). An edge can be taken when it asks for
+  nothing or for one text, given in `text`; votes can't be taken. Without steps the request is only marked overdue.
+- A saved rule applies to open requests at once, but acts only on moments still to come. Residents don't see deadlines.

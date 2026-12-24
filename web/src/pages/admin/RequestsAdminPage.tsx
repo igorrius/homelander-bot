@@ -9,7 +9,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { PageLink } from '../../components/PageLink'
 import { RequestForm } from '../../components/requests/RequestForm'
-import { CategoryIcon, StateBadge, UrgencyBadge } from '../../components/requests/parts'
+import { CategoryIcon, DueBadge, StateBadge, UrgencyBadge } from '../../components/requests/parts'
 import { ProjectBadge, ProjectModals } from '../../components/requests/ProjectLink'
 import { boardColumns, isFinal, placeText, processOf } from '../../lib/requests'
 import { errorText } from '../../lib/errors'
@@ -102,7 +102,7 @@ function RequestTable({ items, catalog, selected, onSelect }: {
                 </Table.Td>
                 <Table.Td><Text size="sm">{placeText(t, r.place)}</Text></Table.Td>
                 <Table.Td><UrgencyBadge u={urg(r.urgencyId)} /></Table.Td>
-                <Table.Td><StateBadge p={processOf(catalog, r)} state={r.state} /></Table.Td>
+                <Table.Td><Stack gap={4} align="flex-start"><StateBadge p={processOf(catalog, r)} state={r.state} /><DueBadge due={r.due} /></Stack></Table.Td>
                 <Table.Td><Text size="sm" style={{ whiteSpace: 'nowrap' }}>{formatDateTime(r.createdAt, i18n.language)}</Text></Table.Td>
               </Table.Tr>
             ))}
@@ -139,7 +139,7 @@ function RequestColumns({ items, catalog }: { items: RequestItem[]; catalog: Req
                     </Group>
                     <Text size="sm" fw={500} lineClamp={2}>{r.title}</Text>
                     <Text size="xs" c="dimmed" mt={2}>{placeText(t, r.place)}</Text>
-                    <Group gap={4} mt={6}><UrgencyBadge u={urg(r.urgencyId)} /><DuplicatesBadge n={r.duplicates} /><ProjectBadge project={r.project} />
+                    <Group gap={4} mt={6}><UrgencyBadge u={urg(r.urgencyId)} /><DueBadge due={r.due} /><DuplicatesBadge n={r.duplicates} /><ProjectBadge project={r.project} />
                       {r.assignees.length > 0 && <Badge size="sm" variant="default">{t('requests.board.assigned', { count: r.assignees.length })}</Badge>}
                     </Group>
                   </Card>
@@ -187,14 +187,16 @@ function Board() {
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [urgencyId, setUrgencyId] = useState<string | null>(null)
   const [mine, setMine] = useState(false)
+  const [overdue, setOverdue] = useState(false)
   const [page, setPage] = useState(1)
   const columns = view === 'columns'
   const f: RequestFilter = {
-    q: q || undefined, open: columns ? true : open === 'all' ? undefined : open === 'open',
+    q: q || undefined, open: columns || overdue ? true : open === 'all' ? undefined : open === 'open',
     categoryId: categoryId ? Number(categoryId) : undefined, urgencyId: urgencyId ? Number(urgencyId) : undefined,
-    assignee: mine ? 'me' : undefined, limit: columns ? 200 : pageSize, offset: columns ? 0 : (page - 1) * pageSize,
+    assignee: mine ? 'me' : undefined, overdue: overdue || undefined, limit: columns ? 200 : pageSize, offset: columns ? 0 : (page - 1) * pageSize,
   }
   const list = useBoardRequests(f)
+  const late = useBoardRequests({ open: true, overdue: true, limit: 1 }).data?.total ?? 0
   const total = list.data?.total ?? 0
   const reset = () => setPage(1)
   return (
@@ -207,13 +209,15 @@ function Board() {
           <TextInput leftSection={<IconSearch size={16} />} placeholder={t('requests.board.search')} value={typed} w={200}
             onChange={(e) => { setTyped(e.currentTarget.value); reset() }}
             rightSection={typed && <CloseButton size="sm" aria-label={t('common.close')} onClick={() => setTyped('')} />} />
-          {!columns && <SegmentedControl value={open} onChange={(v) => { setOpen(v as typeof open); reset() }}
+          {!columns && !overdue && <SegmentedControl value={open} onChange={(v) => { setOpen(v as typeof open); reset() }}
             data={[{ value: 'open', label: t('requests.board.open') }, { value: 'closed', label: t('requests.board.closed') }, { value: 'all', label: t('requests.board.all') }]} />}
           <Select placeholder={t('requests.board.category')} clearable value={categoryId} onChange={(v) => { setCategoryId(v); reset() }} w={180}
             data={(catalog.data?.categories ?? []).map((c) => ({ value: String(c.id), label: c.name }))} />
           <Select placeholder={t('requests.board.urgency')} clearable value={urgencyId} onChange={(v) => { setUrgencyId(v); reset() }} w={150}
             data={(catalog.data?.urgencies ?? []).map((u) => ({ value: String(u.id), label: u.name }))} />
           <Checkbox label={t('requests.board.mine')} checked={mine} onChange={(e) => { setMine(e.currentTarget.checked); reset() }} />
+          {(late > 0 || overdue) && <Checkbox color="red" checked={overdue} onChange={(e) => { setOverdue(e.currentTarget.checked); reset() }} data-testid="overdue-filter"
+            label={<Group gap={6} wrap="nowrap">{t('requests.board.overdue')}<Badge size="sm" color="red" variant={late > 0 ? 'filled' : 'default'}>{late}</Badge></Group>} />}
         </Group>
       </Group>
       {!columns && <SelectionBar selected={selected} onClear={() => setSelected(new Map())} />}

@@ -461,6 +461,9 @@ func (s *RequestService) DeleteProcess(ctx context.Context, key string, a Actor)
 		if n > 0 {
 			return &ValidationError{Fields: map[string]string{"key": "in_use"}}
 		}
+		if err := s.R.Requests.DeleteProcessDeadlines(ctx, key); err != nil {
+			return err
+		}
 		if err := s.R.Requests.DeleteProcessRow(ctx, key); err != nil {
 			return err
 		}

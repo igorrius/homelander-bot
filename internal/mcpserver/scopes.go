@@ -59,7 +59,9 @@ var toolScopes = map[string]string{
 	"system_health": domain.ScopeRead, "vehicles_stats": domain.ScopeRead, "community_life": domain.ScopeRead,
 	"requests_setup_get": domain.ScopeRead, "requests_stats": domain.ScopeRead,
 	"requests_category_save": domain.ScopeSettings, "requests_urgency_save": domain.ScopeSettings,
-	"requests_guide": domain.ScopeRead, "requests_process_get": domain.ScopeRead, "requests_process_validate": domain.ScopeRead,
+	"requests_deadline_save": domain.ScopeSettings, "requests_deadline_delete": domain.ScopeSettings,
+	"requests_work_hours_save": domain.ScopeSettings,
+	"requests_guide":           domain.ScopeRead, "requests_process_get": domain.ScopeRead, "requests_process_validate": domain.ScopeRead,
 	"requests_process_save": domain.ScopeSettings, "requests_process_publish": domain.ScopeSettings,
 	"fields_list": domain.ScopeRead, "fields_save": domain.ScopeSettings,
 	// Owners' names: only with the personal scope.

@@ -768,7 +768,8 @@
           "unassigned": "Nobody took them yet",
           "assigned": "Have someone working on them",
           "hours": "Usually closed in {{n}} h",
-          "days": "Usually closed in {{n}} d"
+          "days": "Usually closed in {{n}} d",
+          "overdue": "Overdue: {{n}}"
         }
       },
       "running": {
@@ -3525,7 +3526,9 @@
     "already_confirm": "Your signature waits for an administrator",
     "already_valid": "You have already signed this document",
     "other_person": "This certificate is already confirmed for another person",
-    "has_records": "Remove all records of this owner first"
+    "has_records": "Remove all records of this owner first",
+    "step_only": "Only a deadline on a step can move a request",
+    "needs_person": "This move needs a person"
   },
   "qr": {
     "title": "QR code"
@@ -3924,7 +3927,10 @@
         "process_draft_discarded": "Requests process draft discarded",
         "linked_to_project": "Request moved into a project",
         "unlinked_from_project": "Request taken out of a project",
-        "project_created": "Project made from requests"
+        "project_created": "Project made from requests",
+        "deadline_saved": "Requests deadline saved",
+        "deadline_deleted": "Requests deadline deleted",
+        "work_hours_saved": "Requests working hours saved"
       },
       "signatures": {
         "create": "Uploaded a document for signature",
@@ -5109,7 +5115,12 @@
       "projectLinked": "Moved to the project “{{title}}”",
       "projectUnlinked": "Taken out of the project “{{title}}”",
       "projectUpdate": "News of the project “{{title}}”",
-      "projectStatus": "Project “{{title}}”: {{status}}"
+      "projectStatus": "Project “{{title}}”: {{status}}",
+      "deadlineMoved": "Moved by its deadline: {{to}}",
+      "deadlineWhole": "The deadline to close it passed ({{due}})",
+      "deadlineStep": "The deadline of the step passed ({{due}})",
+      "deadlineUrgency": "Urgency changed by its deadline: {{name}}",
+      "deadlineStuck": "The automatic move “{{edge}}” was not possible: a person has to decide"
     },
     "comment": {
       "placeholder": "Write a comment…",
@@ -5208,7 +5219,8 @@
       "select": "Select №{{number}}",
       "selected": "Selected: {{count}}",
       "newProject": "Create a project",
-      "clear": "Clear"
+      "clear": "Clear",
+      "overdue": "Overdue"
     },
     "admin": {
       "title": "Requests",
@@ -5489,7 +5501,9 @@
       "redo": "Redo (Ctrl+Shift+Z)",
       "fitView": "Show the whole process",
       "problemsShort": "Problems: {{count}}",
-      "addNodeShort": "Step"
+      "addNodeShort": "Step",
+      "pausesDeadline": "Pauses the deadline to close",
+      "pausesDeadlineHint": "While a request is here, the time from filing to closing does not count, e.g. “Waiting for parts”. A limit on the step itself still counts."
     },
     "project": {
       "button": "To a project…",
@@ -5523,6 +5537,103 @@
         "requests": "Requests: {{count}}",
         "submit": "Create a draft"
       }
+    },
+    "automatic": "Automatically",
+    "due": {
+      "paused": "Deadline paused",
+      "overdue": "Overdue by {{time}}",
+      "left": "{{time}} left",
+      "whole": "To be closed by",
+      "step": "This step is due",
+      "pausedHint": "paused while the request is on this step",
+      "auto": "then automatically: {{edge}}"
+    },
+    "deadlines": {
+      "title": "Deadlines",
+      "hint": "How long a request may stand on a step, or take from filing to closing, and what happens when time runs out. Residents don’t see deadlines.",
+      "none": "No deadlines yet: requests may wait forever.",
+      "new": "New deadline",
+      "edit": "Deadline",
+      "target": "What is limited",
+      "targetHint": "The request’s whole way or one step of a process.",
+      "whole": "From filing to closing",
+      "stepGone": "The process no longer has this step: the deadline does nothing",
+      "for": "For",
+      "all": "all",
+      "any": "Any",
+      "limit": "Time limit",
+      "unit": "Unit of time",
+      "units": {
+        "m": "minutes",
+        "h": "hours",
+        "d": "days"
+      },
+      "unitsShort": {
+        "m": "{{n}} min",
+        "h": "{{n}} h",
+        "d": "{{n}} d"
+      },
+      "workHours": "Working hours only",
+      "workHoursHint": "Nights, weekends and holidays don’t count. Off: day and night.",
+      "workHoursShort": "working hours",
+      "steps": "What to do",
+      "noSteps": "Only mark it overdue",
+      "addStep": "Add an action",
+      "removeStep": "Remove the action",
+      "when": "When",
+      "whens": {
+        "before": "Before the deadline",
+        "at": "At the deadline",
+        "after": "After the deadline"
+      },
+      "by": "By how much",
+      "beforeBy": "{{time}} before",
+      "afterBy": "{{time}} after",
+      "do": "Action",
+      "actions": {
+        "remind": "Remind whoever it waits for",
+        "dispatchers": "Tell the dispatchers",
+        "label": "Tell a label",
+        "urgency": "Change the urgency",
+        "edge": "Move it on by itself"
+      },
+      "actionsHint": {
+        "remind": "Those who have not voted yet, else the assignees, else the team or the dispatchers.",
+        "dispatchers": "A bot message to every dispatcher.",
+        "label": "For example the manager or the staff chat.",
+        "urgency": "For example raise it to “Emergency”.",
+        "edge": "For example close it when the resident has not answered for 72 hours."
+      },
+      "label": "Label",
+      "edge": "Move",
+      "edgeHint": "Greyed out moves need a person: they ask for an assignee, a file or another value.",
+      "text": "Comment",
+      "textPublic": "The resident reads this.",
+      "take": "move “{{edge}}”",
+      "setUrgency": "urgency “{{name}}”",
+      "enabled": "In force",
+      "offBadge": "off",
+      "applies": "It applies to open requests at once, but only from now on: nothing is sent about deadlines that passed earlier. When several rules fit, the most specific one applies.",
+      "confirmDelete": "Yes, delete the deadline"
+    },
+    "hours": {
+      "title": "Working hours",
+      "hint": "For deadlines that count only working time.",
+      "off": "day off",
+      "from": "From",
+      "to": "To",
+      "days": {
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday"
+      },
+      "daysOff": "Holidays and other days off",
+      "addDay": "Add the date",
+      "removeDay": "Remove {{day}}"
     }
   },
   "signatures": {

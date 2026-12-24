@@ -19,6 +19,7 @@ DELETE /api/v1/admin/property/owners/{id} → property.manage
 DELETE /api/v1/admin/property/ownerships/{id} → property.manage
 DELETE /api/v1/admin/property/poas/{id} → property.manage
 DELETE /api/v1/admin/questionnaires/{id} → questionnaires.manage
+DELETE /api/v1/admin/request-setup/deadlines/{id} → requests.manage
 DELETE /api/v1/admin/request-setup/processes/{key} → requests.manage
 DELETE /api/v1/admin/request-setup/processes/{key}/draft → requests.manage
 DELETE /api/v1/admin/requests/{id}/merge → requests.dispatch
@@ -293,6 +294,7 @@ POST /api/v1/admin/reports/project/{id}/post → projects.manage
 POST /api/v1/admin/reports/questionnaire/{id}/post → questionnaires.manage
 POST /api/v1/admin/reports/register/{id}/post → property.manage
 POST /api/v1/admin/request-setup/categories → requests.manage
+POST /api/v1/admin/request-setup/deadlines → requests.manage
 POST /api/v1/admin/request-setup/processes → requests.manage
 POST /api/v1/admin/request-setup/processes/validate → requests.manage
 POST /api/v1/admin/request-setup/processes/{key}/draft-from/{version} → requests.manage
@@ -351,8 +353,10 @@ PUT /api/v1/admin/property/documents/{id}/links → property.manage
 PUT /api/v1/admin/property/owners/{id}/tax-id → property.sensitive
 PUT /api/v1/admin/property/ownerships/{id}/fields → property.manage
 PUT /api/v1/admin/request-setup/categories/{id} → requests.manage
+PUT /api/v1/admin/request-setup/deadlines/{id} → requests.manage
 PUT /api/v1/admin/request-setup/processes/{key} → requests.manage
 PUT /api/v1/admin/request-setup/urgencies/{id} → requests.manage
+PUT /api/v1/admin/request-setup/work-hours → requests.manage
 PUT /api/v1/admin/requests/{id}/assignees → requests.dispatch
 PUT /api/v1/admin/requests/{id}/merge → requests.dispatch
 PUT /api/v1/admin/service-accounts/{id} → integrations.manage

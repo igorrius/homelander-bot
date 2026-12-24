@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Process, RequestCatalog, RequestItem, RequestView } from '../../api/requests'
+import type { Process, RequestCatalog, RequestItem, RequestSetup, RequestView } from '../../api/requests'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
@@ -31,7 +31,7 @@ const leak: RequestItem = {
   id: 7, number: 12, title: 'Тече зі стелі', categoryId: 1, urgencyId: 2, state: 'new', process: 'basic', processVersion: 1,
   place: { scope: 'premise', houseId: 3, houseName: 'Будинок 1', premiseId: 9, premiseNumber: '17' }, source: 'cabinet',
   authorUserId: 5, onBehalfUserId: null, assignees: [], team: true, own: false,
-  createdAt: '2026-12-15T08:00:00Z', updatedAt: '2026-12-15T08:00:00Z', closedAt: null, duplicateOf: null, duplicates: 0, project: null,
+  createdAt: '2026-12-15T08:00:00Z', updatedAt: '2026-12-15T08:00:00Z', closedAt: null, duplicateOf: null, duplicates: 0, project: null, due: null,
 }
 const view = (over: Partial<RequestView> = {}): RequestView => ({
   ...leak, category: plumbing, urgency: normal, names: { 5: 'Олена Коваленко', 8: 'Андрій Мельник' }, following: false, followers: 0,
@@ -41,7 +41,7 @@ const view = (over: Partial<RequestView> = {}): RequestView => ({
   ],
   edges: [{ id: 'accept', to: 'accepted', label: names('Прийняти', 'Accept'), require: [{ key: 'assignee', type: 'assignee', required: true, label: names('Виконавець', 'Assignee') }] },
     { id: 'reject', to: 'rejected', label: names('Відхилити', 'Reject'), require: [{ key: 'reason', type: 'textarea', required: true, public: true, label: names('Причина', 'Reason') }] }],
-  canMove: true, canAssign: true, canComment: true, canFollow: false, canTake: false, canMerge: true, canUnmerge: false, canLinkProject: true, main: null, duplicateList: [], approvals: [], fields: {},
+  canMove: true, canAssign: true, canComment: true, canFollow: false, canTake: false, canMerge: true, canUnmerge: false, canLinkProject: true, main: null, duplicateList: [], approvals: [], fields: {}, dues: [],
   processGraph: process, ...over,
 })
 const requestsOn = feedModule({ code: 'requests', nameKey: 'modules.requests.name', descriptionKey: 'modules.requests.description', defaultEnabled: false })
@@ -147,6 +147,83 @@ describe('Requests in the panel', () => {
     await user.click(screen.getAllByRole('button', { name: 'Прийняти' }).at(-1)!)
     await waitFor(() => expect(callsTo(calls, 'POST /me/requests/7/transitions')[0]?.body).toMatchObject({ edge: 'accept', assignees: [8] }))
   }, 20000)
+
+  it('counts overdue requests and keeps only them', async () => {
+    const late = { at: '2026-12-15T10:00:00Z', paused: false, overdue: true, whole: false }
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/modules': { body: [feedModule(), requestsOn] },
+      'GET /me/requests/catalog': { body: catalog },
+      'GET /admin/requests': { body: { items: [{ ...leak, due: late }], total: 3 } },
+      'GET /me/requests/7': { body: view({
+        dues: [{ ...late, autoEdge: 'reject' }, { at: null, paused: true, overdue: false, whole: true }],
+        processGraph: { ...process, edges: [{ id: 'reject', from: '*', to: 'rejected', label: names('Відхилити', 'Reject') }] },
+        entries: [
+          { id: 4, kind: 'system', public: false, authorUserId: null, text: '', data: { deadline_passed: true, whole: false, due: '2026-12-15T10:00:00Z' }, files: [], createdAt: '2026-12-15T10:00:10Z', erased: false },
+          { id: 5, kind: 'transition', public: true, authorUserId: null, text: '', data: { deadline: true, to: 'rejected' }, files: [], createdAt: '2026-12-15T10:00:10Z', erased: false },
+        ],
+      }) },
+    })
+    const { user } = renderApp('/admin/requests')
+    const row = await screen.findByTestId('request-7')
+    expect(within(row).getByTestId('due-badge')).toHaveTextContent(/Прострочено/)
+    const filter = await screen.findByRole('checkbox', { name: /Прострочені\s*3/ })
+    await user.click(filter)
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/requests').some((c) => c.query.get('overdue') === 'true' && c.query.get('limit') === '50')).toBe(true))
+    await user.click(within(await screen.findByTestId('request-7')).getByText('Тече зі стелі'))
+    const dues = await screen.findAllByTestId('request-due')
+    expect(dues[0]).toHaveTextContent('далі автоматично: Відхилити')
+    expect(dues[1]).toHaveTextContent(uk.requests.due.paused)
+    expect(screen.getByTestId('entry-4')).toHaveTextContent(uk.requests.automatic)
+    expect(screen.getByTestId('entry-5')).toHaveTextContent('Автоматично за строком: Відхилена')
+  }, 20000)
+
+  it('sets a deadline that closes a step by itself', async () => {
+    const closing: Process = { ...process, edges: [
+      { id: 'close', from: 'done', to: 'closed', label: names('Закрити', 'Close'), require: [{ key: 'outcome', type: 'textarea', required: true, public: true, label: names('Підсумок', 'Outcome') }] },
+      { id: 'again', from: 'done', to: 'in_work', label: names('Знову в роботу', 'Again'), require: [{ key: 'assignee', type: 'assignee', required: true }] },
+    ] }
+    const setup: RequestSetup = {
+      categories: [plumbing], urgencies: [urgent, normal], fieldTypes: [], conditionOps: [], icons: ['droplet'], colors: ['red'],
+      processes: [{ key: 'basic', name: names('Базовий', 'Basic'), published: closing, draft: null, versions: [], categories: [1], open: [], builtIn: true, updatedAt: null }],
+      deadlines: [{ id: 5, categoryId: 1, urgencyId: null, process: '', state: '', limit: 4320, workHours: false, enabled: true, steps: [{ after: -120, do: 'remind' }] }],
+      workHours: { days: [{ from: '09:00', to: '18:00' }, null, null, null, null, null, null], daysOff: [] },
+    }
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/modules': { body: [feedModule(), requestsOn] },
+      'GET /admin/roles': { body: [] },
+      'GET /admin/request-setup': { body: setup },
+      'POST /admin/request-setup/deadlines': { body: { ...setup.deadlines[0], id: 6 } },
+      'PUT /admin/request-setup/work-hours': { body: setup.workHours },
+    })
+    const { user } = renderApp('/admin/requests?tab=setup')
+    const row = await screen.findByTestId('setup-deadline-5')
+    expect(row).toHaveTextContent('3 дн')
+    expect(row).toHaveTextContent('За 2 год до строку: Нагадати тим, на кого чекає')
+
+    await user.click(screen.getByTestId('new-deadline'))
+    await user.click(await screen.findByRole('combobox', { name: uk.requests.deadlines.target }))
+    await user.click(await screen.findByRole('option', { name: 'Виконана' }))
+    await user.click(screen.getByRole('combobox', { name: uk.requests.deadlines.do }))
+    await user.click(await screen.findByRole('option', { name: uk.requests.deadlines.actions.edge }))
+    await user.click(screen.getByRole('combobox', { name: uk.requests.deadlines.edge }))
+    expect(await screen.findByRole('option', { name: 'Знову в роботу' })).toHaveAttribute('data-combobox-disabled')
+    await user.click(screen.getByRole('option', { name: 'Закрити' }))
+    await user.type(screen.getByLabelText(/Підсумок/), 'Немає відповіді')
+    await user.click(screen.getByTestId('deadline-save'))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/request-setup/deadlines')[0]?.body).toEqual({
+      categoryId: null, urgencyId: null, process: 'basic', state: 'done', limit: 1440, workHours: false, enabled: true,
+      steps: [{ after: 0, do: 'edge', edge: 'close', text: 'Немає відповіді' }],
+    }))
+
+    await user.click(await screen.findByTestId('work-hours'))
+    await user.click(await screen.findByRole('switch', { name: 'Вівторок' }))
+    await user.click(screen.getByTestId('hours-save'))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/request-setup/work-hours')[0]?.body).toMatchObject({
+      days: [{ from: '09:00', to: '18:00' }, { from: '09:00', to: '18:00' }, null, null, null, null, null],
+    }))
+  }, 30000)
 })
 
 describe('Requests in the cabinet', () => {

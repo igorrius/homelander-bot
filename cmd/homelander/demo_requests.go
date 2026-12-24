@@ -21,6 +21,8 @@ type demoRequestWords struct {
 	// Two more calls about the same lift, merged into the first as duplicates.
 	liftAgain [2]string
 	callers   [2]string
+	// noAnswer is the outcome a finished request closes with by itself after 72 hours.
+	noAnswer string
 }
 
 var demoRequestTexts = map[string]demoRequestWords{
@@ -43,6 +45,7 @@ var demoRequestTexts = map[string]demoRequestWords{
 		residentReply: "Дякую! Буду вдома з 18:00.",
 		liftAgain:     [2]string{"Не працює ліфт", "Ліфт стоїть, не можу підняти візок"},
 		callers:       [2]string{"Ігор Савчук", "Марія Литвин"},
+		noAnswer:      "Роботу виконано. Закрито автоматично: зауважень за 72 години не було.",
 	},
 	"en": {
 		urgencies:  [3]string{"Emergency", "Urgent", "Normal"},
@@ -63,6 +66,7 @@ var demoRequestTexts = map[string]demoRequestWords{
 		residentReply: "Thank you! I'm home from 6 pm.",
 		liftAgain:     [2]string{"Lift not working", "Lift is stuck, I can't get the pram up"},
 		callers:       [2]string{"Ihor Savchuk", "Maria Lytvyn"},
+		noAnswer:      "The work is done. Closed automatically: no remarks in 72 hours.",
 	},
 }
 
@@ -114,6 +118,17 @@ func (s *seeder) requests(cookie string, resident, worker demoCookie, houses []i
 		s.call("POST", "/api/v1/admin/request-setup/categories", cookie, map[string]any{"name": w.categories[i], "icon": icon,
 			"defaultUrgencyId": def, "residentsMayFile": true, "teamRoleIds": team, "distribution": dist}, &c)
 		cat[i] = c.ID
+	}
+
+	// Deadlines: two working hours to accept, three days for an urgent request, and a finished one closes by itself.
+	for _, d := range []map[string]any{
+		{"process": "basic", "state": "new", "limit": 120, "workHours": true, "enabled": true,
+			"steps": []map[string]any{{"after": -30, "do": "remind"}, {"after": 0, "do": "dispatchers"}}},
+		{"urgencyId": urg[1], "limit": 3 * 24 * 60, "enabled": true, "steps": []map[string]any{{"after": -12 * 60, "do": "remind"}}},
+		{"process": "basic", "state": "done", "limit": 3 * 24 * 60, "enabled": true,
+			"steps": []map[string]any{{"after": 0, "do": "edge", "edge": "close", "text": w.noAnswer}}},
+	} {
+		s.call("POST", "/api/v1/admin/request-setup/deadlines", cookie, d, nil)
 	}
 
 	// The resident files about their flat and their entrance from the cabinet.

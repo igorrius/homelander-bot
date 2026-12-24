@@ -5,10 +5,6 @@ stairwell; a dispatcher takes phone calls and files requests for callers; the te
 process until it is closed, and the resident hears about every step that concerns them. It is off by default; turn
 it on in **Modules and integrations → Modules**.
 
-::: info Being built
-Deadlines on steps (timers that move a request on by themselves) come in a later version.
-:::
-
 ## Who does what {#roles}
 
 Rights come from [roles](people.md#roles), as everywhere else. The module adds five permissions, in the
@@ -111,6 +107,32 @@ People with **Approve requests** in that group see the vote in the request and a
 when enough approve, the request takes the move by itself. The person who sent the request for approval can vote only if the move allows it. A
 dispatcher can't skip an approval by moving the request by hand, unless the step it leads to allows that.
 
+## Deadlines {#deadlines}
+
+**Requests → Setup → Deadlines** says how long requests may take. There are none until you add one. A deadline limits
+either one step of a process ("New: 2 hours to accept it") or the whole way **from filing to closing**, for every
+request or only for a category, an urgency level or both. When several fit, the most specific one applies.
+
+Each deadline has actions, before it, at it or after it:
+
+| Action | What happens |
+|---|---|
+| **Remind whoever it waits for** | the bot writes to those who have not voted on an approval yet, else to the assignees, else to the category's team or the dispatchers |
+| **Tell the dispatchers**, **Tell a label** | the bot writes to every dispatcher, or to a label such as the manager or the staff chat |
+| **Change the urgency** | for example, raise it to Emergency |
+| **Move it on by itself** | the request takes a move of its step, for example closes when the resident has not answered for 72 hours; the comment you write goes with it. Only a move that asks for nothing or for one text can be taken |
+
+- **Working hours.** The clock runs day and night, or only in the community's **Working hours** (Monday to Friday, 9 to
+  18, until you change them; add holidays there), in the time zone of the server (`TZ`).
+- **Pauses.** In the [process editor](#process-editor) a step can **pause the deadline to close**, for example
+  "Waiting for parts". While a project leads a request, that clock stands too.
+- On the board every request shows how much time is left or how long it is overdue, and **Overdue** with a count keeps
+  only the late ones. The request's page shows its deadlines, and its closed part keeps a line about every deadline that
+  passed. Residents don't see deadlines.
+- A new or changed deadline applies to open requests at once, but nothing is sent about moments that passed before it.
+- A request that comes back to a step gets the step's full time again. After five automatic moves in a row a request
+  waits for a person.
+
 ## In the panel {#in-the-panel}
 
 ![The requests board in the panel](/screenshots/en/admin-requests-light.webp){.shot .light-only}
@@ -126,7 +148,7 @@ residents: picking one files the request for them (they get its news in the bot)
 which stay editable for a relative or another number; the request keeps a name or phone only where it differs from
 the person's profile. **Someone else** is a caller who is not registered. Without the right to see contacts the
 resident's phone shows masked and is not filled in. The **Setup** tab (with **Set up requests**) holds the categories with their
-teams and the urgency levels.
+teams, the urgency levels, the processes and the deadlines.
 
 A request's page shows its title, category, number, step, urgency, assignees, place and who filed it, then the
 moves the person may take now (**Accept**, **Mark done**, **Close**, **Reject**…), and for a dispatcher
@@ -201,7 +223,7 @@ building remains.
 ## For AI agents {#mcp}
 
 An agent can read and change the setup (`requests_setup_get`, `requests_category_save`,
-`requests_urgency_save`), build processes (`requests_guide` explains the graph format, then
+`requests_urgency_save`, `requests_deadline_save`, `requests_deadline_delete`, `requests_work_hours_save`), build processes (`requests_guide` explains the graph format, then
 `requests_process_get`, `requests_process_save` for the draft and `requests_process_validate`; publishing,
 `requests_process_publish`, is a [proposal](../mcp.md#proposals) an admin applies) and read the numbers (`requests_stats`): open and closed requests by category, urgency and
 step. It never reads a request itself, except with the `personal` scope for [projects](#projects):

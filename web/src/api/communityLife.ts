@@ -31,7 +31,7 @@ export interface CommunityLife {
     unregistered: number | null
   } | null
   vehicles: { cars: number; owners: number; days: DayCount[]; calls: number; answered: number; declined: number; expired: number } | null
-  requests: { open: number; unassigned: number; weeks: DayCount[]; medianCloseHours: number | null } | null
+  requests: { open: number; unassigned: number; overdue: number; weeks: DayCount[]; medianCloseHours: number | null } | null
 }
 
 /** Someone who writes in the chats without being registered. */

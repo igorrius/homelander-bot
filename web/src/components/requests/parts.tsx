@@ -1,6 +1,6 @@
 import { ActionIcon, Anchor, Badge, Button, Card, Checkbox, Group, Paper, Stack, Text, Textarea, ThemeIcon, Tooltip } from '@mantine/core'
 import {
-  IconAlertTriangle, IconArrowRight, IconBolt, IconBucket, IconBuilding, IconCamera, IconCar, IconDoor, IconDroplet, IconElevator,
+  IconAlertTriangle, IconArrowRight, IconBolt, IconBucket, IconBuilding, IconCamera, IconCar, IconClock, IconDoor, IconDroplet, IconElevator,
   IconEye, IconFile, IconFlame, IconKey, IconLock, IconTool, IconTrash, IconTree, IconUserCheck, IconWifi,
   IconWorld, type Icon,
 } from '@tabler/icons-react'
@@ -9,8 +9,9 @@ import { useTranslation } from 'react-i18next'
 import { pickText } from '../../api/installedModules'
 import type { TFunction } from 'i18next'
 import {
-  requestFileUrl, uploadRequestFile, type Process, type RequestEntry, type RequestFile, type RequestUrgency, type RequestView,
+  requestFileUrl, uploadRequestFile, type Process, type RequestDue, type RequestEntry, type RequestFile, type RequestUrgency, type RequestView,
 } from '../../api/requests'
+import { dueText } from '../../lib/deadlines'
 import { errorText } from '../../lib/errors'
 import { FilesPicker } from '../FilesPicker'
 import { isFinal, personName, placeText, stateName } from '../../lib/requests'
@@ -40,6 +41,18 @@ export function StateBadge({ p, state, isPublic }: { p: Process | undefined; sta
   return <Badge color={stateColors[state] ?? 'violet'} variant={isFinal(p, state) ? 'outline' : 'filled'} size="sm">{stateName(p, state, i18n.language, isPublic)}</Badge>
 }
 
+/** When a request is due: how long is left, or how long ago it should have been done. */
+export function DueBadge({ due }: { due: RequestDue | null | undefined }) {
+  const { t, i18n } = useTranslation()
+  if (!due) return null
+  const { text, color } = dueText(t, due)
+  return (
+    <Tooltip label={`${due.whole ? t('requests.due.whole') : t('requests.due.step')}: ${due.at ? formatDateTime(due.at, i18n.language) : t('requests.due.pausedHint')}`}>
+      <Badge color={color} variant={color === 'red' ? 'filled' : 'light'} size="sm" tt="none" leftSection={<IconClock size={12} />} style={{ flexShrink: 0 }} data-testid="due-badge">{text}</Badge>
+    </Tooltip>
+  )
+}
+
 /** A file of an entry: a photo as a thumbnail, anything else as a link. */
 export function FileChip({ requestId, f }: { requestId: number; f: RequestFile }) {
   const url = requestFileUrl(requestId, f)
@@ -62,6 +75,7 @@ function entryLine(t: TFunction, v: RequestView, e: RequestEntry, lang: string, 
   const d = (e.data ?? {}) as Record<string, unknown>
   if (e.kind === 'transition') {
     const to = stateName(v.processGraph, String(d.to ?? ''), lang, isPublic)
+    if (d.deadline) return t('requests.entry.deadlineMoved', { to })
     return d.manual ? t('requests.entry.moved', { to }) : t('requests.entry.transition', { to })
   }
   if (e.kind === 'assignment') {
@@ -79,6 +93,9 @@ function entryLine(t: TFunction, v: RequestView, e: RequestEntry, lang: string, 
     return `${label}: ${value}`
   }
   if (e.kind === 'system') {
+    if (d.deadline_passed) return t(d.whole ? 'requests.entry.deadlineWhole' : 'requests.entry.deadlineStep', { due: formatDateTime(String(d.due ?? ''), lang) })
+    if (d.deadline_urgency) return t('requests.entry.deadlineUrgency', { name: d.urgency_name })
+    if (d.deadline_stuck) return t('requests.entry.deadlineStuck', { edge: pickText(v.processGraph.edges.find((x) => x.id === d.deadline_stuck)?.label, lang) || String(d.deadline_stuck) })
     if (d.merged_into) return t('requests.entry.merged', { number: d.merged_into })
     if (d.duplicate) return t('requests.entry.duplicate', { number: d.duplicate })
     if (d.unmerged_from) return t('requests.entry.unmerged', { number: d.unmerged_from })
@@ -97,7 +114,8 @@ function entryLine(t: TFunction, v: RequestView, e: RequestEntry, lang: string, 
 function Entry({ v, e, isPublicView, onPublish }: { v: RequestView; e: RequestEntry; isPublicView: boolean; onPublish?(id: number): void }) {
   const { t, i18n } = useTranslation()
   const line = entryLine(t, v, e, i18n.language, isPublicView)
-  const who = e.authorModule ? t('requests.module', { code: e.authorModule }) : personName(v, e.authorUserId, t)
+  const auto = !e.authorUserId && Object.keys(e.data ?? {}).some((k) => k.startsWith('deadline'))
+  const who = auto ? t('requests.automatic') : e.authorModule ? t('requests.module', { code: e.authorModule }) : personName(v, e.authorUserId, t)
   return (
     <Paper withBorder p="sm" radius="md" data-testid={`entry-${e.id}`}
       bg={e.public ? undefined : 'var(--mantine-color-yellow-light)'}>
@@ -184,6 +202,18 @@ export function RequestFacts({ v, isPublicView }: { v: RequestView; isPublicView
         )}
       </Group>
       <Text size="sm">{placeText(t, v.place)}</Text>
+      {!isPublicView && v.dues.map((d, i) => {
+        const auto = d.autoEdge ? pickText(v.processGraph.edges.find((e) => e.id === d.autoEdge)?.label, i18n.language) || d.autoEdge : ''
+        return (
+          <Group key={i} gap="xs" data-testid="request-due">
+            <DueBadge due={d} />
+            <Text size="sm" c="dimmed">
+              {d.whole ? t('requests.due.whole') : t('requests.due.step')}: {d.at ? formatDateTime(d.at, i18n.language) : t('requests.due.pausedHint')}
+              {auto && ` · ${t('requests.due.auto', { edge: auto })}`}
+            </Text>
+          </Group>
+        )
+      })}
     </Stack>
   )
 }
