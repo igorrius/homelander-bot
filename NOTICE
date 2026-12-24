@@ -17,3 +17,8 @@ next to this file in the release archives and the container image.
 Third-party icons: module pages embed the outline set of Tabler Icons, Copyright
 (c) 2020-2026 Paweł Kuna (https://github.com/tabler/tabler-icons), licensed under
 the MIT License. The data and the licence are in internal/domain/pageicons.
+
+Third-party signature engine: the server (through github.com/igorrius/uapki-go) and
+the web app contain UAPKI (https://github.com/specinfo-ua/UAPKI) compiled to
+WebAssembly, licensed under the BSD 2-Clause License. The web app's copy and the
+licence are in web/src/lib/kep.

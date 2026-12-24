@@ -12,7 +12,8 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-// The samples are the Diia test provider's (expired) signatures of "The quick brown fox…" from UAPKI's tests. With
+// The samples are the Diia test provider's (expired) signatures of "The quick brown fox…" from UAPKI's tests;
+// browser-detached.p7s is made by web/src/lib/kep with the same test key. With
 // no trusted list and no network the chain is never trusted: the checks below are the ones that end before trust.
 
 func read(t *testing.T, name string) []byte {
@@ -47,7 +48,7 @@ func TestVerifyMatchesTheDocument(t *testing.T) {
 	v := verifier(t)
 	ctx := context.Background()
 	fox := read(t, "test-fox.txt")
-	for _, name := range []string{"bes-attached.p7s", "bes-detached.p7s", "t-attached.p7s"} {
+	for _, name := range []string{"bes-attached.p7s", "bes-detached.p7s", "browser-detached.p7s", "t-attached.p7s"} {
 		c, err := v.VerifySignature(ctx, read(t, name), fox)
 		if err != nil {
 			t.Fatal(name, err)
@@ -74,7 +75,7 @@ func TestVerifyMatchesTheDocument(t *testing.T) {
 func TestVerifyOtherDocument(t *testing.T) {
 	v := verifier(t)
 	ctx := context.Background()
-	for _, name := range []string{"bes-attached.p7s", "bes-detached.p7s"} {
+	for _, name := range []string{"bes-attached.p7s", "bes-detached.p7s", "browser-detached.p7s"} {
 		c, err := v.VerifySignature(ctx, read(t, name), []byte("another document"))
 		if err != nil {
 			t.Fatal(name, err)

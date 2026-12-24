@@ -26,10 +26,10 @@ func TestSignedCopy(t *testing.T) {
 	}
 	signed := at.Add(time.Hour)
 	stamps := make([]domain.SignStamp, 0, 9)
-	for range 9 { // more stamps than fit on one sheet
+	for i := range 9 { // more stamps than fit on one sheet
 		stamps = append(stamps, domain.SignStamp{Signer: "Олена Коваленко", CertName: "Коваленко Олена Петрівна",
 			TaxID: "3012345678", CertIssuer: "КНЕДП ДП «ДІЯ»", CertSerial: "5E984D526F82F38F0400000041A2B30091C2D400",
-			Format: "CAdES-T", Qualified: true, QSCD: true, PAdES: true, SigningTime: &signed, CheckedAt: &signed})
+			Format: "CAdES-T", Qualified: true, QSCD: i > 0, PAdES: true, SigningTime: &signed, CheckedAt: &signed})
 	}
 	for _, lang := range []string{"uk", "en"} {
 		c := domain.SignedCopy{Lang: lang, Community: "K7", Made: at, DocID: 7, Title: "Протокол №1",
