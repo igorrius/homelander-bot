@@ -13,7 +13,7 @@ import { ReasonModal } from '../../pages/admin/property/ReasonModal'
 import { DayInput } from '../DayInput'
 import { filesOk, useFileError } from '../../lib/projectFiles'
 import { FileList, FilePicker } from './ProjectFiles'
-import { mockLines } from './EstimateBlock'
+import { mockLines } from './estimateMock'
 
 /** A stage's name for an expense line: its number and title; nothing for a project without stages. */
 function stageName(p: Project, stageId: number): string {
