@@ -8,7 +8,7 @@ require (
 	github.com/beevik/etree v1.8.1
 	github.com/igorrius/go-vein v0.1.2
 	github.com/igorrius/promtop v0.6.0
-	github.com/igorrius/qjs v0.1.2
+	github.com/igorrius/qjs v0.2.1
 	github.com/igorrius/uapki-go v0.3.1
 	github.com/klauspost/compress v1.21.0
 	github.com/minio/minio-go/v7 v7.4.1
