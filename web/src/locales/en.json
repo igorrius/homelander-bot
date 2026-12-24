@@ -2649,7 +2649,13 @@
         "reason": "Reason: {{reason}}",
         "start": "The agenda, the settings and the list of owners will be fixed and can’t be changed any more.",
         "cancel": "The voting stops. It can’t be resumed.",
-        "delete": "The draft goes away with its questions and files."
+        "delete": "The draft goes away with its questions and files.",
+        "close": "The voting ends and the results become final.",
+        "sends": "These rules replace the current ones. The bot will send reports by them.",
+        "send": "The bot sends the report to these chats at once.",
+        "daily": "every day at {{at}}",
+        "final": "results after closing",
+        "off": "off"
       }
     },
     "installed": {
@@ -4013,7 +4019,8 @@
         "vote": "Entered a vote",
         "vote_annul": "Annulled a vote",
         "vote_scan": "Added a scan of a sheet",
-        "remind": "Reminded those who had not voted"
+        "remind": "Reminded those who had not voted",
+        "sends": "Changed how the voting's reports are sent"
       }
     }
   },
@@ -6112,7 +6119,9 @@
       "voters": "Voters",
       "results": "Results",
       "ballots": "Votes",
-      "turnout": "Turnout"
+      "turnout": "Turnout",
+      "report": "Report",
+      "sends": "Sending"
     },
     "form": {
       "title": "Title",
@@ -6450,6 +6459,54 @@
       "count_other": "The bot will invite {{count}} people.",
       "none": "The bot will write to nobody.",
       "only": "The bot writes only to the people of the chosen labels, so only they are counted here."
+    },
+    "reports": {
+      "part": "Which report",
+      "parts": {
+        "all": "General",
+        "section": "Section",
+        "public": "Public"
+      },
+      "section": "Section",
+      "hint": {
+        "all": "Turnout by area, the decision on each question, and the sections (entrances or houses) compared.",
+        "section": "One section's turnout, how many premises voted in full, in part and not yet, and its place among the others.",
+        "public": "Turnout and decisions alone, without sections or premises: for people outside the community."
+      },
+      "closedHint": "Always shows which premises voted and the results, even while residents can't see them yet. How anyone voted is never here. Downloads are written to the log."
+    },
+    "sends": {
+      "intro": "The bot sends reports on its own: a picture with a short text. The rules can change while people vote. Chats get totals only, never flat numbers.",
+      "trial": "This is a trial voting, so the bot sends every report in private, only to those who try it out. Nothing goes to chats.",
+      "draft": "Sending begins together with the survey.",
+      "add": "Add a rule",
+      "report": {
+        "all": "General report",
+        "section": "Each section's report",
+        "public": "Public report"
+      },
+      "active": "On",
+      "at": "Every day at",
+      "atHint": "While the survey runs. Empty: no daily report.",
+      "labelsHint": "Chats and people with these labels get the report.",
+      "sections": "Where each section's report goes",
+      "sectionsHint": "Each section gets its own report only. Sections without labels are skipped.",
+      "onClose": "Send the final results once the voting is closed",
+      "last": "Last sent {{at}}.",
+      "reached_one": "Sent to {{count}} chat or person.",
+      "reached_few": "Sent to {{count}} chats and people.",
+      "reached_many": "Sent to {{count}} chats and people.",
+      "reached_other": "Sent to {{count}} chats and people.",
+      "error": {
+        "no_chats": "The labels lead to no chat and to nobody in the bot.",
+        "no_sections": "There are no sections to send to.",
+        "failed": "Sending failed."
+      },
+      "preview": "See the message",
+      "goesTo": "Goes to",
+      "now": "Send now",
+      "nowConfirm": "The report goes to this rule's chats at once. The schedule stays as it is.",
+      "delete": "Delete"
     }
   }
 }

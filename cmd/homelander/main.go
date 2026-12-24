@@ -381,7 +381,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleStart("q_", questionnaires)
 	renderer := report.New(tr)
 	renderer.Logo = catalog.SiteIconImage
-	meetings.Draw = renderer
+	meetings.Draw, meetings.Cards = renderer, renderer
 	signatures.Copies = renderer // copies of signed documents with stamps
 	communityReports := &domain.CommunityReportService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale}
 	life := &domain.CommunityLifeService{R: repos, Now: now, Modules: modules, Reports: communityReports, Vehicles: vehicles, Requests: requests}
@@ -535,7 +535,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	httpapi.RegisterOAuth(server, api)
 	httpapi.RegisterCabinet(server, api)
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports,
-		Questionnaires: questionnaires, DefaultLocale: siteLocale}
+		Questionnaires: questionnaires, Meetings: meetings, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Fields: fields, Modules: modules, Runtime: moduleRuntime,
 		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Life: life, Requests: requests, Meetings: meetings, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,

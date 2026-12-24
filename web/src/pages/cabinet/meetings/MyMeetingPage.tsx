@@ -1,3 +1,5 @@
+import { meetingReportFile } from '../../../api/meetingReports'
+import { ReportPdfButton } from '../../../components/ReportPanel'
 import { Alert, Anchor, Badge, Button, Card, Group, Loader, Progress, SimpleGrid, Stack, Tabs, Text, Title } from '@mantine/core'
 import { IconHome, IconListNumbers } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
@@ -112,6 +114,7 @@ function Body({ m }: { m: MyMeeting }) {
         </Alert>
       )}
       <Voted m={m} />
+      {m.seeTurnout && <ReportPdfButton path={(lang) => `/me/meetings/${m.id}/report?lang=${lang}`} file={meetingReportFile(m.id, 'all', '', 'pdf', 'open')} />}
       {m.seeTurnout ? (
         <Tabs defaultValue="questions" keepMounted={false}>
           <Tabs.List mb="md">

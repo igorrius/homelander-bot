@@ -291,7 +291,7 @@ func (s *MeetingService) RunTimer(ctx context.Context, log *slog.Logger) {
 	tk := time.NewTicker(5 * time.Minute)
 	defer tk.Stop()
 	for {
-		if err := s.TellDue(ctx); err != nil && ctx.Err() == nil {
+		if err := errors.Join(s.TellDue(ctx), s.SendDue(ctx)); err != nil && ctx.Err() == nil {
 			log.Warn("meetings round failed", "err", err)
 		}
 		select {

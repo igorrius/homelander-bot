@@ -57,7 +57,7 @@ func parseReportCardOrigin(origin string) (ReportKind, int64, bool) {
 }
 
 // ReportPermission is the permission the reports of a kind need in the panel and the bot (roles spec §5.3): poll
-// reports polls.results.view, questionnaire reports questionnaires.manage, project reports projects.manage, the
+// reports polls.results.view, general meetings meetings.manage, questionnaire reports questionnaires.manage, project reports projects.manage, the
 // ownership register property.manage and the community's coverage report reports.view. ok is false for a kind
 // that has none.
 func ReportPermission(kind ReportKind) (p Permission, ok bool) {
@@ -71,6 +71,7 @@ var reportPerms = map[ReportKind]Permission{
 	ReportProject:       PermProjectsManage,
 	ReportRegister:      PermPropertyManage,
 	ReportCoverage:      PermReportsView,
+	ReportMeeting:       PermMeetingsManage,
 }
 
 // canReport reports whether u holds the permission of the reports of kind.

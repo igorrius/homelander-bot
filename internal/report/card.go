@@ -67,16 +67,16 @@ func (d *doc) card() (*sheet, error) {
 	if r.Ranking != nil && len(r.Ranking.Rows) > 0 {
 		rankingH = sectionTitleHeight(s, mainW, r.Ranking.Title) + 11*float64(min(len(r.Ranking.Rows), 2)) + 6
 	}
-	if !drew && rankingH > 0 {
+	if !drew && rankingH > 0 && !r.BarsFirst {
 		my = d.cardRanking(s, mainX, y, mainW, bottom-y) + 5
 	}
 	// The bars when the title and two rows still fit.
 	if len(r.Bars) > 0 && len(r.Bars[0].Rows) > 0 && my+sectionTitleHeight(s, mainW, r.Bars[0].Title)+23 <= bottom {
 		my = d.cardBars(s, mainX, my, mainW, bottom-my) + 5
 	}
-	// With a grid, the ranking too when its title and two rows fit under it.
-	if drew && rankingH > 0 && my+rankingH <= bottom {
-		my = d.cardRanking(s, mainX, my, mainW, bottom-my)
+	// With a grid or the bars first, the ranking too when its title and two rows fit under them.
+	if (drew || r.BarsFirst) && rankingH > 0 && my+rankingH <= bottom {
+		my = d.cardRanking(s, mainX, my, mainW, bottom-my) + 5
 	}
 	// The facts (status, dates, spent) under the rest, when they fit whole.
 	if fh := d.factsHeight(s, mainW); fh > 0 && my+fh <= bottom {

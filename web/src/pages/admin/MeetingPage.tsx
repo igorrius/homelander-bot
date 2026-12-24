@@ -1,13 +1,14 @@
 import { Alert, Anchor, Button, Card, Group, List, Loader, Modal, SimpleGrid, Stack, Tabs, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
-import { IconCircleCheck, IconFileText, IconBuildingBank, IconChartBar, IconChecklist, IconHome, IconListNumbers, IconPlayerPlay, IconSettings, IconTrash, IconUsers, IconX } from '@tabler/icons-react'
+import { IconCircleCheck, IconFileText, IconBuildingBank, IconChartBar, IconChecklist, IconHome, IconListNumbers, IconPlayerPlay, IconReportAnalytics, IconSend, IconSettings, IconTrash, IconUsers, IconX } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import {
   useCancelMeeting, useCloseMeeting, useDeleteMeeting, useMeetingResults, useReopenMeeting, useMeeting, useSaveMeeting, useStartMeeting, type Meeting, type MeetingDraft, type MeetingIssue,
 } from '../../api/meetings'
+import { useMeetingSends, type MeetingSend } from '../../api/meetingReports'
 import { formatDay } from '../../api/property'
 import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
@@ -23,14 +24,16 @@ import { BallotsTab } from './meetings/BallotsTab'
 import { MarkdownArea } from './meetings/MarkdownArea'
 import { withKey, type EditedQuestion } from './meetings/editedQuestion'
 import { QuestionsTab } from './meetings/QuestionsTab'
+import { ReportTab } from './meetings/ReportTab'
 import { ResultsTab } from './meetings/ResultsTab'
+import { SendsTab } from './meetings/SendsTab'
 import { SettingsTab } from './meetings/SettingsTab'
 import { SheetTab } from './meetings/SheetTab'
 import { VotersTab } from './meetings/VotersTab'
 import { MeetingStateBadge, TrialBadge } from './MeetingsAdminPage'
 import { ModuleGate } from './ModuleOff'
 
-type Tab = 'meeting' | 'questions' | 'settings' | 'sheet' | 'voters' | 'results' | 'ballots' | 'turnout'
+type Tab = 'meeting' | 'questions' | 'settings' | 'sheet' | 'voters' | 'results' | 'ballots' | 'turnout' | 'report' | 'sends'
 type Edited = Omit<MeetingDraft, 'questions'> & { questions: EditedQuestion[] }
 
 const edited = (m: Meeting): Edited => ({
@@ -145,6 +148,8 @@ function Editor({ m }: { m: Meeting }) {
   const turnout = useMeetingResults(m.id, started).data?.turnout
   const ballots = turnout ? turnout.sheets + turnout.atMeeting + turnout.invalid + turnout.annulled : 0
   const [d, setD] = useState<Edited>(() => edited(m))
+  const rules = useMeetingSends(m.id).data?.length ?? 0
+  const [sends, setSends] = useState<MeetingSend[] | null>(null)
   const [tab, setTab] = useState<Tab>(m.state === 'draft' ? 'meeting' : 'results')
   const [opened, setOpened] = useState<string | null>(null)
   const [cancelling, cancelModal] = useDisclosure(false)
@@ -182,6 +187,11 @@ function Editor({ m }: { m: Meeting }) {
   const text = (k: 'title' | 'organisation' | 'place' | 'surveyor', hint?: string, required = false) => (
     <TextInput label={t(`meetings.form.${k}`)} description={hint} value={d[k]} maxLength={200} required={required} disabled={readOnly} error={fields[k]}
       onChange={(e) => set({ [k]: e.currentTarget.value })} />
+  )
+
+  // A draft is about its texts first; once people vote, about how it goes.
+  const sendsTab = (
+    <Tabs.Tab value="sends" leftSection={<IconSend size={16} />} rightSection={rules > 0 && <CountBadge n={rules} variant="light" />}>{t('meetings.tabs.sends')}</Tabs.Tab>
   )
 
   return (
@@ -223,6 +233,8 @@ function Editor({ m }: { m: Meeting }) {
             rightSection={ballots > 0 && <CountBadge n={ballots} variant="light" />}>{t('meetings.tabs.ballots')}</Tabs.Tab>}
           {started && <Tabs.Tab value="turnout" leftSection={<IconHome size={16} />}
             rightSection={!!turnout && turnout.full + turnout.part > 0 && <CountBadge n={turnout.full + turnout.part} variant="light" />}>{t('meetings.tabs.turnout')}</Tabs.Tab>}
+          {started && m.state !== 'cancelled' && <Tabs.Tab value="report" leftSection={<IconReportAnalytics size={16} />}>{t('meetings.tabs.report')}</Tabs.Tab>}
+          {started && m.state !== 'cancelled' && sendsTab}
           <Tabs.Tab value="meeting" leftSection={<IconFileText size={16} />} color={wrong('meeting') ? 'red' : undefined}>{t('meetings.tabs.meeting')}</Tabs.Tab>
           <Tabs.Tab value="questions" leftSection={<IconListNumbers size={16} />} color={wrong('questions') ? 'red' : undefined}
             rightSection={d.questions.length > 0 && <CountBadge n={d.questions.length} variant="light" />}>{t('meetings.tabs.questions')}</Tabs.Tab>
@@ -230,10 +242,13 @@ function Editor({ m }: { m: Meeting }) {
           <Tabs.Tab value="sheet" leftSection={<IconFileText size={16} />}>{t('meetings.tabs.sheet')}</Tabs.Tab>
           <Tabs.Tab value="voters" leftSection={<IconUsers size={16} />}
             rightSection={m.roll.votes > 0 && <CountBadge n={m.roll.votes} variant="light" />}>{t('meetings.tabs.voters')}</Tabs.Tab>
+          {!started && sendsTab}
         </Tabs.List>
         {started && <Tabs.Panel value="results"><ResultsTab m={m} /></Tabs.Panel>}
         {started && seesVotes && <Tabs.Panel value="ballots"><BallotsTab m={m} /></Tabs.Panel>}
         {started && <Tabs.Panel value="turnout"><Turnout id={m.id} plain={m.trial} /></Tabs.Panel>}
+        {started && m.state !== 'cancelled' && <Tabs.Panel value="report"><ReportTab m={m} /></Tabs.Panel>}
+        {m.state !== 'cancelled' && <Tabs.Panel value="sends"><SendsTab m={m} edited={sends} onEdit={setSends} /></Tabs.Panel>}
         <Tabs.Panel value="meeting">
           <Card withBorder>
             <Stack>

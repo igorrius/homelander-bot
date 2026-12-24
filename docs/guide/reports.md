@@ -9,7 +9,7 @@ more, how each flat voted. Homelander draws it on the server, without a browser,
 
 Every report and card says "Powered by Homelander" at the bottom. There are five: the
 [**poll report**](#poll), the [**project report**](#project), the [**advanced poll report**](#questionnaire),
-the [**register of ownership**](#register) and [**who is in Homelander**](#coverage).
+the [**register of ownership**](#register) and [**who is in Homelander**](#coverage). The voting of a general meeting has [its own reports](meetings.md#reports) in the same style.
 
 ![A poll report's card](/screenshots/en/report-poll-card.webp){.shot}
 

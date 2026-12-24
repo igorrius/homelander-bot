@@ -219,6 +219,7 @@ func (in meetingBallotAddIn) input(m domain.Meeting) (domain.BallotInput, error)
 }
 
 func (t tools) addMeetingVotes(s *mcp.Server) {
+	t.addMeetingSends(s)
 	d := t.d.Meetings
 	mcp.AddTool(s, &mcp.Tool{Name: "meeting_results", Description: "Count a voting that started: votes for and against each " +
 		"question, what they are measured against (area: hundredths of m² of all premises; owners: all co-owners; present: those who " +

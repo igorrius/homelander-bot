@@ -42,6 +42,8 @@ type ReportLibrary struct {
 	Polls     *PollService
 	Projects  *ProjectService
 	Community *CommunityReportService
+	// Meetings lists the votings of general meetings that started (nil: none).
+	Meetings *MeetingService
 	// Questionnaires lists the open and closed questionnaires (nil: none).
 	Questionnaires *QuestionnaireService
 	// DefaultLocale is the community's language: the reports' language unless the caller asks for another.
@@ -88,8 +90,8 @@ func moduleOn(ctx context.Context, m *ModuleService, code string) (bool, error) 
 }
 
 // List is the reports the community has now that u may read, each kind by its permission (ReportPermission): the
-// open and closed polls (no drafts, no cancelled ones), the published projects of every status, newest first, then
-// the register (while Property is on) and the coverage report. A module that is off lists nothing.
+// open and closed polls (no drafts, no cancelled ones), the published projects of every status, newest first, the
+// votings of general meetings that started, then the register (while Property is on) and the coverage report. A module that is off lists nothing.
 func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error) {
 	if err := reportAny(u); err != nil {
 		return nil, err
@@ -144,6 +146,24 @@ func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error)
 			}
 		}
 	}
+	if s.Meetings != nil && canReport(u, ReportMeeting) {
+		on, err := moduleOn(ctx, s.Meetings.Modules, MeetingsCode)
+		if err != nil {
+			return nil, err
+		}
+		if on {
+			ms, err := s.R.Meetings.List(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, m := range ms {
+				if m.State == MeetingOpen || m.State == MeetingClosed {
+					out = append(out, ReportEntry{Kind: ReportMeeting, ID: m.ID, Title: s.Meetings.shownTitle(m, s.Locale(ctx)), State: m.State,
+						Levels: levelFiles(m.reportTable)})
+				}
+			}
+		}
+	}
 	if s.Community != nil {
 		kinds, err := s.Community.Kinds(ctx)
 		if err != nil {
@@ -171,6 +191,11 @@ func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error)
 // cancelled poll and a draft project have no report (ErrNotFound / ErrConflict / ErrProjectDraft); a module that is
 // off gives ErrModuleOff.
 func (s *ReportLibrary) Build(ctx context.Context, kind ReportKind, id int64, level ReportLevel, lang string, u User) (Report, error) {
+	return s.BuildPart(ctx, kind, id, MeetingReportScope{}, level, lang, u)
+}
+
+// BuildPart is Build for a part of a general meeting's report; no other kind has parts (ErrNotFound).
+func (s *ReportLibrary) BuildPart(ctx context.Context, kind ReportKind, id int64, scope MeetingReportScope, level ReportLevel, lang string, u User) (Report, error) {
 	p, ok := ReportPermission(kind)
 	if !ok {
 		return Report{}, ErrNotFound
@@ -181,7 +206,15 @@ func (s *ReportLibrary) Build(ctx context.Context, kind ReportKind, id int64, le
 	if level != ReportOpen && level != ReportClosed {
 		return Report{}, &ValidationError{Fields: map[string]string{"level": "invalid"}}
 	}
+	if scope != (MeetingReportScope{}) && kind != ReportMeeting {
+		return Report{}, ErrNotFound
+	}
 	switch kind {
+	case ReportMeeting:
+		if s.Meetings == nil {
+			return Report{}, ErrNotFound
+		}
+		return s.Meetings.Report(ctx, id, scope, level, lang)
 	case ReportPoll:
 		if s.Polls == nil {
 			return Report{}, ErrNotFound
@@ -231,6 +264,8 @@ func (s *ReportLibrary) Exported(ctx context.Context, a Actor, action string, ki
 	switch kind {
 	case ReportPoll:
 		target = PollTarget(id)
+	case ReportMeeting:
+		target = MeetingTarget(id)
 	case ReportProject:
 		target = ProjectTarget(id)
 	case ReportQuestionnaire:

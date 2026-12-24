@@ -314,6 +314,11 @@ type MeetingRepo interface {
 	SettleESheet(ctx context.Context, id, ballotID int64, refused string) error
 	// SetTold records when the bot invited the voters or reminded them (nil leaves the other as it is).
 	SetTold(ctx context.Context, id int64, invited, reminded *time.Time) error
+	// Sends returns a meeting's rules for sending reports, in order. SaveSends makes them exactly these: known ids are
+	// updated, others inserted, the missing ones deleted; MarkSend records what came of a sending.
+	Sends(ctx context.Context, meetingID int64) ([]MeetingSend, error)
+	SaveSends(ctx context.Context, meetingID int64, xs []MeetingSend) error
+	MarkSend(ctx context.Context, x MeetingSend) error
 }
 
 // Audit actions.
@@ -332,6 +337,7 @@ const (
 	ActMeetingAnnul  = "meetings.vote_annul"
 	ActMeetingScan   = "meetings.vote_scan"
 	ActMeetingRemind = "meetings.remind"
+	ActMeetingSends  = "meetings.sends"
 )
 
 // MeetingTarget is the audit target of a meeting.

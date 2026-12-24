@@ -103,6 +103,24 @@ describe('A running voting', () => {
     }))
   }, 20000)
 
+  it('changes where the reports go while people vote', async () => {
+    const rule = { id: 3, report: 'all', at: '10:00', onClose: true, active: true, labelIds: [1], sections: [], lastAt: null, lastPlaces: 0, lastError: '' }
+    const { calls } = mockApi({ ...votes, 'GET /admin/meetings/7/sends': { body: { items: [rule] } }, 'GET /admin/labels': { body: [] }, 'GET /admin/chats': { body: [] },
+      'GET /admin/meetings/7/sections': { body: { items: [{ key: 'e1', name: 'Секція 1', premises: 5 }] } }, 'PUT /admin/meetings/7/sends': { body: { items: [{ ...rule, active: false }] } } })
+    const { user } = renderApp('/admin/meetings/7')
+    await user.click(await screen.findByRole('tab', { name: new RegExp(uk.meetings.tabs.sends) }))
+    const card = await screen.findByTestId('send-1')
+    expect(within(card).getByRole('button', { name: uk.meetings.sends.now })).toBeEnabled()
+    await user.click(within(card).getByLabelText(uk.meetings.sends.active))
+    expect(within(card).getByRole('button', { name: uk.meetings.sends.now })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: uk.meetings.sends.report.section }))
+    expect(within(await screen.findByTestId('send-2')).getByText('Секція 1')).toBeInTheDocument()
+    await user.click(within(screen.getByTestId('send-2')).getByRole('button', { name: uk.meetings.sends.delete }))
+    await user.click(screen.getByTestId('sends-save'))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/meetings/7/sends')[0]?.body).toMatchObject({ items: [{ id: 3, active: false, labelIds: [1] }] }))
+    await waitFor(() => expect(screen.queryByTestId('sends-bar')).not.toBeInTheDocument())
+  }, 20000)
+
   it('reminds the people who have not voted and says why it can not', async () => {
     let first = true
     const { calls } = mockApi({ ...votes, 'POST /admin/meetings/7/remind': () => {

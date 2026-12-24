@@ -302,6 +302,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `meeting_voters`, `meeting_voter_sheet` | who votes with their shares and weights, and one owner's filled-in sheet; needs `personal` |
 | `meeting_results`, `meeting_turnout` | the count of a voting, and which premises took part (never how they voted) |
 | `meeting_remind` | have the bot remind those who can vote in the cabinet and have not yet, once a day at most; needs `pages` |
+| `meeting_sends_get`, `meeting_sends_save`, `meeting_send_now` | which of a voting's reports go to which chats and when; changing the rules and sending now are always [proposals](#proposals) and need `pages` |
 | `meeting_owners_total` | say how many co-owners there are, for questions counted one owner, one vote; needs `pages` |
 | `meeting_find_voters`, `meeting_ballots` | who a sheet belongs to, and the votes entered; needs `personal` |
 | `meeting_scan_upload`, `meeting_ballot_add`, `meeting_ballot_scans`, `meeting_ballot_annul` | enter a paper sheet with its scan, or annul a vote entered by mistake; needs `personal` |
@@ -331,7 +332,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `simple_page_list`, `simple_page_get`, `simple_page_list_versions` | read simple pages (`/p/<slug>`), their editions and drafts |
 | `simple_page_create`, `simple_page_create_draft`, `simple_page_update_draft` | create a simple page and write its drafts |
 | `report_guide` | how to make a custom report, poster or presentation from the reports, with the required credit (also the resource `homelander://guide/report`) |
-| `report_list` | the [reports](guide/reports.md) the community has now: polls (both kinds), projects, the register, coverage, with their levels and files |
+| `report_list` | the [reports](guide/reports.md) the community has now: polls (both kinds), projects, votings of general meetings, the register, coverage, with their levels and files |
 | `report_data` | one report's data as JSON at the open or closed level (premises only, no names or phones) |
 | `report_file` | Homelander's own PDF, PNG card, SVG or CSV of a report |
 | `system_health` | how Homelander itself is doing, from its own [metrics](configuration.md#metrics) of the last minutes: by default only what stands out (errors, a restart, a growing queue); with `metrics` (name globs such as `homelander_outbox_*`) their rates, quantiles and trends |

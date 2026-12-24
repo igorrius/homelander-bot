@@ -6,6 +6,36 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.60: reports of general meetings, in chats too {#v1-60}
+
+*December 25, 2026*
+
+![The Sending tab: which reports go where and when](/screenshots/en/admin-meeting-sends-light.webp){.shot .light-only}
+![The Sending tab: which reports go where and when](/screenshots/en/admin-meeting-sends-dark.webp){.shot .dark-only}
+
+**What it is for.** The fourth part of [General meetings](#v1-57). While people vote, the bot itself shows the community how
+it goes: the general report to the common chat in the morning, each section's report to its own chat in the evening. They show
+the turnout by area, which decisions are accepted and how many m² the others are missing.
+
+**How an admin starts:**
+
+1. Open the meeting's **Report** tab: look at the general, section and public reports and download a PDF, a picture or a CSV.
+2. On the **Sending** tab add a rule: which report, at what time and to which labels. Check it with **See the message**.
+3. Tick **Send the final results**, and the bot sends them by itself once the voting is closed.
+
+![The Report tab of a general meeting](/screenshots/en/admin-meeting-report-light.webp){.shot .light-only}
+![The Report tab of a general meeting](/screenshots/en/admin-meeting-report-dark.webp){.shot .dark-only}
+
+**Good to know:**
+
+- The rules can change while people vote, also in a voting that is already running.
+- Chats get totals only, never flat numbers. No report shows how anyone voted.
+- In a trial voting the reports go only to those who try it out, so you can test sending too.
+- Residents download the report as a PDF from the meeting's page in the cabinet, when they can see the turnout.
+- The minutes come next.
+
+More: [Reports](guide/meetings.md#reports) and [Send reports to chats](guide/meetings.md#sends).
+
 ## 1.59: owners vote in the cabinet with a signature {#v1-59}
 
 *December 24, 2026*

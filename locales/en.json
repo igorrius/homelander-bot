@@ -1131,6 +1131,61 @@
         "kindAdvanced": "Advanced electronic signature"
       },
       "note": "This copy is for reading and printing: the stamps show what the system checked and are not signatures themselves. The original PDF and the signature files (.p7s or a signed PDF) are what count; anyone can check them, e.g. at {{.URL}}. Copy made {{.Made}}."
+    },
+    "meeting": {
+      "open": "Survey from {{.From}} to {{.Until}}",
+      "closed": "Closed {{.At}}",
+      "voted": "Area that voted",
+      "premises": "Premises that took part",
+      "accepted": "Decisions accepted",
+      "turnout": "Turnout by area",
+      "premisesTitle": "Premises",
+      "votedPart": "Voted",
+      "notVoted": "Not yet",
+      "byArea": "“{{.For}}” as a part of the whole area",
+      "byOwner": "“{{.For}}”, one owner one vote",
+      "bySection": "Turnout by section, m²",
+      "otherSections": "Other",
+      "common": "Community premises",
+      "full": "In full",
+      "part": "In part",
+      "none": "Not yet",
+      "facts": "In short",
+      "place": "Place by turnout",
+      "placeOf": "{{.N}} of {{.Of}}",
+      "lastDay": "In the last day",
+      "whole": "Turnout of the whole voting",
+      "sheets": "Sheets",
+      "sheetsOf": "{{.Electronic}} electronic, {{.Paper}} on paper",
+      "closest": "Closest to a decision",
+      "missing": "question {{.N}}, {{.Area}} missing",
+      "verdict": {
+        "accepted": "accepted",
+        "rejected": "not accepted",
+        "waiting": "still open",
+        "no_owners": "number of owners not known"
+      },
+      "col": {
+        "premise": "Premises",
+        "voted": "Voted",
+        "area": "Area",
+        "votedArea": "Area that voted"
+      },
+      "button": "Open the voting",
+      "note": {
+        "resultsLater": "Votes on each question are shown once the voting closes.",
+        "premisesLater": "This report does not show which premises took part: the voting's settings say so.",
+        "secret": "The report shows who took part, never how anyone voted.",
+        "folded": "Sections with fewer than three premises are not shown on their own: they are together in “Other”, and left out when even together they are fewer than three. So no number points at one flat."
+      },
+      "caption": {
+        "all": "{{.Percent}} of the area voted: {{.Voted}} of {{.Of}}",
+        "section": "{{.Section}}: {{.Percent}} of the area voted, {{.Voted}} of {{.Of}}",
+        "place": "Place by turnout: {{.N}} of {{.Of}}",
+        "accepted": "Decisions accepted: {{.N}} of {{.Of}}",
+        "until": "Voting is open until {{.Until}}"
+      },
+      "short": "{{.Missing}} missing"
     }
   },
   "reports": {
@@ -1215,7 +1270,9 @@
       "meeting_close": "close the voting of the meeting \"{{.title}}\"",
       "meeting_delete": "delete the draft of the meeting \"{{.title}}\"",
       "requests_rule": "turn on or change the rule \"{{.name}}\" that opens requests from events",
-      "requests_process_publish": "publish version {{.version}} of the requests process \"{{.process}}\" (open requests moved: {{.moved}})"
+      "requests_process_publish": "publish version {{.version}} of the requests process \"{{.process}}\" (open requests moved: {{.moved}})",
+      "meeting_sends": "change the rules that send reports of the voting \"{{.title}}\"",
+      "meeting_send": "send the reports of the voting \"{{.title}}\" now"
     },
     "visibility": {
       "public": "everyone, including guests",

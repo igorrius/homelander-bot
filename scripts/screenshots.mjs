@@ -393,6 +393,13 @@ const allShots = [
     } },
   { name: 'admin-meeting-votes', path: '/admin/meetings/2', who: 'admin', size: desktop,
     act: meetingTab(1, (page) => page.getByTestId('ballot-add')) },
+  { name: 'admin-meeting-report', path: '/admin/meetings/2', who: 'admin', size: desktop,
+    act: async (page) => {
+      await meetingTab(3, (p) => p.getByTestId('report-preview'))(page)
+      await page.waitForTimeout(300)
+    } },
+  { name: 'admin-meeting-sends', path: '/admin/meetings/2', who: 'admin', size: desktop,
+    act: meetingTab(4, (page) => page.getByTestId('send-1')) },
   // The same voting for an owner: their vote and the count, the answers, the sheet to sign.
   { name: 'cabinet-meeting', path: '/my/meetings/2', who: 'resident', size: phone,
     act: async (page) => {
