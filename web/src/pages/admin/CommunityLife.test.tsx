@@ -16,7 +16,7 @@ const full: CommunityLife = {
   registration: { apartments: true, premises: 40, covered: 10, week: 2, days, sections: [{ name: 'Entrance 2', done: 1, of: 20 }, { name: 'Entrance 1', done: 9, of: 20 }], sectionsTotal: 2 },
   chats: { week: 8, days, topics: [{ name: 'Parking', n: 6 }], other: 2, writers: 4, unregistered: 1 },
   vehicles: { cars: 20, owners: 17, days, calls: 3, answered: 2, declined: 0, expired: 1 },
-  requests: { open: 6, unassigned: 2, weeks: days, medianCloseHours: 72 },
+  requests: { open: 6, unassigned: 2, overdue: 1, weeks: days, medianCloseHours: 72 },
 }
 
 describe('CommunityLife', () => {

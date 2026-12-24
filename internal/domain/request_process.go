@@ -96,9 +96,12 @@ type ProcessNode struct {
 	// Project marks the step a request stands on while a project leads it (#459): moving a request into a project
 	// puts it here. At most one per process, never the start or a final step; a process without one keeps the
 	// request where it is.
-	Project bool    `json:"project,omitempty"`
-	X       float64 `json:"x,omitempty"`
-	Y       float64 `json:"y,omitempty"`
+	Project bool `json:"project,omitempty"`
+	// PausesDeadline stops the clock of a deadline from filing to closing while the request stands here ("waiting for
+	// parts"); a limit on the step itself still runs.
+	PausesDeadline bool    `json:"pauses_deadline,omitempty"`
+	X              float64 `json:"x,omitempty"`
+	Y              float64 `json:"y,omitempty"`
 }
 
 // ProcessOption is a choice of a select field.

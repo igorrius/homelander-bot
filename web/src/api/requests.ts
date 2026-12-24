@@ -55,6 +55,8 @@ export interface ProcessNode {
   manual_skip?: boolean
   /** The step a request stands on while a project leads it (#459); one per process. */
   project?: boolean
+  /** The clock of a deadline from filing to closing stands while a request is here. */
+  pauses_deadline?: boolean
   x?: number
   y?: number
 }
@@ -171,6 +173,20 @@ export interface RequestItem {
   duplicates: number
   /** The project it is done in; null when it is in none. */
   project: RequestProject | null
+  /** Its nearest deadline (team only); null: none. */
+  due: RequestDue | null
+}
+
+/** When a request is due by one rule. */
+export interface RequestDue {
+  /** null while the clock stands (paused). */
+  at: string | null
+  paused: boolean
+  overdue: boolean
+  /** From filing to closing; otherwise the present step's limit. */
+  whole: boolean
+  /** The edge the deadline takes by itself, if it does. */
+  autoEdge?: string
 }
 
 /**
@@ -262,6 +278,8 @@ export interface RequestView extends RequestItem {
   canUnmerge: boolean
   /** A dispatcher may move it into a project, or take it out. */
   canLinkProject: boolean
+  /** Its deadlines, the nearest first (team only). */
+  dues: RequestDue[]
   /** The request this one was merged into. */
   main: RequestRef | null
   /** The requests merged into this one (team only). */
@@ -288,6 +306,8 @@ export interface RequestFilter {
   categoryId?: number
   urgencyId?: number
   assignee?: 'me'
+  /** Only open requests past a deadline. */
+  overdue?: boolean
   entranceId?: number
   q?: string
   limit?: number
@@ -325,8 +345,96 @@ export interface RequestSetup {
   processes: ProcessInfo[]
   fieldTypes: ProcessFieldType[]
   conditionOps: ConditionOp[]
+  deadlines: RequestDeadline[]
+  workHours: RequestWorkHours
+  /** Rules that open requests from modules' events, and what the installed modules publish. */
+  rules: RequestRule[]
+  topics: PublishedTopic[]
   icons: string[]
   colors: string[]
+}
+
+export interface PublishedTopic {
+  topic: string
+  module: string
+  name: Record<string, string>
+  /** The payload's fields and their types. */
+  fields: Record<string, string>
+}
+
+export interface RuleCondition {
+  field: string
+  op: ConditionOp
+  value?: string
+  values?: string[]
+}
+
+/** Opens a request when a module publishes an event the conditions hold for. */
+export interface RequestRule {
+  id: number
+  name: string
+  enabled: boolean
+  topic: string
+  only: RuleCondition[]
+  when: RuleCondition[]
+  /** Minutes the condition must hold first. */
+  hold: number
+  key: string
+  categoryId: number
+  urgencyId?: number
+  title: string
+  text?: string
+  /** A fixed place (id), the one an event's field holds (from), or the community. */
+  place: { scope: RequestScope; id?: number; from?: string; text?: string }
+  until?: RuleCondition[]
+  untilText?: string
+  untilEdge?: string
+  firedAt?: string | null
+  lastError?: string
+}
+
+export interface RuleTrial {
+  only: boolean
+  when: boolean
+  until: boolean
+  key: string
+  title: string
+  text: string
+  placeFound: boolean
+  untilText: string
+}
+
+export type DeadlineAction = 'remind' | 'dispatchers' | 'label' | 'urgency' | 'edge'
+
+export interface RequestDeadlineStep {
+  /** Minutes from the deadline; negative is before it. */
+  after: number
+  do: DeadlineAction
+  labelId?: number
+  urgencyId?: number
+  edge?: string
+  text?: string
+}
+
+/** A rule: how long a request may stand on a step, or (no process and state) take from filing to closing. */
+export interface RequestDeadline {
+  id: number
+  categoryId: number | null
+  urgencyId: number | null
+  process: string
+  state: string
+  /** Minutes. */
+  limit: number
+  workHours: boolean
+  steps: RequestDeadlineStep[]
+  enabled: boolean
+}
+
+export interface RequestWorkHours {
+  /** Monday to Sunday; null: a day off. */
+  days: ({ from: string; to: string } | null)[]
+  /** Dates nobody works, YYYY-MM-DD. */
+  daysOff: string[]
 }
 
 export interface RequestStats {
@@ -336,6 +444,8 @@ export interface RequestStats {
   byCategory: Record<string, number>
   byUrgency: Record<string, number>
   medianCloseHours: number
+  /** Open requests past a deadline. */
+  overdue: number
 }
 
 export const qkr = {
@@ -519,6 +629,66 @@ export function useSaveUrgency() {
   const qc = useQueryClient()
   return useMutation<RequestUrgency, ApiError, UrgencyInput>({
     mutationFn: ({ id, ...v }) => api(id ? `/admin/request-setup/urgencies/${id}` : '/admin/request-setup/urgencies', json(id ? 'PUT' : 'POST', v)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}
+
+export type DeadlineInput = Omit<RequestDeadline, 'id'> & { id?: number }
+
+export function useSaveDeadline() {
+  const qc = useQueryClient()
+  return useMutation<RequestDeadline, ApiError, DeadlineInput>({
+    mutationFn: ({ id, ...v }) => api(id ? `/admin/request-setup/deadlines/${id}` : '/admin/request-setup/deadlines', json(id ? 'PUT' : 'POST', v)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}
+
+export function useDeleteDeadline() {
+  const qc = useQueryClient()
+  return useMutation<null, ApiError, number>({
+    mutationFn: (id) => api(`/admin/request-setup/deadlines/${id}`, json('DELETE')),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}
+
+export type RuleInput = Omit<RequestRule, 'id' | 'firedAt' | 'lastError'> & { id?: number }
+
+/** The rule without what the server keeps about it. */
+function ruleBody(r: RuleInput & Partial<RequestRule>): Partial<RequestRule> {
+  const v: Partial<RequestRule> = { ...r }
+  delete v.id
+  delete v.firedAt
+  delete v.lastError
+  return v
+}
+
+export function useSaveRule() {
+  const qc = useQueryClient()
+  return useMutation<RequestRule, ApiError, RuleInput>({
+    mutationFn: (v) => api(v.id ? `/admin/request-setup/rules/${v.id}` : '/admin/request-setup/rules', json(v.id ? 'PUT' : 'POST', ruleBody(v))),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}
+
+export function useDeleteRule() {
+  const qc = useQueryClient()
+  return useMutation<null, ApiError, number>({
+    mutationFn: (id) => api(`/admin/request-setup/rules/${id}`, json('DELETE')),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}
+
+/** What a rule, saved or not, would make of an event. */
+export function useTryRule() {
+  return useMutation<RuleTrial, ApiError, { rule: RuleInput; payload: unknown }>({
+    mutationFn: ({ rule, payload }) => api('/admin/request-setup/rules/try', json('POST', { rule: ruleBody(rule), payload })),
+  })
+}
+
+export function useSaveWorkHours() {
+  const qc = useQueryClient()
+  return useMutation<RequestWorkHours, ApiError, RequestWorkHours>({
+    mutationFn: (v) => api('/admin/request-setup/work-hours', json('PUT', v)),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
   })
 }

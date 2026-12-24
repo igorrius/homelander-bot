@@ -461,6 +461,9 @@ func (s *RequestService) DeleteProcess(ctx context.Context, key string, a Actor)
 		if n > 0 {
 			return &ValidationError{Fields: map[string]string{"key": "in_use"}}
 		}
+		if err := s.R.Requests.DeleteProcessDeadlines(ctx, key); err != nil {
+			return err
+		}
 		if err := s.R.Requests.DeleteProcessRow(ctx, key); err != nil {
 			return err
 		}
@@ -623,6 +626,43 @@ func RequestProposalKinds(s *RequestService, tr *i18n.Bundle) map[string]Proposa
 					return nil, err
 				}
 				return map[string]any{"key": p.ID, "version": p.Version}, nil
+			},
+		},
+		ProposalRequestsRule: {
+			Check: func(ctx context.Context, raw json.RawMessage, lang string) (any, string, error) {
+				var in RequestRule
+				if err := json.Unmarshal(raw, &in); err != nil {
+					return nil, "", err
+				}
+				x, err := s.CheckRule(ctx, in)
+				if err != nil {
+					return nil, "", err
+				}
+				pv := map[string]any{"rule": x}
+				if x.ID != 0 {
+					have, err := s.R.Requests.Rules(ctx, "")
+					if err != nil {
+						return nil, "", err
+					}
+					i := slices.IndexFunc(have, func(o RequestRule) bool { return o.ID == x.ID })
+					if i < 0 {
+						return nil, "", ErrNotFound
+					}
+					pv["previous"] = have[i]
+				}
+				summary := ProposalRequestsRule + " " + x.Name
+				if tr != nil {
+					summary = tr.T(lang, "proposal.summary.requests_rule", map[string]any{"name": x.Name}, nil)
+				}
+				return pv, summary, nil
+			},
+			Apply: func(ctx context.Context, raw json.RawMessage, a Actor) (any, error) {
+				var in RequestRule
+				if err := json.Unmarshal(raw, &in); err != nil {
+					return nil, err
+				}
+				x, err := s.SaveRule(ctx, in, a)
+				return map[string]any{"id": x.ID}, err
 			},
 		},
 	}

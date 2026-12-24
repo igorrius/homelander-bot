@@ -579,6 +579,8 @@
       "new": "🆕 New request #{{.Number}}: {{.Title}}\n{{.Category}} · {{.Urgency}}",
       "assigned": "🛠 Request #{{.Number}} was assigned to you: {{.Title}}",
       "residentComment": "💬 A resident wrote in request #{{.Number}} ({{.Title}}):",
+      "overdue": "⏰ Request #{{.Number}} is past its deadline: {{.Title}}\nStep “{{.State}}”, it was due {{.Due}}.",
+      "dueSoon": "⏳ Request #{{.Number}} is due soon: {{.Title}}\nStep “{{.State}}”, due {{.Due}}.",
       "comment": "💬 News on your request #{{.Number}} ({{.Title}}):",
       "state": "📋 Your request #{{.Number}} ({{.Title}}): {{.State}}",
       "merged": "🔗 Your request #{{.Number}} ({{.Title}}) was merged into request #{{.Main}} about the same problem. You'll get its news here.",
@@ -1193,6 +1195,7 @@
       "role_delete": "delete the role «{{.role}}»",
       "role_assign": "give the role «{{.role}}» to {{.phone}}",
       "person_merge": "merge the account with {{.from}} into the account with {{.into}}",
+      "requests_rule": "turn on or change the rule \"{{.name}}\" that opens requests from events",
       "requests_process_publish": "publish version {{.version}} of the requests process \"{{.process}}\" (open requests moved: {{.moved}})"
     },
     "visibility": {

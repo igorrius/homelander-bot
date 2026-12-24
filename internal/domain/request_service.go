@@ -26,8 +26,12 @@ type RequestService struct {
 	Region string
 	// PublicURL is the community's address, for links in messages ("" leaves them out).
 	PublicURL string
+	// Location is the community's time zone, for working hours; nil: the process's.
+	Location *time.Location
 	// Events hands the core events (bus:request.*) to the modules once the transaction is done; nil: none.
 	Events func(ctx context.Context, topic string, payload map[string]any)
+	// Topics lists what the installed modules publish, for rules; nil: none.
+	Topics func(ctx context.Context) ([]PublishedTopic, error)
 	// FileAdded is told when a file is stored, so the document backup runs soon; nil: nothing.
 	FileAdded func()
 	// LoginLink mints a one-time login link to a cabinet path for /request; nil answers without one.
@@ -67,11 +71,14 @@ func (s *RequestService) event(ctx context.Context, topic string, r Request, ext
 			p[k.key] = *k.v
 		}
 	}
+	if r.AuthorModule != "" {
+		p["module"] = r.AuthorModule
+	}
 	for k, v := range extra {
 		p[k] = v
 	}
-	events := s.Events
-	storage.AfterCommitCtx(ctx, func(ctx context.Context) { events(context.WithoutCancel(ctx), topic, p) })
+	events, by := s.Events, actingOf(ctx)
+	storage.AfterCommitCtx(ctx, func(ctx context.Context) { events(withActing(context.WithoutCancel(ctx), by), topic, p) })
 }
 
 // ---- the catalog ----
@@ -388,6 +395,19 @@ func (s *RequestService) File(ctx context.Context, u User, in NewRequest, a Acto
 	if !staff && !u.Resident() {
 		return Request{}, ErrForbidden
 	}
+	return s.file(ctx, requestFiler{user: u, viewer: v, staff: staff}, in, a)
+}
+
+// requestFiler is who files a request: a person, or a module (which files as staff does, for any place).
+type requestFiler struct {
+	user   User
+	viewer requestViewer
+	staff  bool
+	module string
+}
+
+func (s *RequestService) file(ctx context.Context, by requestFiler, in NewRequest, a Actor) (Request, error) {
+	u, v, staff := by.user, by.viewer, by.staff
 	val := validation{}
 	in.Title = strings.Join(strings.Fields(in.Title), " ")
 	in.Text = strings.TrimSpace(in.Text)
@@ -431,11 +451,15 @@ func (s *RequestService) File(ctx context.Context, u User, in NewRequest, a Acto
 			in.Source = RequestSourcePanel
 		}
 	case RequestSourceCabinet, RequestSourceBot, RequestSourcePanel, RequestSourceDispatcher, RequestSourceMCP:
+	case RequestSourceModule:
+		if by.module == "" {
+			return Request{}, &ValidationError{Fields: map[string]string{"source": "invalid"}}
+		}
 	default:
 		return Request{}, &ValidationError{Fields: map[string]string{"source": "invalid"}}
 	}
 	var r Request
-	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		cat, err := s.R.Requests.Category(ctx, in.CategoryID)
 		if err != nil || cat.Archived || (!staff && !cat.ResidentsMayFile) {
 			return &ValidationError{Fields: map[string]string{"categoryId": "invalid"}}
@@ -463,8 +487,11 @@ func (s *RequestService) File(ctx context.Context, u User, in NewRequest, a Acto
 			return errors.New("requests: process " + cat.Process + ": " + err.Error())
 		}
 		r = Request{Title: in.Title, CategoryID: cat.ID, UrgencyID: urgency, Scope: in.Scope, PlaceText: in.PlaceText,
-			AuthorUserID: &u.ID, Source: in.Source, Process: proc.ID, ProcessVersion: proc.Version, State: proc.Start(), Assignees: []int64{},
+			AuthorModule: by.module, Source: in.Source, Process: proc.ID, ProcessVersion: proc.Version, State: proc.Start(), Assignees: []int64{},
 			CallerName: in.CallerName, CallerPhone: in.CallerPhone, CreatedAt: s.Now(), UpdatedAt: s.Now()}
+		if by.module == "" {
+			r.AuthorUserID = &u.ID
+		}
 		if err := s.place(ctx, v, staff, in, &r); err != nil {
 			return err
 		}
@@ -553,6 +580,8 @@ func (s *RequestService) addEntry(ctx context.Context, u User, r Request, e Requ
 	e.RequestID, e.CreatedAt = r.ID, s.Now()
 	if u.ID != 0 {
 		e.AuthorUserID = &u.ID
+	} else if e.AuthorModule == "" {
+		e.AuthorModule = actingOf(ctx).code
 	}
 	if err := s.R.Requests.AddEntry(ctx, &e); err != nil {
 		return e, err
@@ -641,6 +670,8 @@ type RequestView struct {
 	Project *RequestProjectRef
 	// CanLinkProject: a dispatcher may move it into a project, or take it out (the Projects module on).
 	CanLinkProject bool
+	// Dues are its deadlines, the nearest first, for the team.
+	Dues []RequestDue
 }
 
 // Get returns a request as the person sees it.
@@ -739,6 +770,14 @@ func (s *RequestService) view(ctx context.Context, v requestViewer, r Request) (
 			out.Edges = append(out.Edges, RequestEdgeView{ID: e.ID, To: e.To, Label: e.Label, Require: e.Require})
 		}
 	}
+	out.Dues = []RequestDue{}
+	if out.Team {
+		ds, err := s.deadlineSet(ctx)
+		if err != nil {
+			return out, err
+		}
+		out.Dues = ds.dues(r, proc, entries)
+	}
 	out.CanMove, out.CanAssign = v.dispatch && r.DuplicateOf == nil, v.dispatch && !proc.Final(r.State)
 	out.CanTake = r.DuplicateOf == nil && s.mayTakeOn(ctx, v.user, out.Category, r)
 	out.CanMerge = v.dispatch && r.DuplicateOf == nil && !proc.Final(r.State)
@@ -814,7 +853,9 @@ type RequestListItem struct {
 	Request
 	Place RequestPlace
 	// Project is the project it is done in, as the viewer may see it; nil: none.
-	Project   *RequestProjectRef
+	Project *RequestProjectRef
+	// Due is its nearest deadline, for the team; nil: none.
+	Due       *RequestDue
 	Team      bool
 	Own       bool
 	Following bool
@@ -840,6 +881,15 @@ func (s *RequestService) List(ctx context.Context, u User, q RequestQuery, mine 
 	}
 	// The board shows a main request once, with a count of its duplicates; a search by number still finds them.
 	q.HideDuplicates = !mine && q.Q == ""
+	var dues map[int64]RequestDue
+	if !mine {
+		if dues, err = s.openDues(ctx); err != nil {
+			return nil, 0, err
+		}
+	}
+	if q.Overdue {
+		q.IDs = overdueIDs(dues)
+	}
 	rs, total, err := s.R.Requests.List(ctx, q)
 	if err != nil {
 		return nil, 0, err
@@ -855,6 +905,9 @@ func (s *RequestService) List(ctx context.Context, u User, q RequestQuery, mine 
 		}
 		it := RequestListItem{Request: r, Place: p, Team: v.team(r), Own: v.own(r)}
 		it.Project = s.projectRef(ctx, r, it.Team)
+		if d, ok := dues[r.ID]; ok && it.Team {
+			it.Due = &d
+		}
 		if !it.Team {
 			it.CallerName, it.CallerPhone, it.Assignees = "", "", []int64{}
 			if !v.author(r) {
@@ -873,7 +926,12 @@ func (s *RequestService) Stats(ctx context.Context) (RequestStats, error) {
 	if err := s.Modules.Require(ctx, RequestsCode); err != nil {
 		return RequestStats{}, err
 	}
-	return s.R.Requests.Stats(ctx, s.Now().Add(-90*24*time.Hour))
+	st, err := s.R.Requests.Stats(ctx, s.Now().Add(-90*24*time.Hour))
+	if err != nil {
+		return st, err
+	}
+	st.Overdue, err = s.OverdueCount(ctx)
+	return st, err
 }
 
 // TeamRoles returns the roles a category's team may be made of: every role but the automatic Residents.

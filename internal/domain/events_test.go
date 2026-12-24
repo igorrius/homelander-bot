@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/bus"
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -70,6 +71,15 @@ func TestDataChangedAfterCommit(t *testing.T) {
 	_, err = e.data.UpsertRows(ctx, "contacts", []domain.DataRow{{Cells: cells("nope", `"x"`)}}, a)
 	if err == nil {
 		t.Fatal("unknown column accepted")
+	}
+	// Events arrive on their own goroutine: let those about house.address be read before it is deleted.
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		mu.Lock()
+		n := len(got)
+		mu.Unlock()
+		if n >= 4 {
+			break
+		}
 	}
 	e.must(e.data.Delete(ctx, "house.address", a))
 	b.Close(context.Background())

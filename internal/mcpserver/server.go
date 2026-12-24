@@ -165,6 +165,8 @@ func New(d Deps) http.Handler {
 		if d.Requests != nil {
 			t.addRequests(s)
 			t.addRequestProcesses(s)
+			t.addRequestDeadlines(s)
+			t.addRequestRules(s)
 			t.addRequestProjects(s)
 		}
 		if d.Fields != nil {

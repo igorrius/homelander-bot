@@ -46,6 +46,11 @@ type ModuleRuntime struct {
 	Admitters map[string]ChatAdmitter
 	// Vehicles serves vehicles.lookup and vehicles.call (#344); nil: modules cannot.
 	Vehicles *VehicleService
+	// Requests serves requests.* (#445); nil: modules cannot.
+	Requests *RequestService
+	// OnTopic is told of every topic a module or the core published, once it is saved (rules open requests from them);
+	// nil: nobody.
+	OnTopic func(ctx context.Context, topic string, payload json.RawMessage, hops int) error
 	// Fields serves fields.* (#382); nil: modules cannot.
 	Fields *FieldService
 	// Files is the file store behind form files, page files, files.* and messages with files (#499); nil: modules
@@ -598,16 +603,67 @@ func (r *ModuleRuntime) OnDataChanged(ctx context.Context, e DataChanged) {
 }
 
 // OnCoreEvent queues an event of a built-in module (such as questionnaire.response) for the modules that listen to
-// "bus:<topic>"; the publisher is "core".
+// "bus:<topic>"; the publisher is "core". A module does not hear about what it did itself, and what it caused counts
+// as one more hop.
 func (r *ModuleRuntime) OnCoreEvent(ctx context.Context, topic string, payload map[string]any) {
-	if _, err := r.deliver(ctx, ModuleEventBus+topic, map[string]any{"topic": topic, "payload": payload, "publisher": "core"}, 0, ""); err != nil {
+	by, hops := actingOf(ctx), 0
+	if by.code != "" {
+		if hops = by.hops + 1; hops > ModuleMaxHops {
+			r.Log.Warn("module event dropped: too many hops", "event", topic, "module", by.code, "hops", hops)
+			return
+		}
+	}
+	if _, err := r.deliver(ctx, ModuleEventBus+topic, map[string]any{"topic": topic, "payload": payload, "publisher": "core"}, hops, by.code); err != nil {
 		r.Log.Warn("queueing a core event for modules failed", "topic", topic, "err", err)
+	}
+	if raw, err := json.Marshal(payload); err == nil {
+		r.published(ctx, topic, raw, hops)
 	}
 	if topic == UserActivatedTopic {
 		if id, ok := payload["user"].(int64); ok {
 			r.joinRequestsAgain(ctx, id)
 		}
 	}
+}
+
+// published tells OnTopic about a topic once the transaction is done.
+func (r *ModuleRuntime) published(ctx context.Context, topic string, payload json.RawMessage, hops int) {
+	if r.OnTopic == nil {
+		return
+	}
+	storage.AfterCommitCtx(ctx, func(ctx context.Context) {
+		if err := r.OnTopic(context.WithoutCancel(ctx), topic, payload, hops); err != nil {
+			r.Log.Warn("a rule on a topic failed", "topic", topic, "err", err)
+		}
+	})
+}
+
+// PublishedTopic is a topic an installed module publishes, for people and agents writing rules.
+type PublishedTopic struct {
+	Topic  string            `json:"topic"`
+	Module string            `json:"module"`
+	Name   map[string]string `json:"name"`
+	// Fields are its payload's fields and their types, as the module declares them.
+	Fields ModuleSchema `json:"fields"`
+}
+
+// PublishedTopics lists the topics the installed modules publish.
+func (r *ModuleRuntime) PublishedTopics(ctx context.Context) ([]PublishedTopic, error) {
+	mods, err := r.R.InstalledModules.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []PublishedTopic{}
+	for _, m := range mods {
+		for _, t := range m.Manifest.Publishes {
+			f := t.Schema
+			if f == nil {
+				f = ModuleSchema{}
+			}
+			out = append(out, PublishedTopic{Topic: t.Topic, Module: m.Code, Name: m.Manifest.Name, Fields: f})
+		}
+	}
+	return out, nil
 }
 
 // OnGroupEvent queues group.message for the modules that listen to it: a
@@ -816,13 +872,15 @@ type moduleRun struct {
 	logs    []ModuleLogEntry
 	dropped int
 	calls   int
-	sent    int // messages sent in this run
-	deleted int // msg.delete calls in this run
-	edited  int // msg.edit calls in this run
-	pinned  int // msg.pin and msg.unpin calls in this run
-	admits  int // chat.approve, chat.decline and chat.invite calls in this run
-	tagged  int // members msg.tag_members tagged (or would have) in this run
-	private int // msg.send_premise calls in this run
+	sent    int  // messages sent in this run
+	deleted int  // msg.delete calls in this run
+	edited  int  // msg.edit calls in this run
+	pinned  int  // msg.pin and msg.unpin calls in this run
+	admits  int  // chat.approve, chat.decline and chat.invite calls in this run
+	tagged  int  // members msg.tag_members tagged (or would have) in this run
+	replay  bool // redoes what earlier events of a module test wrote
+	noted   int  // requests.comment and requests.transition calls in this run
+	private int  // msg.send_premise calls in this run
 	// shadowed counts private messages shown to the shadow recipients in this run.
 	shadowed int
 	fetches  int // HTTP requests made in this run

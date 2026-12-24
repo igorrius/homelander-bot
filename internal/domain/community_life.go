@@ -145,6 +145,8 @@ type LifeVehicles struct {
 type LifeRequests struct {
 	Open       int `json:"open"`
 	Unassigned int `json:"unassigned"`
+	// Overdue counts the open requests past a deadline.
+	Overdue int `json:"overdue"`
 	// Weeks are the requests filed in each of the last 6 periods of 7 days, by its first day.
 	Weeks []DayCount `json:"weeks"`
 	// MedianCloseHours is the median time to close, over the requests closed in the last 90 days; null without any.
@@ -388,7 +390,7 @@ func (s *CommunityLifeService) requests(ctx context.Context) (*LifeRequests, err
 	if err != nil || st.Open+st.Closed == 0 {
 		return nil, err
 	}
-	out := &LifeRequests{Open: st.Open}
+	out := &LifeRequests{Open: st.Open, Overdue: st.Overdue}
 	if st.MedianCloseHours > 0 {
 		out.MedianCloseHours = &st.MedianCloseHours
 	}

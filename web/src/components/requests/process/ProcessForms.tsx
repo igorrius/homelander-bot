@@ -52,6 +52,8 @@ export function NodeForm({ g, node, problems, onChange, onRename, onRemove }: {
         onChange={(e) => onChange({ manual_skip: e.currentTarget.checked || undefined })} />}
       {kind === 'normal' && <Switch label={t('requests.process.projectStep')} description={t('requests.process.projectStepHint')}
         checked={!!node.project} onChange={(e) => onChange({ project: e.currentTarget.checked || undefined })} data-testid="node-project" />}
+      {kind !== 'final' && !node.project && <Switch label={t('requests.process.pausesDeadline')} description={t('requests.process.pausesDeadlineHint')}
+        checked={!!node.pauses_deadline} onChange={(e) => onChange({ pauses_deadline: e.currentTarget.checked || undefined })} data-testid="node-pauses" />}
       <TextInput label={t('requests.process.id')} description={t('requests.process.idHint')} defaultValue={node.id} key={node.id}
         onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v !== node.id && idRe.test(v) && !g.nodes.some((n) => n.id === v)) onRename(v) }} />
     </Stack>

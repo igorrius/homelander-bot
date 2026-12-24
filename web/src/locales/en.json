@@ -768,7 +768,8 @@
           "unassigned": "Nobody took them yet",
           "assigned": "Have someone working on them",
           "hours": "Usually closed in {{n}} h",
-          "days": "Usually closed in {{n}} d"
+          "days": "Usually closed in {{n}} d",
+          "overdue": "Overdue: {{n}}"
         }
       },
       "running": {
@@ -2598,14 +2599,16 @@
           "stock_read": "reads the housing stock (houses, entrances, premise numbers, never who lives where) and learns the premises of whoever presses its buttons",
           "people_read": "reads the names of the people whose roles hold its permissions (no phones or other contacts)",
           "remove": "takes people out of the house's groups (no ban: they can come back by invitation)",
-          "property_read": "reads premises' ownership records (shares, dates, state; the owner only as a card number, never a name)"
+          "property_read": "reads premises' ownership records (shares, dates, state; the owner only as a card number, never a name)",
+          "requests_read": "reads requests (step, place, public comments, never people) and hears when they are filed, moved, assigned, overdue or closed"
         },
         "skipped": "… unchanged lines: {{count}}",
         "fields": "Additional fields",
         "rolePermissions": "Permissions for roles",
         "rolePermissionsHint": "Roles can be given these on the roles page; the module learns which of them the person pressing its buttons holds.",
         "risk": "Sensitive",
-        "rolesHolding": "Roles that already hold it: {{count}}"
+        "rolesHolding": "Roles that already hold it: {{count}}",
+        "requests": "opens and moves requests in the categories"
       },
       "role": {
         "name": "Role: {{name}}",
@@ -3525,7 +3528,11 @@
     "already_confirm": "Your signature waits for an administrator",
     "already_valid": "You have already signed this document",
     "other_person": "This certificate is already confirmed for another person",
-    "has_records": "Remove all records of this owner first"
+    "has_records": "Remove all records of this owner first",
+    "step_only": "Only a deadline on a step can move a request",
+    "needs_person": "This move needs a person",
+    "own": "Events of requests themselves can't be used",
+    "not_for_modules": "The process does not let modules make this move"
   },
   "qr": {
     "title": "QR code"
@@ -3924,7 +3931,12 @@
         "process_draft_discarded": "Requests process draft discarded",
         "linked_to_project": "Request moved into a project",
         "unlinked_from_project": "Request taken out of a project",
-        "project_created": "Project made from requests"
+        "project_created": "Project made from requests",
+        "rule_saved": "Automatic requests rule saved",
+        "rule_deleted": "Automatic requests rule deleted",
+        "deadline_saved": "Requests deadline saved",
+        "deadline_deleted": "Requests deadline deleted",
+        "work_hours_saved": "Requests working hours saved"
       },
       "signatures": {
         "create": "Uploaded a document for signature",
@@ -5069,18 +5081,16 @@
     "erased": "Removed at the person's request.",
     "history": "History",
     "publicPart": "What the resident reads",
-    "publicPartHint": "The resident who filed it, the one it was filed for and neighbours who follow it read this part.",
+    "publicPartHint": "Read by who filed it, who it was filed for and neighbours who follow it.",
     "teamPart": "Closed part (team)",
-    "teamPartHint": "Only dispatchers, the category's team and the assignees read it.",
+    "teamPartHint": "Read only by dispatchers, the category's team and the assignees.",
     "teamEmpty": "Nothing in the closed part yet.",
     "publish": "Show to the resident",
     "publishHint": "Move this comment to the public part. It can't be hidden again.",
     "follow": "Follow",
     "unfollow": "Stop following",
     "followers": "Following: {{count}}",
-    "filedBy": "Filed by {{name}}",
-    "filedByModule": "Filed by module {{code}}",
-    "filedFor": "For {{name}}",
+    "filedByRule": "Opened automatically by an event",
     "attach": "Attach files",
     "attachHint": "Photos or PDF, up to {{max}}, 10 MB each",
     "assign": "Assignees",
@@ -5109,15 +5119,24 @@
       "projectLinked": "Moved to the project “{{title}}”",
       "projectUnlinked": "Taken out of the project “{{title}}”",
       "projectUpdate": "News of the project “{{title}}”",
-      "projectStatus": "Project “{{title}}”: {{status}}"
+      "projectStatus": "Project “{{title}}”: {{status}}",
+      "deadlineMoved": "Moved by its deadline: {{to}}",
+      "deadlineWhole": "The deadline to close it passed ({{due}})",
+      "deadlineStep": "The deadline of the step passed ({{due}})",
+      "deadlineUrgency": "Urgency changed by its deadline: {{name}}",
+      "deadlineStuck": "The automatic move “{{edge}}” was not possible: a person has to decide"
     },
     "comment": {
       "placeholder": "Write a comment…",
       "teamPlaceholder": "A note for the team…",
-      "public": "The resident reads it",
-      "publicHint": "Untick to keep it in the closed part, for the team only.",
+      "publicHint": "The resident and neighbours who follow the request read it.",
       "send": "Send",
-      "sendTeam": "Send to the team"
+      "sendTeam": "Send to the team",
+      "to": "Who you write to",
+      "toTeam": "The team",
+      "toResident": "The resident",
+      "teamHint": "Only the team sees it: dispatchers and assignees.",
+      "sendResident": "Send to the resident"
     },
     "move": {
       "button": "Move",
@@ -5208,7 +5227,8 @@
       "select": "Select №{{number}}",
       "selected": "Selected: {{count}}",
       "newProject": "Create a project",
-      "clear": "Clear"
+      "clear": "Clear",
+      "overdue": "Overdue"
     },
     "admin": {
       "title": "Requests",
@@ -5489,7 +5509,9 @@
       "redo": "Redo (Ctrl+Shift+Z)",
       "fitView": "Show the whole process",
       "problemsShort": "Problems: {{count}}",
-      "addNodeShort": "Step"
+      "addNodeShort": "Step",
+      "pausesDeadline": "Pauses the deadline to close",
+      "pausesDeadlineHint": "While a request is here, the time from filing to closing does not count, e.g. “Waiting for parts”. A limit on the step itself still counts."
     },
     "project": {
       "button": "To a project…",
@@ -5523,6 +5545,181 @@
         "requests": "Requests: {{count}}",
         "submit": "Create a draft"
       }
+    },
+    "automatic": "Automatically",
+    "due": {
+      "paused": "Deadline paused",
+      "overdue": "Overdue by {{time}}",
+      "left": "{{time}} left",
+      "whole": "To be closed by",
+      "step": "This step is due",
+      "pausedHint": "paused while the request is on this step",
+      "auto": "then automatically: {{edge}}"
+    },
+    "deadlines": {
+      "title": "Deadlines",
+      "hint": "How long a request may stand on a step, or take from filing to closing, and what happens when time runs out. Residents don’t see deadlines.",
+      "none": "No deadlines yet: requests may wait forever.",
+      "new": "New deadline",
+      "edit": "Deadline",
+      "target": "What is limited",
+      "targetHint": "The request’s whole way or one step of a process.",
+      "whole": "From filing to closing",
+      "stepGone": "The process no longer has this step: the deadline does nothing",
+      "for": "For",
+      "all": "all",
+      "any": "Any",
+      "limit": "Time limit",
+      "unit": "Unit of time",
+      "units": {
+        "m": "minutes",
+        "h": "hours",
+        "d": "days"
+      },
+      "unitsShort": {
+        "m": "{{n}} min",
+        "h": "{{n}} h",
+        "d": "{{n}} d"
+      },
+      "workHours": "Working hours only",
+      "workHoursHint": "Nights, weekends and holidays don’t count. Off: day and night.",
+      "workHoursShort": "working hours",
+      "steps": "What to do",
+      "noSteps": "Only mark it overdue",
+      "addStep": "Add an action",
+      "removeStep": "Remove the action",
+      "when": "When",
+      "whens": {
+        "before": "Before the deadline",
+        "at": "At the deadline",
+        "after": "After the deadline"
+      },
+      "by": "By how much",
+      "beforeBy": "{{time}} before",
+      "afterBy": "{{time}} after",
+      "do": "Action",
+      "actions": {
+        "remind": "Remind whoever it waits for",
+        "dispatchers": "Tell the dispatchers",
+        "label": "Tell a label",
+        "urgency": "Change the urgency",
+        "edge": "Move it on by itself"
+      },
+      "actionsHint": {
+        "remind": "Those who have not voted yet, else the assignees, else the team or the dispatchers.",
+        "dispatchers": "A bot message to every dispatcher.",
+        "label": "For example the manager or the staff chat.",
+        "urgency": "For example raise it to “Emergency”.",
+        "edge": "For example close it when the resident has not answered for 72 hours."
+      },
+      "label": "Label",
+      "edge": "Move",
+      "edgeHint": "Greyed out moves need a person: they ask for an assignee, a file or another value.",
+      "text": "Comment",
+      "textPublic": "The resident reads this.",
+      "take": "move “{{edge}}”",
+      "setUrgency": "urgency “{{name}}”",
+      "enabled": "In force",
+      "offBadge": "off",
+      "applies": "It applies to open requests at once, but only from now on: nothing is sent about deadlines that passed earlier. When several rules fit, the most specific one applies.",
+      "confirmDelete": "Yes, delete the deadline"
+    },
+    "rules": {
+      "title": "Automatic requests",
+      "hint": "A request opens by itself when a module reports an event: a lift stopped, the power went out.",
+      "none": "No rules yet.",
+      "noTopics": "No rules yet. The installed modules publish no events to react to so far.",
+      "new": "New rule",
+      "edit": "Rule",
+      "now": "Now",
+      "offBadge": "off",
+      "and": " and ",
+      "onEvent": "On the event",
+      "ifOnly": "where",
+      "ifWhen": "If",
+      "always": "Every time it comes",
+      "forTime": "for {{time}}",
+      "opens": "Open “{{title}}” in the category “{{category}}”",
+      "recovers": "When {{when}}, add the comment “{{text}}”",
+      "andMoves": "and move the request on",
+      "field": "Event field",
+      "topic": "Event",
+      "topicHint": "What a module publishes, such as telemetry.state_changed",
+      "topicOf": "Published by the module “{{module}}”",
+      "only": "Which events",
+      "onlyHint": "The rule passes other events by. Empty: all of them.",
+      "when": "When to open",
+      "whenHint": "Every condition must hold. Empty: on every event.",
+      "hold": "Only if it lasts at least",
+      "key": "What it is about",
+      "keyHint": "While a request about the same thing is open, no other appears. Write an event field in double braces.",
+      "urgencyDefault": "The category's",
+      "title_": "Request title",
+      "fieldsAre": "You can insert event fields: {{names}}",
+      "fieldsHint": "Write an event field in double braces.",
+      "text": "Description, seen by everyone who sees the request",
+      "place": "Where",
+      "placeEvent": "The place in the event",
+      "placeFixed": "Always the same",
+      "placeField": "The field with its id",
+      "from": {
+        "house": "House in the event",
+        "entrance": "Entrance in the event",
+        "premise": "Premise in the event"
+      },
+      "until": "When it is back to normal",
+      "untilHint": "A public comment is then added to the open request. Optional.",
+      "untilText": "Comment about the recovery",
+      "untilEdge": "And move the request",
+      "untilPeople": "No, people close it",
+      "noEdges": "This category's process has no move a module may make.",
+      "try": "Try on an example",
+      "payload": "Example event",
+      "payloadHint": "The fields a module sends. Nothing is opened.",
+      "check": "Check",
+      "trial": {
+        "passed": "The rule passes this event by: it is about something else.",
+        "nothing": "This event opens nothing.",
+        "until": "This is the recovery. Comment: “{{text}}”",
+        "opens": "It opens the request “{{title}}”",
+        "key": "About: {{key}}",
+        "noPlace": "There is no such place, so the request will be about the whole community."
+      },
+      "enabled": "The rule works",
+      "fix": "Check the marked fields.",
+      "fired": "Last opened a request {{at}}",
+      "errors": {
+        "rate_limited": "Too many requests in a day: a new one was not opened.",
+        "too_many_keys": "The rule watches too many things. Check “What it is about”.",
+        "categoryId": "Could not open a request: the category is archived.",
+        "urgencyId": "Could not open a request: that urgency no longer exists.",
+        "other": "Could not open a request: {{field}}."
+      }
+    },
+    "hours": {
+      "title": "Working hours",
+      "hint": "For deadlines that count only working time.",
+      "off": "day off",
+      "from": "From",
+      "to": "To",
+      "days": {
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday"
+      },
+      "daysOff": "Holidays and other days off",
+      "addDay": "Add the date",
+      "removeDay": "Remove {{day}}"
+    },
+    "facts": {
+      "place": "Where",
+      "filedBy": "Filed by",
+      "filedFor": "Filed for",
+      "caller": "Who called"
     }
   },
   "signatures": {

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -29,12 +30,20 @@ type ModulePermissions struct {
 	Messages []string `json:"messages"`
 	// Fields are the custom fields it reads and writes, "code (read)" or "code (write)" (#382).
 	Fields []string `json:"fields"`
+	// Requests are the ids of the request categories it may open and move requests in, as text.
+	Requests []string `json:"requests"`
 }
 
 func permissionsOf(m ModuleManifest) ModulePermissions {
 	p := ModulePermissions{Events: orEmpty(m.Events), Own: orEmpty(m.Data.Own), Read: orEmpty(m.Data.Read), HTTP: orEmpty(m.HTTP),
 		Publishes: []string{}, Webhooks: []string{}, Settings: []string{}, Messages: []string{}, Actions: []string{}, Fields: []string{},
-		RolePermissions: []string{}}
+		RolePermissions: []string{}, Requests: []string{}}
+	for _, id := range m.Requests.Categories {
+		p.Requests = append(p.Requests, strconv.FormatInt(id, 10))
+	}
+	if m.Requests.Read {
+		p.Messages = append(p.Messages, "requests_read")
+	}
 	for _, c := range m.Fields.Read {
 		p.Fields = append(p.Fields, c+" (read)")
 	}
@@ -142,13 +151,14 @@ func (next ModulePermissions) added(prev ModulePermissions) ModulePermissions {
 	return ModulePermissions{Events: diff(next.Events, prev.Events), Own: covered(next.Own, prev.Own), Read: covered(next.Read, prev.Read),
 		Publishes: diff(next.Publishes, prev.Publishes), Webhooks: diff(next.Webhooks, prev.Webhooks), HTTP: diff(next.HTTP, prev.HTTP),
 		Settings: diff(next.Settings, prev.Settings), Messages: diff(next.Messages, prev.Messages), Actions: diff(next.Actions, prev.Actions),
-		Fields: diff(next.Fields, prev.Fields), RolePermissions: diff(next.RolePermissions, prev.RolePermissions)}
+		Fields: diff(next.Fields, prev.Fields), RolePermissions: diff(next.RolePermissions, prev.RolePermissions),
+		Requests: diff(next.Requests, prev.Requests)}
 }
 
 // Empty reports whether no permission is listed.
 func (p ModulePermissions) Empty() bool {
 	return len(p.Events)+len(p.Own)+len(p.Read)+len(p.Publishes)+len(p.Webhooks)+len(p.HTTP)+len(p.Settings)+len(p.Messages)+len(p.Actions)+len(p.Fields)+
-		len(p.RolePermissions) == 0
+		len(p.RolePermissions)+len(p.Requests) == 0
 }
 
 // ModuleDiffLine is a line of a code change: Op is " " (kept), "+", "-", or

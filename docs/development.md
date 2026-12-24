@@ -186,7 +186,9 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   and premise ids, audited) and `vehicles.call` (`call`: `VehicleService.CallFromModule`, the caller stored as
   `caller_module`, limits counted per module) through `ModuleRuntime.Vehicles`, `vehicles.normalize` for anyone, and
   `VehicleService` publishes `vehicle.added` / `changed` / `removed` / `call` through `OnCoreEvent` (listening to
-  `bus:vehicle.*` needs `vehicles.read`); with manifest `messages.private` (`module_private.go`, #312) `msg.send_premise` (the core resolves a premise's
+  `bus:vehicle.*` needs `vehicles.read`); with manifest `requests` (`request_module.go`, #445) `requests.create`,
+  `requests.comment`, `requests.transition` and `requests.get` work on the Requests module through `ModuleRuntime.Requests`,
+  and `RequestService` publishes `request.*` through `OnCoreEvent` (a module does not hear what it caused: `actingModule`); with manifest `messages.private` (`module_private.go`, #312) `msg.send_premise` (the core resolves a premise's
   active residents with a messenger account, optionally by status code with powers of attorney, audits
   `module.premise_message` as module → premise, own limits 200 a run and 1000 an hour, shadow mode shows the first 10 of a run)
   and `msg.reply` (button events only: the presser's messenger and chat id sit in the queued event's `Private`,

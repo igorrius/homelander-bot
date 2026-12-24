@@ -141,11 +141,11 @@ type moduleTestKV struct {
 // replayed before the next event, so the module reads what it wrote.
 var moduleTestWrites = map[string]bool{"data.set": true, "table.upsert": true, "table.delete": true, "kv.set": true, "bus.publish": true,
 	"msg.send": true, "msg.send_premise": true, "msg.dm": true, "msg.reply": true, "msg.delete": true, "msg.edit": true, "msg.pin": true, "msg.unpin": true, "msg.delete_group": true,
-	"chat.approve": true, "chat.decline": true, "chat.invite": true, "chat.remove": true, "msg.tag_members": true, "msg.tag_user": true, "vehicles.call": true, "http.fetch": true, "http.send": true,
+	"chat.approve": true, "chat.decline": true, "chat.invite": true, "chat.remove": true, "msg.tag_members": true, "msg.tag_user": true, "vehicles.call": true, "requests.create": true, "requests.comment": true, "requests.transition": true, "http.fetch": true, "http.send": true,
 	"pages.badge": true, "files.delete": true}
 
 func moduleTestReplayed(call string) bool {
-	return call == "data.set" || call == "table.upsert" || call == "table.delete"
+	return call == "data.set" || call == "table.upsert" || call == "table.delete" || strings.HasPrefix(call, "requests.")
 }
 
 // errSandbox rolls a test event's transaction back.
@@ -283,7 +283,11 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 	now := func() time.Time { return time.Unix(0, clock.Load()).UTC() }
 	rng := rand.New(rand.NewPCG(uint64(start.Unix()), 186)) //nolint:gosec // a module's random(), not a secret
 	sb := &ModuleRuntime{R: r.R, Now: now, Engine: r.Engine, Data: r.Data, Modules: r.Modules, Log: r.Log,
-		Random: rng.Float64, Limits: r.Limits, Notifier: r.Notifier, HTTP: r.httpClient()}
+		Random: rng.Float64, Limits: r.Limits, Notifier: r.Notifier, HTTP: r.httpClient(), Vehicles: r.Vehicles}
+	if r.Requests != nil { // its writes roll back with the event, and nobody is told
+		q := r.Requests
+		sb.Requests = &RequestService{R: q.R, Now: now, Modules: q.Modules, Region: q.Region, Location: q.Location}
+	}
 	// A new module starts in shadow mode; an update keeps the installed one's.
 	shadow, shadowLabels := true, []int64(nil)
 	if cur, err := r.R.InstalledModules.Get(ctx, code); err == nil {
@@ -411,7 +415,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 // replay redoes the data writes of the events before the current one in this
 // transaction, each at its event's time.
 func (r *ModuleRuntime) replay(ctx context.Context, mod InstalledModule, test *moduleTest, start time.Time, offsets []time.Duration, clock *atomic.Int64) error {
-	run := &moduleRun{rt: r, mod: mod, ev: QueuedModuleEvent{Module: mod.Code}}
+	run := &moduleRun{rt: r, mod: mod, ev: QueuedModuleEvent{Module: mod.Code}, replay: true}
 	for _, a := range test.actions {
 		if !moduleTestReplayed(a.Call) {
 			continue
@@ -421,6 +425,7 @@ func (r *ModuleRuntime) replay(ctx context.Context, mod InstalledModule, test *m
 			return err
 		}
 		clock.Store(start.Add(offsets[a.Event]).UnixNano())
+		run.noted = 0 // the limit is per event, and the event kept to it
 		if _, err := run.call(ctx, a.Call, args); err != nil {
 			return fmt.Errorf("replaying %s of event %d: %w", a.Call, a.Event, err)
 		}

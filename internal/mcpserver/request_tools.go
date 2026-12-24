@@ -20,14 +20,18 @@ var requestsGuide string
 type requestsSetupIn struct{}
 
 type requestsSetupOut struct {
-	Categories   []requestCategoryOut `json:"categories"`
-	Urgencies    []requestUrgencyOut  `json:"urgencies"`
-	Roles        []requestRoleOut     `json:"roles" jsonschema:"roles that can be a category's team (id and name)"`
-	Processes    []requestProcessOut  `json:"processes" jsonschema:"the processes categories run on (latest published version and whether a draft waits); requests_process_get shows one in full"`
-	FieldTypes   []string             `json:"field_types"`
-	ConditionOps []string             `json:"condition_ops"`
-	Icons        []string             `json:"icons"`
-	Colors       []string             `json:"colors"`
+	Categories   []requestCategoryOut    `json:"categories"`
+	Urgencies    []requestUrgencyOut     `json:"urgencies"`
+	Roles        []requestRoleOut        `json:"roles" jsonschema:"roles that can be a category's team (id and name)"`
+	Processes    []requestProcessOut     `json:"processes" jsonschema:"the processes categories run on (latest published version and whether a draft waits); requests_process_get shows one in full"`
+	FieldTypes   []string                `json:"field_types"`
+	ConditionOps []string                `json:"condition_ops"`
+	Deadlines    []requestDeadlineOut    `json:"deadlines" jsonschema:"the deadline rules (requests_guide explains them)"`
+	Rules        []requestRuleOut        `json:"rules" jsonschema:"the rules that open requests from modules' events (requests_guide, section 4)"`
+	Topics       []domain.PublishedTopic `json:"topics" jsonschema:"what the installed modules publish, for rules: the topic, its module and its fields with their types"`
+	WorkHours    domain.WorkHours        `json:"work_hours" jsonschema:"the working hours deadlines with work_hours count: days Monday to Sunday (null: a day off) and dates off"`
+	Icons        []string                `json:"icons"`
+	Colors       []string                `json:"colors"`
 }
 
 type requestCategoryOut struct {
@@ -77,6 +81,7 @@ type requestUrgencyIn struct {
 
 type requestStatsOut struct {
 	Open             int            `json:"open"`
+	Overdue          int            `json:"overdue" jsonschema:"open requests past a deadline"`
 	Closed           int            `json:"closed"`
 	ByState          map[string]int `json:"by_state"`
 	OpenByCategory   map[string]int `json:"open_by_category" jsonschema:"by category id"`
@@ -101,7 +106,7 @@ func (t tools) addRequests(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{Name: "requests_setup_get", Description: "The Requests module's setup: request categories " +
 		"(with their default urgency, whether residents may pick them, and the roles of their team), the urgency levels, the " +
 		"roles a team can be made of, the processes requests run on (graphs of states and transitions; requests_guide explains " +
-		"them), and the allowed icons and colours. The module must be on (module_enable \"requests\"). Requests themselves are never shown to agents."},
+		"them), the deadline rules and working hours, the rules that open requests from modules' events, and the allowed icons and colours. The module must be on (module_enable \"requests\"). Requests themselves are never shown to agents."},
 		handler(t, func(ctx context.Context, _ domain.Actor, _ requestsSetupIn) (requestsSetupOut, error) {
 			out := requestsSetupOut{Categories: []requestCategoryOut{}, Urgencies: []requestUrgencyOut{}, Roles: []requestRoleOut{},
 				Processes: []requestProcessOut{}, FieldTypes: domain.ProcessFieldTypes, ConditionOps: domain.ProcessConditionOps,
@@ -112,6 +117,25 @@ func (t tools) addRequests(s *mcp.Server) {
 			}
 			for _, p := range procs {
 				out.Processes = append(out.Processes, processSummary(p))
+			}
+			rules, err := t.d.Requests.Deadlines(ctx)
+			if err != nil {
+				return out, err
+			}
+			out.Deadlines = []requestDeadlineOut{}
+			for _, d := range rules {
+				out.Deadlines = append(out.Deadlines, deadlineOut(d))
+			}
+			auto, topics, err := t.d.Requests.RulesAndTopics(ctx)
+			if err != nil {
+				return out, err
+			}
+			out.Rules, out.Topics = []requestRuleOut{}, topics
+			for _, x := range auto {
+				out.Rules = append(out.Rules, ruleOut(x))
+			}
+			if out.WorkHours, err = t.d.Requests.WorkHours(ctx); err != nil {
+				return out, err
 			}
 			cats, err := t.d.Requests.Categories(ctx, true)
 			if err != nil {
@@ -154,13 +178,13 @@ func (t tools) addRequests(s *mcp.Server) {
 			return urgencyOut(u), err
 		}))
 	mcp.AddTool(s, &mcp.Tool{Name: "requests_stats", Description: "The Requests module's numbers, with no people, texts or " +
-		"places: open and closed requests, requests by state, open ones by category and urgency, and the median time to close."},
+		"places: open, overdue and closed requests, requests by state, open ones by category and urgency, and the median time to close."},
 		handler(t, func(ctx context.Context, _ domain.Actor, _ requestsSetupIn) (requestStatsOut, error) {
 			st, err := t.d.Requests.Stats(ctx)
 			if err != nil {
 				return requestStatsOut{}, err
 			}
-			out := requestStatsOut{Open: st.Open, Closed: st.Closed, ByState: st.ByState, OpenByCategory: map[string]int{},
+			out := requestStatsOut{Open: st.Open, Overdue: st.Overdue, Closed: st.Closed, ByState: st.ByState, OpenByCategory: map[string]int{},
 				OpenByUrgency: map[string]int{}, MedianCloseHours: st.MedianCloseHours}
 			for k, v := range st.ByCategory {
 				out.OpenByCategory[strconv.FormatInt(k, 10)] = v

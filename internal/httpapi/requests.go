@@ -62,6 +62,14 @@ func registerRequestsAdmin(h handlerCtx, routes map[string]adminRoute) {
 	routes["POST /api/v1/admin/request-setup/processes/{key}/draft-from/{version}"] = adminRoute{domain.PermRequestsManage, h.draftRequestProcessFrom}
 	routes["GET /api/v1/admin/request-setup/processes/{key}/publish"] = adminRoute{domain.PermRequestsManage, h.previewRequestProcess}
 	routes["POST /api/v1/admin/request-setup/processes/{key}/publish"] = adminRoute{domain.PermRequestsManage, h.publishRequestProcess}
+	routes["POST /api/v1/admin/request-setup/deadlines"] = adminRoute{domain.PermRequestsManage, h.saveRequestDeadline}
+	routes["PUT /api/v1/admin/request-setup/deadlines/{id}"] = adminRoute{domain.PermRequestsManage, h.saveRequestDeadline}
+	routes["DELETE /api/v1/admin/request-setup/deadlines/{id}"] = adminRoute{domain.PermRequestsManage, h.deleteRequestDeadline}
+	routes["POST /api/v1/admin/request-setup/rules"] = adminRoute{domain.PermRequestsManage, h.saveRequestRule}
+	routes["PUT /api/v1/admin/request-setup/rules/{id}"] = adminRoute{domain.PermRequestsManage, h.saveRequestRule}
+	routes["DELETE /api/v1/admin/request-setup/rules/{id}"] = adminRoute{domain.PermRequestsManage, h.deleteRequestRule}
+	routes["POST /api/v1/admin/request-setup/rules/try"] = adminRoute{domain.PermRequestsManage, h.tryRequestRule}
+	routes["PUT /api/v1/admin/request-setup/work-hours"] = adminRoute{domain.PermRequestsManage, h.saveRequestWorkHours}
 	registerRequestProjects(h, routes)
 }
 
@@ -147,6 +155,8 @@ type requestItemDTO struct {
 	Duplicates  int    `json:"duplicates"`
 	// Project: the project the request is done in, as the viewer may see it (a draft: no id or title); null: none.
 	Project *requestProjectDTO `json:"project"`
+	// Due: the nearest deadline, for the team; null: none.
+	Due *requestDueDTO `json:"due"`
 }
 
 type requestProjectDTO struct {
@@ -268,6 +278,8 @@ type requestViewDTO struct {
 	Process       domain.Process  `json:"processGraph"`
 	// OnBehalfPhone: the phone of the person filed for, team only (masked without people.contacts).
 	OnBehalfPhone string `json:"onBehalfPhone,omitempty"`
+	// Dues: its deadlines, the nearest first, team only.
+	Dues []requestDueDTO `json:"dues"`
 }
 
 func toRequestView(v domain.RequestView) requestViewDTO {
@@ -278,7 +290,13 @@ func toRequestView(v domain.RequestView) requestViewDTO {
 		Following: v.Following, Followers: v.Followers, Entries: []requestEntryDTO{}, Edges: []requestEdgeDTO{},
 		CanMove: v.CanMove, CanAssign: v.CanAssign, CanComment: v.CanComment, CanFollow: v.CanFollow, CanTake: v.CanTake, Process: v.Process,
 		OnBehalfPhone: v.OnBehalfPhone, CanMerge: v.CanMerge, CanUnmerge: v.CanUnmerge, DuplicateList: []requestRefDTO{},
-		Approvals: []requestVoteDTO{}, Fields: map[string]string{}}
+		Approvals: []requestVoteDTO{}, Fields: map[string]string{}, Dues: []requestDueDTO{}}
+	for _, d := range v.Dues {
+		out.Dues = append(out.Dues, toRequestDue(d))
+	}
+	if len(out.Dues) > 0 {
+		out.Due = &out.Dues[0]
+	}
 	if v.Team {
 		for k, x := range v.Fields { // the values steps set; residents see them only in public entries
 			out.Fields[k] = x
@@ -325,6 +343,9 @@ func (h handlerCtx) listRequests(w http.ResponseWriter, r *http.Request, mine bo
 	f := domain.RequestQuery{State: q.Get("state"), Q: q.Get("q")}
 	bad := validationFields{}
 	f.Open = queryBool(r, "open", bad)
+	if b := queryBool(r, "overdue", bad); b != nil && !mine {
+		f.Overdue = *b
+	}
 	for key, dst := range map[string]*int{"limit": &f.Limit, "offset": &f.Offset} {
 		if raw := q.Get(key); raw != "" {
 			n, err := strconv.Atoi(raw)
@@ -362,6 +383,10 @@ func (h handlerCtx) listRequests(w http.ResponseWriter, r *http.Request, mine bo
 	for _, it := range items {
 		item := toRequestItem(it.Request, it.Place, it.Team, it.Own)
 		item.Project = toRequestProject(it.Project)
+		if it.Due != nil {
+			d := toRequestDue(*it.Due)
+			item.Due = &d
+		}
 		out = append(out, item)
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "total": total})
@@ -459,11 +484,12 @@ type requestStatsDTO struct {
 	ByCategory       map[string]int `json:"byCategory"`
 	ByUrgency        map[string]int `json:"byUrgency"`
 	MedianCloseHours float64        `json:"medianCloseHours"`
+	Overdue          int            `json:"overdue"`
 }
 
 func toRequestStats(st domain.RequestStats) requestStatsDTO {
 	out := requestStatsDTO{Open: st.Open, Closed: st.Closed, ByState: st.ByState, ByCategory: map[string]int{},
-		ByUrgency: map[string]int{}, MedianCloseHours: st.MedianCloseHours}
+		ByUrgency: map[string]int{}, MedianCloseHours: st.MedianCloseHours, Overdue: st.Overdue}
 	for k, v := range st.ByCategory {
 		out.ByCategory[strconv.FormatInt(k, 10)] = v
 	}
@@ -805,7 +831,31 @@ func (h handlerCtx) requestSetup(w http.ResponseWriter, r *http.Request) {
 	for _, p := range procs {
 		op = append(op, toRequestProcess(p))
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "processes": op,
+	rules, err := h.api.Requests.Deadlines(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	hours, err := h.api.Requests.WorkHours(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	od := make([]requestDeadlineDTO, 0, len(rules))
+	for _, d := range rules {
+		od = append(od, toRequestDeadline(d))
+	}
+	auto, topics, err := h.api.Requests.RulesAndTopics(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	oa := make([]requestRuleDTO, 0, len(auto))
+	for _, x := range auto {
+		oa = append(oa, toRequestRule(x))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "processes": op, "rules": oa, "topics": topics,
+		"deadlines": od, "workHours": toRequestWorkHours(hours),
 		"fieldTypes": domain.ProcessFieldTypes, "conditionOps": domain.ProcessConditionOps, "icons": domain.RequestCategoryIcons, "colors": domain.RequestUrgencyColors})
 }
 

@@ -260,6 +260,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	users.Events = moduleRuntime.OnCoreEvent
 	fields.Events, moduleRuntime.Fields = moduleRuntime.OnCoreEvent, fields
 	vehicles.Events, moduleRuntime.Vehicles = moduleRuntime.OnCoreEvent, vehicles
+	requests.Events, moduleRuntime.Requests = moduleRuntime.OnCoreEvent, requests
+	moduleRuntime.OnTopic, requests.Topics = requests.OnTopic, moduleRuntime.PublishedTopics
 	bus.Subscribe(events, "ext-events", extEvents.Publish)
 	packs, err := privacy.Builtin()
 	if err != nil {
@@ -582,6 +584,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go domain.RunQuestionnaireTimer(ctx, questionnaires, log)
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
 	go domain.NewVehicleCallTimer(vehicles, log).Run(ctx)
+	go domain.RunRequestDeadlines(ctx, requests, log)
 	go domain.RunFileUploadsCleaner(ctx, fileStore, log)
 	go signatures.RunChecks(ctx)
 	go leaveDue(ctx, chats, log)

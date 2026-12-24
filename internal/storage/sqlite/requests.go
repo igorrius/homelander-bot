@@ -362,6 +362,13 @@ func (r Requests) List(ctx context.Context, q domain.RequestQuery) ([]domain.Req
 			where = append(where, `closed_at IS NOT NULL`)
 		}
 	}
+	if q.IDs != nil {
+		s := idsIn(`id`, q.IDs, &args)
+		if s == "" {
+			return []domain.Request{}, 0, nil
+		}
+		where = append(where, s)
+	}
 	if q.HideDuplicates {
 		where = append(where, `duplicate_of IS NULL`)
 	}

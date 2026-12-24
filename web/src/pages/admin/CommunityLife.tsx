@@ -184,6 +184,7 @@ function RequestsCard({ r }: { r: NonNullable<Life['requests']> }) {
           { name: t('admin.overview.life.requests.assigned'), n: r.open - r.unassigned, color: 'var(--mantine-primary-color-filled)' },
         ]} />
       )}
+      {r.overdue > 0 && <Text size="sm" c="red" fw={500}>{t('admin.overview.life.requests.overdue', { n: r.overdue })}</Text>}
       {h !== null && (
         <Text size="sm" c="dimmed">
           {h < 48 ? t('admin.overview.life.requests.hours', { n: Math.max(1, Math.round(h)) }) : t('admin.overview.life.requests.days', { n: Math.round(h / 24) })}

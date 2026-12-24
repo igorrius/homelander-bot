@@ -13,6 +13,8 @@ import { errorText, fieldErrors } from '../../lib/errors'
 import { roleName, useCan } from '../../lib/permissions'
 import { LabelSelect } from '../../components/LabelPicker'
 import { NewProcessForm } from './NewProcessForm'
+import { RequestDeadlines } from './RequestDeadlines'
+import { RequestRules } from './RequestRules'
 
 
 function CategoryForm({ setup, initial, onDone }: { setup: RequestSetup; initial: RequestCategory | null; onDone(): void }) {
@@ -199,6 +201,8 @@ export function RequestSetupTab() {
           </Table.ScrollContainer>
         </Card>
       </Stack>
+      <RequestDeadlines setup={s} />
+      <RequestRules setup={s} />
       <Modal opened={newProc} onClose={() => setNewProc(false)} title={t('requests.setup.newProcess')}>
         {newProc && <NewProcessForm processes={s.processes} onDone={(key) => { setNewProc(false); if (key) void navigate(`/admin/requests/processes/${key}`) }} />}
       </Modal>
