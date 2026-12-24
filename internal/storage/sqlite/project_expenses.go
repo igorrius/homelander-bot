@@ -15,21 +15,23 @@ type Expenses struct{ DB DB }
 var _ domain.ExpenseRepo = Expenses{}
 
 const expenseColumns = `id, project_id, stage_id, what, amount, day, state, reason, created_by, updated_by, deleted_by, created_at,
-	updated_at, deleted_at`
+	updated_at, deleted_at, estimate_line_id`
 
 func scanExpense(s scanner) (domain.Expense, error) {
 	var (
 		e             domain.Expense
 		state         string
 		by, upd, del  sql.NullInt64
+		line          sql.NullInt64
 		cr, updatedAt string
 		deletedAt     sql.NullString
 	)
 	if err := s.Scan(&e.ID, &e.ProjectID, &e.StageID, &e.What, &e.Amount, &e.Day, &state, &e.Reason, &by, &upd, &del, &cr,
-		&updatedAt, &deletedAt); err != nil {
+		&updatedAt, &deletedAt, &line); err != nil {
 		return e, mapErr(err)
 	}
 	e.State, e.CreatedBy, e.UpdatedBy, e.DeletedBy = domain.ExpenseState(state), intPtr(by), intPtr(upd), intPtr(del)
+	e.LineID = intPtr(line)
 	e.CreatedAt, e.UpdatedAt, e.DeletedAt = parseTime(cr), parseTime(updatedAt), parseTimePtr(deletedAt)
 	return e, nil
 }
@@ -37,9 +39,9 @@ func scanExpense(s scanner) (domain.Expense, error) {
 // Create inserts e and sets its ID.
 func (r Expenses) Create(ctx context.Context, e *domain.Expense) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO project_expenses (project_id, stage_id, what, amount, day, state, reason,
-		created_by, updated_by, deleted_by, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, estimate_line_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		e.ProjectID, e.StageID, e.What, e.Amount, e.Day, string(e.State), e.Reason, nullInt(e.CreatedBy), nullInt(e.UpdatedBy),
-		nullInt(e.DeletedBy), fmtTime(e.CreatedAt), fmtTime(e.UpdatedAt), fmtTimePtr(e.DeletedAt))
+		nullInt(e.DeletedBy), fmtTime(e.CreatedAt), fmtTime(e.UpdatedAt), fmtTimePtr(e.DeletedAt), nullInt(e.LineID))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -50,9 +52,9 @@ func (r Expenses) Create(ctx context.Context, e *domain.Expense) error {
 // Update writes e's fields (not its project or creator).
 func (r Expenses) Update(ctx context.Context, e *domain.Expense) error {
 	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE project_expenses SET stage_id = ?, what = ?, amount = ?, day = ?, state = ?,
-		reason = ?, updated_by = ?, deleted_by = ?, updated_at = ?, deleted_at = ? WHERE id = ?`,
+		reason = ?, updated_by = ?, deleted_by = ?, updated_at = ?, deleted_at = ?, estimate_line_id = ? WHERE id = ?`,
 		e.StageID, e.What, e.Amount, e.Day, string(e.State), e.Reason, nullInt(e.UpdatedBy), nullInt(e.DeletedBy), fmtTime(e.UpdatedAt),
-		fmtTimePtr(e.DeletedAt), e.ID))
+		fmtTimePtr(e.DeletedAt), nullInt(e.LineID), e.ID))
 }
 
 // Get returns one expense (without its files).
@@ -151,7 +153,7 @@ func (r Expenses) StageInUse(ctx context.Context, stageID int64) (bool, error) {
 	return n > 0, err
 }
 
-const fileColumns = `k.id, k.file_id, k.project_id, k.expense_id, k.stage_id, f.file_name, f.content_type, f.size, f.sha256,
+const fileColumns = `k.id, k.file_id, k.project_id, k.expense_id, k.stage_id, k.estimate, f.file_name, f.content_type, f.size, f.sha256,
 	f.stored_name, f.uploaded_by, f.uploaded_at, k.deleted_by, f.deleted_at, k.delete_reason, f.backup_name, f.backup_dest, f.backed_up_at`
 
 // fileFrom joins a project's files to the file store, which keeps what a file is (#499).
@@ -165,7 +167,7 @@ func scanFile(s scanner) (domain.ProjectFile, error) {
 		up                    string
 		deletedAt, backedUpAt sql.NullString
 	)
-	if err := s.Scan(&f.ID, &f.FileID, &f.ProjectID, &expense, &stage, &f.FileName, &f.ContentType, &f.Size, &f.SHA256, &f.StoredName,
+	if err := s.Scan(&f.ID, &f.FileID, &f.ProjectID, &expense, &stage, &f.Estimate, &f.FileName, &f.ContentType, &f.Size, &f.SHA256, &f.StoredName,
 		&by, &up, &delBy, &deletedAt, &f.DeleteReason, &f.BackupName, &f.BackupDest, &backedUpAt); err != nil {
 		return f, mapErr(err)
 	}
@@ -191,10 +193,10 @@ func (r Expenses) files(ctx context.Context, q string, args ...any) ([]domain.Pr
 	return out, rows.Err()
 }
 
-// CreateFile ties f.FileID to its expense or stage and sets f.ID.
+// CreateFile ties f.FileID to its expense, stage or the estimate and sets f.ID.
 func (r Expenses) CreateFile(ctx context.Context, f *domain.ProjectFile) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO project_files (project_id, expense_id, stage_id, file_id) VALUES (?, ?, ?, ?)`,
-		f.ProjectID, nullInt(f.ExpenseID), nullInt(f.StageID), f.FileID)
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO project_files (project_id, expense_id, stage_id, estimate, file_id) VALUES (?, ?, ?, ?, ?)`,
+		f.ProjectID, nullInt(f.ExpenseID), nullInt(f.StageID), f.Estimate, f.FileID)
 	if err != nil {
 		return mapErr(err)
 	}

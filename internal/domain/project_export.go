@@ -23,8 +23,8 @@ var projectCSVHeaders = map[string]map[string][]string{
 		"uk": {"Збір", "Джерело", "Приміщення", "Сума", "Спосіб", "Дата", "Стан", "Записав(-ла)", "Підтвердив(-ла)", "Примітка", "Причина"},
 	},
 	ExportExpenses: {
-		"en": {"Stage", "What", "Amount", "Date", "Files", "Recorded by", "State", "Reason"},
-		"uk": {"Етап", "Що", "Сума", "Дата", "Файли", "Записав(-ла)", "Стан", "Причина"},
+		"en": {"Stage", "What", "Amount", "Date", "Files", "Recorded by", "State", "Reason", "Estimate line"},
+		"uk": {"Етап", "Що", "Сума", "Дата", "Файли", "Записав(-ла)", "Стан", "Причина", "Рядок кошторису"},
 	},
 }
 
@@ -198,6 +198,16 @@ func (s *ProjectService) expenseRows(ctx context.Context, p Project, lang string
 	if err != nil {
 		return nil, err
 	}
+	lines := map[int64]string{}
+	if p.EstimateOn {
+		est, err := s.R.Estimates.List(ctx, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, l := range est {
+			lines[l.ID] = l.What
+		}
+	}
 	names, titles := csvNames{}, stageNames(stages, words["project"])
 	rows := make([][]string, 0, len(list))
 	for i := len(list) - 1; i >= 0; i-- { // oldest first, like a ledger
@@ -206,8 +216,12 @@ func (s *ProjectService) expenseRows(ctx context.Context, p Project, lang string
 		for _, f := range byExpense[e.ID] {
 			files = append(files, f.FileName)
 		}
+		line := ""
+		if e.LineID != nil {
+			line = lines[*e.LineID]
+		}
 		rows = append(rows, []string{titles[e.StageID], e.What, csvMoney(e.Amount, lang), e.Day, strings.Join(files, ", "),
-			names.of(ctx, s.R, e.CreatedBy), words[string(e.State)], e.Reason})
+			names.of(ctx, s.R, e.CreatedBy), words[string(e.State)], e.Reason, line})
 	}
 	return rows, nil
 }

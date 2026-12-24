@@ -1,0 +1,32 @@
+/* Inputs side by side whose boxes stay on one line whatever their labels and errors take: every field shares the
+   row's three tracks (label, box, error). A date field has its input one level deeper. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(var(--field-cols), minmax(0, 1fr));
+  column-gap: var(--mantine-spacing-sm);
+}
+
+.row > *,
+.row > * > :global(.mantine-InputWrapper-root) {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  align-content: start;
+}
+
+.row label {
+  align-self: end;
+}
+
+@media (max-width: 36em) {
+  .row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-sm);
+  }
+
+  .row > *,
+  .row > * > :global(.mantine-InputWrapper-root) {
+    display: block;
+  }
+}

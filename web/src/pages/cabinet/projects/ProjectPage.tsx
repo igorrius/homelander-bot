@@ -10,6 +10,7 @@ import { permWords, useDays } from '../../../lib/projects'
 import { errorText } from '../../../lib/errors'
 import { NotFoundPage } from '../../NotFoundPage'
 import { CollectionCard, Contributors, ExpensesCard } from './ProjectMoney'
+import { EstimateCard } from '../../../components/projects/EstimateBlock'
 import { FinishHint } from '../../../components/projects/FinishHint'
 import { ProjectReportButton } from '../../../components/projects/ProjectReport'
 import { ProjectUpdates } from '../../../components/projects/ProjectUpdates'
@@ -75,6 +76,7 @@ function Loaded({ project: p }: { project: Project }) {
         </Section>
       )}
       <CollectionCard p={p} />
+      <EstimateCard p={p} />
       <ExpensesCard p={p} />
       {p.payWays.length > 0 && (
         <Section title={t('projects.howToPay')} testId="project-pay">

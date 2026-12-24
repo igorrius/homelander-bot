@@ -102,8 +102,8 @@ func (s *ProjectService) CloseStage(ctx context.Context, id, stageID int64, in C
 	return st, err
 }
 
-// DeleteClosingFile deletes a photo or act of a stage's closing, with an optional reason. The Work or Project
-// tick, or an admin.
+// DeleteClosingFile deletes a photo or act of a stage's closing (the Work or Project tick, or an admin) or a file of
+// the estimate (the Money or Project tick, or an admin), with an optional reason.
 func (s *ProjectService) DeleteClosingFile(ctx context.Context, id, fid int64, reason string, u User, a Actor) error {
 	reason = strings.TrimSpace(reason)
 	if utf8.RuneCountInString(reason) > maxExpenseReason {
@@ -111,7 +111,7 @@ func (s *ProjectService) DeleteClosingFile(ctx context.Context, id, fid int64, r
 	}
 	var dropped []string
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		p, _, err := s.authorize(ctx, id, u, OpStageStatus)
+		p, acc, err := s.authorize(ctx, id, u, OpProjectView)
 		if err != nil {
 			return err
 		}
@@ -119,7 +119,14 @@ func (s *ProjectService) DeleteClosingFile(ctx context.Context, id, fid int64, r
 		if err != nil {
 			return err
 		}
-		if f.ProjectID != p.ID || f.StageID == nil || f.Deleted() {
+		op := OpStageStatus
+		if f.Estimate {
+			op = OpExpenses
+		}
+		if err := acc.Can(p, op); err != nil {
+			return err
+		}
+		if f.ProjectID != p.ID || (f.StageID == nil && !f.Estimate) || f.Deleted() {
 			return ErrNotFound
 		}
 		if err := s.deleteFile(ctx, f, reason, a); err != nil {

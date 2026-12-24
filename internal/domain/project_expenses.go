@@ -39,6 +39,9 @@ type ExpenseInput struct {
 	Day         string
 	Files       []UploadFile
 	RemoveFiles []int64
+	// LineID is the estimate line it pays for: 0 none; nil keeps the expense's own on an edit (none if its stage
+	// changes).
+	LineID *int64
 }
 
 // checkedFile is an uploaded file that passed the checks.
@@ -98,10 +101,39 @@ func (s *ProjectService) expenseStage(ctx context.Context, p Project, in *Expens
 	return nil
 }
 
+// expenseLine resolves the estimate line of an expense on stageID: a live line of that stage, or none. was is the
+// expense before an edit: it keeps its own line when in does not name one and the stage stays.
+func (s *ProjectService) expenseLine(ctx context.Context, p Project, in ExpenseInput, was *Expense, v validation) (*int64, error) {
+	if in.LineID == nil {
+		if was != nil && was.StageID == in.StageID {
+			return was.LineID, nil
+		}
+		return nil, nil
+	}
+	if *in.LineID == 0 {
+		return nil, nil
+	}
+	if !p.EstimateOn {
+		v.add("estimateLineId", "invalid")
+		return nil, nil
+	}
+	lines, err := s.R.Estimates.List(ctx, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(lines, func(l EstimateLine) bool { return l.ID == *in.LineID && l.StageID == in.StageID }) {
+		v.add("estimateLineId", "invalid")
+	}
+	return in.LineID, nil
+}
+
 func fileDetails(f ProjectFile) map[string]any {
 	d := map[string]any{"file": f.ID, "fileName": f.FileName, "contentType": f.ContentType, "size": f.Size, "sha256": f.SHA256}
 	if f.ExpenseID != nil {
 		d["expense"] = *f.ExpenseID
+	}
+	if f.Estimate {
+		d["estimate"] = true
 	}
 	if f.StageID != nil {
 		d["stage"] = *f.StageID
@@ -109,8 +141,8 @@ func fileDetails(f ProjectFile) map[string]any {
 	return d
 }
 
-// putFiles stores checked files of an expense or a stage's closing and audits each; written gets the store names
-// so a failed transaction can remove them.
+// putFiles stores checked files of an expense, a stage's closing or (neither) the estimate, and audits each; written
+// gets the store names so a failed transaction can remove them.
 func (s *ProjectService) putFiles(ctx context.Context, p Project, expenseID, stageID *int64, files []checkedFile, a Actor, written *[]string) ([]ProjectFile, error) {
 	if len(files) == 0 {
 		return nil, nil
@@ -132,7 +164,8 @@ func (s *ProjectService) putFiles(ctx context.Context, p Project, expenseID, sta
 		if err != nil {
 			return nil, err
 		}
-		f := ProjectFile{FileID: sf.ID, ProjectID: p.ID, ExpenseID: expenseID, StageID: stageID, FileName: sf.FileName,
+		f := ProjectFile{FileID: sf.ID, ProjectID: p.ID, ExpenseID: expenseID, StageID: stageID,
+			Estimate: expenseID == nil && stageID == nil, FileName: sf.FileName,
 			ContentType: sf.ContentType, Size: sf.Size, SHA256: sf.SHA256, StoredName: sf.StoredName, UploadedBy: sf.UploadedBy,
 			UploadedAt: sf.UploadedAt}
 		if err := s.R.Expenses.CreateFile(ctx, &f); err != nil {
@@ -225,6 +258,9 @@ func (s *ProjectService) expenseOf(ctx context.Context, p Project, eid int64) (E
 func expenseDetails(e Expense) map[string]any {
 	d := map[string]any{"expense": e.ID, "stage": e.StageID, "what": e.What, "amount": e.Amount, "day": e.Day, "state": e.State,
 		"files": len(e.Files)}
+	if e.LineID != nil {
+		d["estimateLine"] = *e.LineID
+	}
 	if e.Reason != "" {
 		d["reason"] = e.Reason
 	}
@@ -268,11 +304,15 @@ func (s *ProjectService) AddExpense(ctx context.Context, id int64, in ExpenseInp
 		if err := s.expenseStage(ctx, p, &in, v); err != nil {
 			return err
 		}
+		line, err := s.expenseLine(ctx, p, in, nil, v)
+		if err != nil {
+			return err
+		}
 		if err := v.err(); err != nil {
 			return err
 		}
 		now := s.Now()
-		e = Expense{ProjectID: p.ID, StageID: in.StageID, What: in.What, Amount: in.Amount, Day: in.Day, State: ExpenseLive,
+		e = Expense{LineID: line, ProjectID: p.ID, StageID: in.StageID, What: in.What, Amount: in.Amount, Day: in.Day, State: ExpenseLive,
 			CreatedBy: a.UserID, UpdatedBy: a.UserID, CreatedAt: now, UpdatedAt: now}
 		if err := s.R.Expenses.Create(ctx, &e); err != nil {
 			return err
@@ -321,6 +361,10 @@ func (s *ProjectService) EditExpense(ctx context.Context, id, eid int64, in Expe
 		if err := s.expenseStage(ctx, p, &in, v); err != nil {
 			return err
 		}
+		line, err := s.expenseLine(ctx, p, in, &e, v)
+		if err != nil {
+			return err
+		}
 		var remove []ProjectFile
 		for _, fid := range in.RemoveFiles {
 			i := slices.IndexFunc(e.Files, func(f ProjectFile) bool { return f.ID == fid })
@@ -351,9 +395,10 @@ func (s *ProjectService) EditExpense(ctx context.Context, id, eid int64, in Expe
 			return err
 		}
 		e.Files = append(e.Files, added...)
-		e.StageID, e.What, e.Amount, e.Day = in.StageID, in.What, in.Amount, in.Day
+		e.StageID, e.What, e.Amount, e.Day, e.LineID = in.StageID, in.What, in.Amount, in.Day, line
 		after := e.Snapshot()
 		if after.StageID == before.StageID && after.What == before.What && after.Amount == before.Amount && after.Day == before.Day &&
+			equalPtr(after.LineID, before.LineID) &&
 			slices.Equal(after.FileIDs, before.FileIDs) {
 			return nil
 		}
@@ -465,6 +510,9 @@ func (s *ProjectService) fileVisible(ctx context.Context, p Project, acc Project
 	}
 	if f.StageID != nil {
 		return true, nil
+	}
+	if f.Estimate {
+		return p.EstimateOn && acc.SeesMoney(p), nil // a contractor's quote may name people: the team's only
 	}
 	if !acc.SeesExpenseLines(p) {
 		return false, nil
