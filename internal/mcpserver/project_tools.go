@@ -410,9 +410,9 @@ func (t tools) addProjects(s *mcp.Server) {
 				list, out.Total = append(list, part...), out.Total+total
 			}
 			for _, p := range list {
-				o := projectBriefOut{ID: p.Project.ID, Title: p.Project.Title, Status: p.Project.Status,
-					Published: p.Project.PublishedAt != nil, EstimateOn: p.Project.EstimateOn,
-					ExpensesOn: p.Project.ExpensesOn}
+				o := projectBriefOut{ID: p.ID, Title: p.Title, Status: p.Status,
+					Published: p.PublishedAt != nil, EstimateOn: p.EstimateOn,
+					ExpensesOn: p.ExpensesOn}
 				if o.ExpensesOn {
 					o.Spent = moneyPtr(&p.SpentTotal)
 				}
