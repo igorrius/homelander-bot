@@ -43,6 +43,8 @@ beforeEach(() => {
 
 afterEach(() => {
   removeGuards()
+  // Leaving the screen asks for the site again; an answer from a service still away would mark the next test.
+  away = false
   act(() => resetOutage())
   vi.useRealTimers()
 })
