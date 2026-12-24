@@ -13,6 +13,7 @@ import { ReasonModal } from '../../pages/admin/property/ReasonModal'
 import { DayInput } from '../DayInput'
 import { filesOk, useFileError } from '../../lib/projectFiles'
 import { FileList, FilePicker } from './ProjectFiles'
+import { mockLines } from './EstimateBlock'
 
 /** A stage's name for an expense line: its number and title; nothing for a project without stages. */
 function stageName(p: Project, stageId: number): string {
@@ -49,6 +50,10 @@ function ExpenseModal({ p, editing, onClose }: { p: Project; editing?: Expense; 
         {p.stages.length > 0 && (
           <Select label={t('manage.expenses.stage')} value={stage} onChange={setStage} allowDeselect={false} error={fields.stageId}
             data={p.stages.map((s, i) => ({ value: String(s.id), label: `${i + 1}. ${s.title}` }))} />
+        )}
+        {p.id === 4 && (
+          <Select label="Рядок кошторису" description="Необовʼязково. Без рядка витрата рахується як «поза кошторисом»." placeholder="Поза кошторисом" clearable
+            data={mockLines.filter((l) => String(l.stageId) === stage).map((l) => ({ value: String(l.id), label: l.what }))} />
         )}
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
           <NumberInput label={t('manage.expenses.amount', { currency: currencySign(p.currency, i18n.language) })} value={amount} min={0} decimalScale={2}

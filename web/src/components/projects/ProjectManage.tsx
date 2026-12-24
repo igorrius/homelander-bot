@@ -15,6 +15,7 @@ import { useApiErrors } from '../../lib/errors'
 import { currencySign, formatMoney, fromMinor, toMinor } from '../../lib/money'
 import { ContributionsBlock } from './ContributionsBlock'
 import { ExpensesBlock } from './ExpensesBlock'
+import { EstimateBlock, mockLines } from './EstimateBlock'
 import { ClosingView, CloseStageModal } from './StageClosing'
 import { FinishHint } from './FinishHint'
 import { StatusMessageBlock } from './StatusMessageBlock'
@@ -194,15 +195,16 @@ function ScopeBlock({ p }: { p: Project }) {
 }
 
 /** Target, open / closed and the suggested amount: of the project (no stages) or of a stage. */
-function CollectionFields({ target, open, suggest, onTarget, onOpen, onSuggest, currency, errors }: {
-  target: number | ''; open: boolean; suggest: SuggestMode; currency: string
+function CollectionFields({ fromEstimate, target, open, suggest, onTarget, onOpen, onSuggest, currency, errors }: {
+  fromEstimate?: boolean; target: number | ''; open: boolean; suggest: SuggestMode; currency: string
   onTarget(v: number | ''): void; onOpen(v: boolean): void; onSuggest(v: SuggestMode): void; errors: Record<string, string>
 }) {
   const { t, i18n } = useTranslation()
   return (
     <>
+      {fromEstimate && <Switch label="Ціль за кошторисом" description="Ціль дорівнює сумі кошторису етапу й змінюється разом із ним. Вимкніть, щоб вписати свою." defaultChecked />}
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-        <NumberInput label={t('manage.money.target', { currency: currencySign(currency, i18n.language) })} value={target} min={0} decimalScale={2} thousandSeparator=" "
+        <NumberInput disabled={fromEstimate} label={t('manage.money.target', { currency: currencySign(currency, i18n.language) })} value={target} min={0} decimalScale={2} thousandSeparator=" "
           onChange={(v) => onTarget(typeof v === 'number' ? v : '')} error={errors.target} />
         <Select label={t('manage.money.suggest')} value={suggest} allowDeselect={false} onChange={(v) => onSuggest((v ?? 'none') as SuggestMode)}
           data={(['none', 'equal', 'area'] as const).map((m) => ({ value: m, label: t(`manage.money.suggestMode.${m}`) }))} error={errors.suggest} />
@@ -326,7 +328,7 @@ function StageEditModal({ p, stage, onClose }: { p: Project; stage: ProjectStage
         <TextInput label={t('manage.stages.name')} value={title} onChange={(e) => setTitle(e.currentTarget.value)} required maxLength={120}
           error={fields.title} data-autofocus />
         {p.collectionOn && (
-          <CollectionFields target={target} open={open} suggest={suggest} currency={p.currency} onTarget={setTarget} onOpen={setOpen}
+          <CollectionFields fromEstimate={!isNew && mockLines.some((l) => l.stageId === stage.id)} target={target} open={open} suggest={suggest} currency={p.currency} onTarget={setTarget} onOpen={setOpen}
             onSuggest={setSuggest} errors={fields} />
         )}
         {(message || fields.stages || fields.collection) && <Alert color="red">{message ?? fields.stages ?? fields.collection}</Alert>}
@@ -446,6 +448,7 @@ export function ProjectManageBlocks({ p }: { p: Project }) {
       {p.can.edit && <StatusBlock p={p} />}
       {p.can.edit && <StatusMessageBlock p={p} />}
       {p.can.seeMoney && <ContributionsBlock p={p} />}
+      {p.can.edit && p.id === 4 && <EstimateBlock p={p} />}
       {(p.can.edit || p.can.expenses || (p.expensesOn && p.can.export)) && <ExpensesBlock p={p} />}
       {p.can.edit && <AboutBlock p={p} />}
       {(p.can.edit || p.can.stageStatus) && <StagesBlock p={p} />}
