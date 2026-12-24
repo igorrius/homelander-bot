@@ -7,6 +7,7 @@ DELETE /api/v1/admin/installed-modules/{code}/data → modules.manage
 DELETE /api/v1/admin/invitations/{id} → people.manage
 DELETE /api/v1/admin/labels/{id} → labels.manage
 DELETE /api/v1/admin/languages/{code} → site.manage
+DELETE /api/v1/admin/meetings/{id} → meetings.manage
 DELETE /api/v1/admin/pages/{id} → site.manage
 DELETE /api/v1/admin/polls/{id} → polls.manage
 DELETE /api/v1/admin/premises/{id} → stock.manage
@@ -66,6 +67,11 @@ GET /api/v1/admin/invite/post → invite.send
 GET /api/v1/admin/labels → staff
 GET /api/v1/admin/languages → site.manage
 GET /api/v1/admin/languages/{code}/file → site.manage
+GET /api/v1/admin/meetings → meetings.manage
+GET /api/v1/admin/meetings/{id} → meetings.manage
+GET /api/v1/admin/meetings/{id}/sheet → meetings.manage
+GET /api/v1/admin/meetings/{id}/sheet/preview → meetings.manage
+GET /api/v1/admin/meetings/{id}/voters → meetings.manage
 GET /api/v1/admin/metrics/ → audit.view
 GET /api/v1/admin/module-network → modules.manage
 GET /api/v1/admin/modules → staff
@@ -234,6 +240,10 @@ POST /api/v1/admin/invite/post → invite.send
 POST /api/v1/admin/labels → labels.manage
 POST /api/v1/admin/labels/{id}/test → labels.manage
 POST /api/v1/admin/languages → site.manage
+POST /api/v1/admin/meetings → meetings.manage
+POST /api/v1/admin/meetings/files → meetings.manage
+POST /api/v1/admin/meetings/{id}/cancel → meetings.manage
+POST /api/v1/admin/meetings/{id}/start → meetings.manage
 POST /api/v1/admin/pages → site.manage
 POST /api/v1/admin/pages/unpublish → site.manage
 POST /api/v1/admin/pages/{id}/copy → site.manage
@@ -345,6 +355,7 @@ PUT /api/v1/admin/feed/settings → feed.publish
 PUT /api/v1/admin/installed-modules/{code} → modules.manage
 PUT /api/v1/admin/installed-modules/{code}/settings → modules.manage
 PUT /api/v1/admin/languages/{code}/file → site.manage
+PUT /api/v1/admin/meetings/{id} → meetings.manage
 PUT /api/v1/admin/module-network → modules.manage
 PUT /api/v1/admin/modules/{code} → modules.manage
 PUT /api/v1/admin/penalties/settings → penalties.manage

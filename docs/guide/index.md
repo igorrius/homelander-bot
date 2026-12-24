@@ -32,7 +32,7 @@ the system's own groups, which are folded until you open them:
 | **Residents** | **Applications**, **Users**, **Roles**, **Property** |
 | **Housing** | **Houses**, **Housing stock** |
 | **Communication** | **Chats**, **Feed**, **Polls**, **Pages** |
-| **Community affairs** | **Requests**, **Projects**, **Penalties**, **Vehicles**, **Signatures** |
+| **Community affairs** | **Requests**, **Projects**, **Penalties**, **Vehicles**, **Signatures**, **General meetings** |
 | **Community** (folded) | **Site**, **Languages**, **Residency statuses**, **Notifications** |
 | **Modules and integrations** (folded) | **Modules**, **Agents' proposals**, **Service accounts**, **Data** |
 | **Security and maintenance** (folded) | **Personal data**, **Backups**, **Audit log**, **Metrics** |

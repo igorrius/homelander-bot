@@ -227,8 +227,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Store: documents, Secret: cfg.AppSecret,
 		Verifier: kep.NewLazy(ctx, kep.Options{TrustListURL: cfg.KEPTrustListURL, Log: log,
 			CacheDir: filepath.Join(filepath.Dir(cfg.DocumentsDir), "kep-cache")})}
+	meetings := &domain.MeetingService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def(),
-		vehicles.Def(), requests.Def(), signatures.Def(), domain.JoinGuardDef()}
+		vehicles.Def(), requests.Def(), signatures.Def(), meetings.Def(), domain.JoinGuardDef()}
 	users.EraseHooks = append(users.EraseHooks, signatures.EraseSigner)
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
@@ -243,6 +244,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	defer func() { _ = engine.Close() }()
 	// The one file store (#499): modules' files first.
 	fileStore := &domain.FileService{R: repos, Now: now, Store: documents, Secret: cfg.AppSecret, Log: log}
+	meetings.Files = fileStore
 	moduleRuntime := &domain.ModuleRuntime{R: repos, Now: now, Engine: engine, Data: data, Modules: modules, Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Files: fileStore, Log: log}
 	moduleRuntime.Instrument(tel.Meter("homelander/modules"))
@@ -377,6 +379,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleStart("q_", questionnaires)
 	renderer := report.New(tr)
 	renderer.Logo = catalog.SiteIconImage
+	meetings.Draw = renderer
 	signatures.Copies = renderer // copies of signed documents with stamps
 	communityReports := &domain.CommunityReportService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale}
 	life := &domain.CommunityLifeService{R: repos, Now: now, Modules: modules, Reports: communityReports, Vehicles: vehicles, Requests: requests}
@@ -510,10 +513,11 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		domain.ModuleProposalKinds(modules, tr), domain.ChatProposalKinds(chats, labels, tr),
 		domain.InstalledModuleProposalKinds(moduleRuntime, tr), domain.LanguageProposalKinds(languages, tr),
 		domain.QuestionnaireProposalKinds(questionnaires, tr), domain.RoleProposalKinds(roles, tr),
-		domain.RequestProposalKinds(requests, tr), domain.PersonProposalKinds(users, tr)), Notifier: notifier,
+		domain.RequestProposalKinds(requests, tr), domain.PersonProposalKinds(users, tr),
+		domain.MeetingProposalKinds(meetings, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Roles: roles, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles, Requests: requests, Signatures: signatures,
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles, Requests: requests, Signatures: signatures, Meetings: meetings,
 		CommunityReports: communityReports, Life: life, ReportCards: reportCards, Invites: invites, Invitations: invitations,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
@@ -531,7 +535,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports,
 		Questionnaires: questionnaires, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Fields: fields, Modules: modules, Runtime: moduleRuntime,
-		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Life: life, Requests: requests, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
+		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Life: life, Requests: requests, Meetings: meetings, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
 		Health: tel, Meter: tel.Meter("homelander/mcp"), Roles: roles, PermissionTexts: permissionTexts, Users: users}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))

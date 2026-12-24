@@ -1,0 +1,60 @@
+package mcpserver_test
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/docstore"
+	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/i18n"
+	"github.com/igorrius/homelander-bot/internal/report"
+	"github.com/igorrius/homelander-bot/locales"
+)
+
+// An agent prepares a meeting and looks at its sheet; starting it is only a proposal.
+func TestMCPMeetings(t *testing.T) {
+	tr, err := i18n.New(locales.FS, "uk", []string{"uk", "en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newEnvWith(t, func(e *env) {
+		m := &domain.MeetingService{R: e.r, Now: time.Now, Modules: e.deps.Modules, I18n: tr, Draw: report.New(tr),
+			Files: &domain.FileService{R: e.r, Now: time.Now, Store: docstore.New(t.TempDir()), Secret: []byte("files-test-secret-0123456789abcdef")}}
+		def := m.Def()
+		def.DefaultEnabled = true
+		e.deps.Modules.Defs = append(e.deps.Modules.Defs, def)
+		if err := e.deps.Modules.EnsureAll(ctx); err != nil {
+			t.Fatal(err)
+		}
+		e.deps.Meetings = m
+		e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.MeetingProposalKinds(m, nil))
+	})
+	s := e.session(e.token(e.admin))
+	m := ok(t, s, "meeting_create", map[string]any{"title": "Збори"})
+	id := m["id"]
+	if res := call(t, s, "meeting_start", map[string]any{"id": id}); !res.IsError || !strings.Contains(text(res), "no_organisation") {
+		t.Fatalf("an empty draft can be started: %s", text(res))
+	}
+	got := ok(t, s, "meeting_save", map[string]any{"id": id, "rev": m["rev"], "organisation": "ОСББ «Тест»",
+		"questions": []any{map[string]any{"title": "Кошторис", "resolution": "Затвердити."}}})
+	q := got["questions"].([]any)[0].(map[string]any)
+	if q["counting"] != "area" || q["majority"] != float64(50) || q["not_on_sheet"] == true || got["title"] != "Збори" {
+		t.Fatalf("saved = %v", got)
+	}
+	if res := call(t, s, "meeting_save", map[string]any{"id": id, "rev": m["rev"], "title": "Інша"}); !res.IsError {
+		t.Fatal("a stale save went through")
+	}
+	if res := call(t, s, "meeting_sheet", map[string]any{"id": id}); res.IsError || len(res.Content) == 0 {
+		t.Fatalf("sheet = %s", text(res))
+	}
+	if l := ok(t, s, "meeting_list", nil)["meetings"].([]any); len(l) != 1 {
+		t.Fatalf("list = %v", l)
+	}
+	if p := ok(t, s, "meeting_delete", map[string]any{"id": id}); p["id"] == nil && p["proposal_id"] == nil {
+		t.Fatalf("delete = %v", p)
+	}
+	if l := ok(t, s, "meeting_list", nil)["meetings"].([]any); len(l) != 1 {
+		t.Fatal("an agent deleted a draft")
+	}
+}

@@ -206,7 +206,7 @@ docker compose up -d
   [покарання](docs/uk/guide/penalties.md), [опитування](docs/uk/guide/polls.md),
   [розширені опитування](docs/uk/guide/questionnaires.md), [звіти](docs/uk/guide/reports.md),
   [проєкти](docs/uk/guide/projects.md), [автомобілі](docs/uk/guide/vehicles.md), [звернення](docs/uk/guide/requests.md),
-  [документи на підпис](docs/uk/guide/signatures.md), [сайт](docs/uk/guide/site.md),
+  [документи на підпис](docs/uk/guide/signatures.md), [загальні збори](docs/uk/guide/meetings.md), [сайт](docs/uk/guide/site.md),
   [кабінет](docs/uk/guide/cabinet.md), [команди бота](docs/uk/guide/bot-commands.md),
   [персональні дані](docs/uk/guide/privacy.md)
 - **Для мешканців:** [кабінет і бот](docs/uk/residents.md)

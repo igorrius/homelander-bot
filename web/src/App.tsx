@@ -70,6 +70,8 @@ const ProcessEditorPage = lazy(() => loadFresh(() => import('./pages/admin/Proce
 const RequestPage = lazy(() => loadFresh(() => import('./pages/admin/RequestPage')).then((m) => ({ default: m.RequestPage })))
 const SignaturesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/SignaturesAdminPage')).then((m) => ({ default: m.SignaturesAdminPage })))
 const SignaturePage = lazy(() => loadFresh(() => import('./pages/admin/SignaturePage')).then((m) => ({ default: m.SignaturePage })))
+const MeetingsAdminPage = lazy(() => loadFresh(() => import('./pages/admin/MeetingsAdminPage')).then((m) => ({ default: m.MeetingsAdminPage })))
+const MeetingPage = lazy(() => loadFresh(() => import('./pages/admin/MeetingPage')).then((m) => ({ default: m.MeetingPage })))
 const MySignaturesPage = lazy(() => loadFresh(() => import('./pages/cabinet/MySignaturesPage')).then((m) => ({ default: m.MySignaturesPage })))
 const MySignaturePage = lazy(() => loadFresh(() => import('./pages/cabinet/MySignaturesPage')).then((m) => ({ default: m.MySignaturePage })))
 const VehiclesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/VehiclesAdminPage')).then((m) => ({ default: m.VehiclesAdminPage })))
@@ -211,6 +213,8 @@ export default function App() {
           <Route path="requests/processes/:key" element={<ProcessEditorPage />} />
           <Route path="signatures" element={<SignaturesAdminPage />} />
           <Route path="signatures/:id" element={<SignaturePage />} />
+          <Route path="meetings" element={<MeetingsAdminPage />} />
+          <Route path="meetings/:id" element={<MeetingPage />} />
           <Route path="modules/projects/settings" element={<ProjectsSettings />} />
           <Route path="modules/projects/:id" element={<ProjectAdminPage />} />
           <Route path="modules/penalties/new" element={<PenaltyIssuePage />} />
