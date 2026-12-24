@@ -114,7 +114,7 @@ function entryLine(t: TFunction, v: RequestView, e: RequestEntry, lang: string, 
 function Entry({ v, e, isPublicView, onPublish }: { v: RequestView; e: RequestEntry; isPublicView: boolean; onPublish?(id: number): void }) {
   const { t, i18n } = useTranslation()
   const line = entryLine(t, v, e, i18n.language, isPublicView)
-  const auto = !e.authorUserId && Object.keys(e.data ?? {}).some((k) => k.startsWith('deadline'))
+  const auto = e.authorModule?.startsWith('rule:') || !e.authorUserId && Object.keys(e.data ?? {}).some((k) => k.startsWith('deadline'))
   const who = auto ? t('requests.automatic') : e.authorModule ? t('requests.module', { code: e.authorModule }) : personName(v, e.authorUserId, t)
   return (
     <Paper withBorder p="sm" radius="md" data-testid={`entry-${e.id}`}

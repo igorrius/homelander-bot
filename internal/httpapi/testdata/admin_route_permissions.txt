@@ -22,6 +22,7 @@ DELETE /api/v1/admin/questionnaires/{id} → questionnaires.manage
 DELETE /api/v1/admin/request-setup/deadlines/{id} → requests.manage
 DELETE /api/v1/admin/request-setup/processes/{key} → requests.manage
 DELETE /api/v1/admin/request-setup/processes/{key}/draft → requests.manage
+DELETE /api/v1/admin/request-setup/rules/{id} → requests.manage
 DELETE /api/v1/admin/requests/{id}/merge → requests.dispatch
 DELETE /api/v1/admin/requests/{id}/project → requests.dispatch
 DELETE /api/v1/admin/residencies/{id} → people.manage
@@ -299,6 +300,8 @@ POST /api/v1/admin/request-setup/processes → requests.manage
 POST /api/v1/admin/request-setup/processes/validate → requests.manage
 POST /api/v1/admin/request-setup/processes/{key}/draft-from/{version} → requests.manage
 POST /api/v1/admin/request-setup/processes/{key}/publish → requests.manage
+POST /api/v1/admin/request-setup/rules → requests.manage
+POST /api/v1/admin/request-setup/rules/try → requests.manage
 POST /api/v1/admin/request-setup/urgencies → requests.manage
 POST /api/v1/admin/requests → requests.file_for
 POST /api/v1/admin/requests/{id}/entries/{entry}/publish → requests.work
@@ -355,6 +358,7 @@ PUT /api/v1/admin/property/ownerships/{id}/fields → property.manage
 PUT /api/v1/admin/request-setup/categories/{id} → requests.manage
 PUT /api/v1/admin/request-setup/deadlines/{id} → requests.manage
 PUT /api/v1/admin/request-setup/processes/{key} → requests.manage
+PUT /api/v1/admin/request-setup/rules/{id} → requests.manage
 PUT /api/v1/admin/request-setup/urgencies/{id} → requests.manage
 PUT /api/v1/admin/request-setup/work-hours → requests.manage
 PUT /api/v1/admin/requests/{id}/assignees → requests.dispatch

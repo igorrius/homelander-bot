@@ -127,7 +127,7 @@ func (s *RequestService) FileFromModule(ctx context.Context, code string, in Mod
 		if day >= moduleRequestsPerDay {
 			return ErrRateLimited
 		}
-		if r, err = s.file(ctx, requestFiler{module: code, staff: true}, n, ModuleActor(code)); err != nil {
+		if r, err = s.file(ctx, requestFiler{module: code, staff: true}, n, requestAutoActor(code)); err != nil {
 			return err
 		}
 		if in.Key == "" {
@@ -162,7 +162,7 @@ func (s *RequestService) CommentFromModule(ctx context.Context, code string, id 
 		if err := s.R.Requests.Update(ctx, r); err != nil {
 			return err
 		}
-		return s.audit(ctx, ModuleActor(code), ActRequestCommented, r.ID, map[string]any{"entry": e.ID, "public": public})
+		return s.audit(ctx, requestAutoActor(code), ActRequestCommented, r.ID, map[string]any{"entry": e.ID, "public": public})
 	})
 	if err == nil && public {
 		s.afterCommit(ctx, func(ctx context.Context) { s.notifyResident(ctx, r, "comment", text, 0) })
@@ -205,7 +205,7 @@ func (s *RequestService) MoveFromModule(ctx context.Context, code string, id int
 		} else if text != "" {
 			return &ValidationError{Fields: map[string]string{"text": "not_asked"}}
 		}
-		publics, err = s.moveAlong(ctx, User{}, &r, proc, e, in, nil, nil, ModuleActor(code))
+		publics, err = s.moveAlong(ctx, User{}, &r, proc, e, in, nil, nil, requestAutoActor(code))
 		return err
 	})
 	if err == nil {

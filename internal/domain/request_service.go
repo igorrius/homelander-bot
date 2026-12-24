@@ -30,6 +30,8 @@ type RequestService struct {
 	Location *time.Location
 	// Events hands the core events (bus:request.*) to the modules once the transaction is done; nil: none.
 	Events func(ctx context.Context, topic string, payload map[string]any)
+	// Topics lists what the installed modules publish, for rules; nil: none.
+	Topics func(ctx context.Context) ([]PublishedTopic, error)
 	// FileAdded is told when a file is stored, so the document backup runs soon; nil: nothing.
 	FileAdded func()
 	// LoginLink mints a one-time login link to a cabinet path for /request; nil answers without one.

@@ -195,6 +195,24 @@ riser), a [project](projects.md) can lead their requests. The Projects module mu
 - Moves into and out of projects are written to the audit log; modules get the
   `request.linked_to_project` and `request.unlinked_from_project` events.
 
+## Automatic requests {#rules}
+
+A rule opens a request by itself when a [module](build-a-module.md) reports an event, for example when the telemetry
+module says that a lift has stopped. No code is needed. In **Requests → Setup → Automatic requests** press **New rule**:
+
+1. **Event**: what the module publishes. The list shows the events of the installed modules.
+2. **Which events** narrows it down (`kind` equals `lift`), and **When to open** is the trouble itself (`state` equals
+   `off`). **Only if it lasts at least** keeps a short stop from calling the team.
+3. **What it is about** keeps one request for each thing: with `lift:{{id}}` every lift has its own, and a repeated
+   signal opens nothing more. After people close the request, a new one opens only if the lift worked in between.
+4. The category, urgency, title and place. The title can hold fields of the event: `Lift {{id}} has stopped`.
+5. **When it is back to normal** (optional) adds a public comment to the open request. If the process has a move whose
+   **Who** names **Module**, the rule can make it too.
+
+**Try on an example** shows what the rule would do with an event, without opening anything. The list shows when a rule
+last opened a request, or why it could not. An agent connected through [MCP](../mcp.md) can prepare a rule; it starts to
+work once an admin applies the proposal.
+
 ## Requests and modules {#modules}
 
 A [module](build-a-module.md) can open requests itself: a telemetry module opens "Lift 3 has stopped" the moment the

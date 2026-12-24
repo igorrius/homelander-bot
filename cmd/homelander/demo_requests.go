@@ -23,6 +23,8 @@ type demoRequestWords struct {
 	callers   [2]string
 	// noAnswer is the outcome a finished request closes with by itself after 72 hours.
 	noAnswer string
+	// The rule that opens a request when a lift stands for ten minutes.
+	ruleTitle, ruleUntil string
 }
 
 var demoRequestTexts = map[string]demoRequestWords{
@@ -46,6 +48,8 @@ var demoRequestTexts = map[string]demoRequestWords{
 		liftAgain:     [2]string{"Не працює ліфт", "Ліфт стоїть, не можу підняти візок"},
 		callers:       [2]string{"Ігор Савчук", "Марія Литвин"},
 		noAnswer:      "Роботу виконано. Закрито автоматично: зауважень за 72 години не було.",
+		ruleTitle:     "Ліфт {{id}} зупинився",
+		ruleUntil:     "Ліфт {{id}} знову працює.",
 	},
 	"en": {
 		urgencies:  [3]string{"Emergency", "Urgent", "Normal"},
@@ -67,6 +71,8 @@ var demoRequestTexts = map[string]demoRequestWords{
 		liftAgain:     [2]string{"Lift not working", "Lift is stuck, I can't get the pram up"},
 		callers:       [2]string{"Ihor Savchuk", "Maria Lytvyn"},
 		noAnswer:      "The work is done. Closed automatically: no remarks in 72 hours.",
+		ruleTitle:     "Lift {{id}} has stopped",
+		ruleUntil:     "Lift {{id}} works again.",
 	},
 }
 
@@ -130,6 +136,15 @@ func (s *seeder) requests(cookie string, resident, worker demoCookie, houses []i
 	} {
 		s.call("POST", "/api/v1/admin/request-setup/deadlines", cookie, d, nil)
 	}
+
+	// A lift that stands for ten minutes opens a request by itself.
+	is := func(field, value string) []map[string]any {
+		return []map[string]any{{"field": field, "op": "eq", "value": value}}
+	}
+	s.call("POST", "/api/v1/admin/request-setup/rules", cookie, map[string]any{"name": w.categories[1], "enabled": true,
+		"topic": "telemetry.state_changed", "only": is("kind", "lift"), "when": is("state", "off"), "hold": 10, "key": "lift:{{id}}",
+		"categoryId": cat[1], "urgencyId": urg[1], "title": w.ruleTitle, "place": map[string]any{"scope": "house", "id": houses[1]},
+		"until": is("state", "on"), "untilText": w.ruleUntil}, nil)
 
 	// The resident files about their flat and their entrance from the cabinet.
 	rc := resident.Name + "=" + resident.Value

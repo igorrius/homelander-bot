@@ -1195,6 +1195,7 @@
       "role_delete": "delete the role «{{.role}}»",
       "role_assign": "give the role «{{.role}}» to {{.phone}}",
       "person_merge": "merge the account with {{.from}} into the account with {{.into}}",
+      "requests_rule": "turn on or change the rule \"{{.name}}\" that opens requests from events",
       "requests_process_publish": "publish version {{.version}} of the requests process \"{{.process}}\" (open requests moved: {{.moved}})"
     },
     "visibility": {

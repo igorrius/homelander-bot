@@ -12,7 +12,8 @@ import { personName } from '../../lib/requests'
 function Who({ v }: { v: RequestView }) {
   const { t } = useTranslation()
   const lines: string[] = []
-  if (v.authorModule) lines.push(t('requests.filedByModule', { code: v.authorModule }))
+  if (v.authorModule?.startsWith('rule:')) lines.push(t('requests.filedByRule'))
+  else if (v.authorModule) lines.push(t('requests.filedByModule', { code: v.authorModule }))
   else if (v.authorUserId) lines.push(t('requests.filedBy', { name: personName(v, v.authorUserId, t) }))
   if (v.onBehalfUserId) lines.push(t('requests.filedFor', { name: [personName(v, v.onBehalfUserId, t), v.onBehalfPhone].filter(Boolean).join(' · ') }))
   return (

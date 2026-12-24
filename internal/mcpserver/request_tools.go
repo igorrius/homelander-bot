@@ -20,16 +20,18 @@ var requestsGuide string
 type requestsSetupIn struct{}
 
 type requestsSetupOut struct {
-	Categories   []requestCategoryOut `json:"categories"`
-	Urgencies    []requestUrgencyOut  `json:"urgencies"`
-	Roles        []requestRoleOut     `json:"roles" jsonschema:"roles that can be a category's team (id and name)"`
-	Processes    []requestProcessOut  `json:"processes" jsonschema:"the processes categories run on (latest published version and whether a draft waits); requests_process_get shows one in full"`
-	FieldTypes   []string             `json:"field_types"`
-	ConditionOps []string             `json:"condition_ops"`
-	Deadlines    []requestDeadlineOut `json:"deadlines" jsonschema:"the deadline rules (requests_guide explains them)"`
-	WorkHours    domain.WorkHours     `json:"work_hours" jsonschema:"the working hours deadlines with work_hours count: days Monday to Sunday (null: a day off) and dates off"`
-	Icons        []string             `json:"icons"`
-	Colors       []string             `json:"colors"`
+	Categories   []requestCategoryOut    `json:"categories"`
+	Urgencies    []requestUrgencyOut     `json:"urgencies"`
+	Roles        []requestRoleOut        `json:"roles" jsonschema:"roles that can be a category's team (id and name)"`
+	Processes    []requestProcessOut     `json:"processes" jsonschema:"the processes categories run on (latest published version and whether a draft waits); requests_process_get shows one in full"`
+	FieldTypes   []string                `json:"field_types"`
+	ConditionOps []string                `json:"condition_ops"`
+	Deadlines    []requestDeadlineOut    `json:"deadlines" jsonschema:"the deadline rules (requests_guide explains them)"`
+	Rules        []requestRuleOut        `json:"rules" jsonschema:"the rules that open requests from modules' events (requests_guide, section 4)"`
+	Topics       []domain.PublishedTopic `json:"topics" jsonschema:"what the installed modules publish, for rules: the topic, its module and its fields with their types"`
+	WorkHours    domain.WorkHours        `json:"work_hours" jsonschema:"the working hours deadlines with work_hours count: days Monday to Sunday (null: a day off) and dates off"`
+	Icons        []string                `json:"icons"`
+	Colors       []string                `json:"colors"`
 }
 
 type requestCategoryOut struct {
@@ -104,7 +106,7 @@ func (t tools) addRequests(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{Name: "requests_setup_get", Description: "The Requests module's setup: request categories " +
 		"(with their default urgency, whether residents may pick them, and the roles of their team), the urgency levels, the " +
 		"roles a team can be made of, the processes requests run on (graphs of states and transitions; requests_guide explains " +
-		"them), the deadline rules and working hours, and the allowed icons and colours. The module must be on (module_enable \"requests\"). Requests themselves are never shown to agents."},
+		"them), the deadline rules and working hours, the rules that open requests from modules' events, and the allowed icons and colours. The module must be on (module_enable \"requests\"). Requests themselves are never shown to agents."},
 		handler(t, func(ctx context.Context, _ domain.Actor, _ requestsSetupIn) (requestsSetupOut, error) {
 			out := requestsSetupOut{Categories: []requestCategoryOut{}, Urgencies: []requestUrgencyOut{}, Roles: []requestRoleOut{},
 				Processes: []requestProcessOut{}, FieldTypes: domain.ProcessFieldTypes, ConditionOps: domain.ProcessConditionOps,
@@ -123,6 +125,14 @@ func (t tools) addRequests(s *mcp.Server) {
 			out.Deadlines = []requestDeadlineOut{}
 			for _, d := range rules {
 				out.Deadlines = append(out.Deadlines, deadlineOut(d))
+			}
+			auto, topics, err := t.d.Requests.RulesAndTopics(ctx)
+			if err != nil {
+				return out, err
+			}
+			out.Rules, out.Topics = []requestRuleOut{}, topics
+			for _, x := range auto {
+				out.Rules = append(out.Rules, ruleOut(x))
 			}
 			if out.WorkHours, err = t.d.Requests.WorkHours(ctx); err != nil {
 				return out, err

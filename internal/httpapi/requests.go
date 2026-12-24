@@ -65,6 +65,10 @@ func registerRequestsAdmin(h handlerCtx, routes map[string]adminRoute) {
 	routes["POST /api/v1/admin/request-setup/deadlines"] = adminRoute{domain.PermRequestsManage, h.saveRequestDeadline}
 	routes["PUT /api/v1/admin/request-setup/deadlines/{id}"] = adminRoute{domain.PermRequestsManage, h.saveRequestDeadline}
 	routes["DELETE /api/v1/admin/request-setup/deadlines/{id}"] = adminRoute{domain.PermRequestsManage, h.deleteRequestDeadline}
+	routes["POST /api/v1/admin/request-setup/rules"] = adminRoute{domain.PermRequestsManage, h.saveRequestRule}
+	routes["PUT /api/v1/admin/request-setup/rules/{id}"] = adminRoute{domain.PermRequestsManage, h.saveRequestRule}
+	routes["DELETE /api/v1/admin/request-setup/rules/{id}"] = adminRoute{domain.PermRequestsManage, h.deleteRequestRule}
+	routes["POST /api/v1/admin/request-setup/rules/try"] = adminRoute{domain.PermRequestsManage, h.tryRequestRule}
 	routes["PUT /api/v1/admin/request-setup/work-hours"] = adminRoute{domain.PermRequestsManage, h.saveRequestWorkHours}
 	registerRequestProjects(h, routes)
 }
@@ -841,7 +845,16 @@ func (h handlerCtx) requestSetup(w http.ResponseWriter, r *http.Request) {
 	for _, d := range rules {
 		od = append(od, toRequestDeadline(d))
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "processes": op,
+	auto, topics, err := h.api.Requests.RulesAndTopics(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	oa := make([]requestRuleDTO, 0, len(auto))
+	for _, x := range auto {
+		oa = append(oa, toRequestRule(x))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "processes": op, "rules": oa, "topics": topics,
 		"deadlines": od, "workHours": toRequestWorkHours(hours),
 		"fieldTypes": domain.ProcessFieldTypes, "conditionOps": domain.ProcessConditionOps, "icons": domain.RequestCategoryIcons, "colors": domain.RequestUrgencyColors})
 }

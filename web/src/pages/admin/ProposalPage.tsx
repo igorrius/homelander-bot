@@ -7,13 +7,14 @@ import { MergeReportView } from './UserMerge'
 import { Link, useParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
 import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type RoleAssignPreview, type RoleDeletePreview, type RoleSavePreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
-import { useRequestCatalog } from '../../api/requests'
+import { useRequestCatalog, type RequestRule } from '../../api/requests'
 import { usePermissionCatalog } from '../../api/roles'
 import { BackLink } from '../../components/BackLink'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { premiseLabel } from '../../lib/premises'
+import { RuleSummary } from './RequestRules'
 import { ProposalStatusBadge } from './ProposalStatusBadge'
 import { VisibilityBadge } from './VisibilityControl'
 
@@ -143,6 +144,26 @@ function StockPreview({ p }: { p: Proposal }) {
 function useRequestCategoryNames(enabled: boolean) {
   const catalog = useRequestCatalog(enabled)
   return (ids: string[] | undefined) => (ids ?? []).map((id) => catalog.data?.categories.find((c) => String(c.id) === id)?.name ?? `#${id}`)
+}
+
+/** A rule that opens requests, as it would work, and how it is now. */
+function RuleProposal({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const catalog = useRequestCatalog()
+  const v = p.preview as { rule: RequestRule; previous?: RequestRule } | null
+  if (!v) return null
+  return (
+    <Stack gap="xs">
+      <Group gap="xs"><Text size="sm" fw={600}>{v.rule.name}</Text>{!v.rule.enabled && <Badge size="xs" variant="default">{t('requests.rules.offBadge')}</Badge>}</Group>
+      <RuleSummary r={v.rule} catalog={catalog.data} />
+      {v.previous && (
+        <>
+          <Text size="sm" fw={600}>{t('requests.rules.now')} {!v.previous.enabled && `(${t('requests.rules.offBadge')})`}</Text>
+          <RuleSummary r={v.previous} catalog={catalog.data} />
+        </>
+      )}
+    </Stack>
+  )
 }
 
 /** What installing a module an agent built would let it do, its code and its last test. */
@@ -499,6 +520,7 @@ export function ProposalPage() {
           {p.kind.startsWith('stock.') && <StockPreview p={p} />}
           {p.kind === 'module.disable' && <Text size="sm">{t('admin.proposals.moduleOff')}</Text>}
           {p.kind === 'module.install' && <ModuleInstall p={p} />}
+          {p.kind === 'requests.rule' && <RuleProposal p={p} />}
           {p.kind === 'module.remove' && <ModuleRemove p={p} />}
           {p.kind === 'language.delete' && <LanguageDelete p={p} />}
           {(p.kind === 'chat.leave' || p.kind === 'label.delete') && <ChatPreview p={p} />}

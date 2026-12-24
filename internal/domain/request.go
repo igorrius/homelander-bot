@@ -319,6 +319,19 @@ type RequestRepo interface {
 	OpenByModuleKey(ctx context.Context, module, key string) (Request, error)
 	CountModuleFiledSince(ctx context.Context, module string, t time.Time) (int, error)
 
+	// Rules lists the rules that open requests from events: all with topic "", else the enabled ones on it. SaveRule
+	// inserts (ID 0) or updates one and starts it afresh; RuleRan keeps when it last opened a request, or why it could not.
+	Rules(ctx context.Context, topic string) ([]RequestRule, error)
+	SaveRule(ctx context.Context, x *RequestRule) error
+	DeleteRule(ctx context.Context, id int64) error
+	RuleRan(ctx context.Context, id int64, at time.Time, problem string) error
+	// What rules see now, by key.
+	RuleState(ctx context.Context, rule int64, key string) (RequestRuleState, error)
+	WaitingRuleStates(ctx context.Context) ([]RequestRuleState, error)
+	CountRuleStates(ctx context.Context, rule int64) (int, error)
+	SetRuleState(ctx context.Context, x RequestRuleState) error
+	DropRuleState(ctx context.Context, rule int64, key string) error
+
 	// Deadlines lists the deadline rules; SaveDeadline inserts (ID 0) or updates one.
 	Deadlines(ctx context.Context) ([]RequestDeadline, error)
 	SaveDeadline(ctx context.Context, d *RequestDeadline) error

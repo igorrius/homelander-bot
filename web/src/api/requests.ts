@@ -347,8 +347,61 @@ export interface RequestSetup {
   conditionOps: ConditionOp[]
   deadlines: RequestDeadline[]
   workHours: RequestWorkHours
+  /** Rules that open requests from modules' events, and what the installed modules publish. */
+  rules: RequestRule[]
+  topics: PublishedTopic[]
   icons: string[]
   colors: string[]
+}
+
+export interface PublishedTopic {
+  topic: string
+  module: string
+  name: Record<string, string>
+  /** The payload's fields and their types. */
+  fields: Record<string, string>
+}
+
+export interface RuleCondition {
+  field: string
+  op: ConditionOp
+  value?: string
+  values?: string[]
+}
+
+/** Opens a request when a module publishes an event the conditions hold for. */
+export interface RequestRule {
+  id: number
+  name: string
+  enabled: boolean
+  topic: string
+  only: RuleCondition[]
+  when: RuleCondition[]
+  /** Minutes the condition must hold first. */
+  hold: number
+  key: string
+  categoryId: number
+  urgencyId?: number
+  title: string
+  text?: string
+  /** A fixed place (id), the one an event's field holds (from), or the community. */
+  place: { scope: RequestScope; id?: number; from?: string; text?: string }
+  until?: RuleCondition[]
+  untilText?: string
+  untilEdge?: string
+  firedAt?: string | null
+  lastError?: string
+}
+
+export interface RuleTrial {
+  only: boolean
+  when: boolean
+  until: boolean
+  key: string
+  title: string
+  text: string
+  placeFound: boolean
+  untilText: string
 }
 
 export type DeadlineAction = 'remind' | 'dispatchers' | 'label' | 'urgency' | 'edge'
@@ -595,6 +648,40 @@ export function useDeleteDeadline() {
   return useMutation<null, ApiError, number>({
     mutationFn: (id) => api(`/admin/request-setup/deadlines/${id}`, json('DELETE')),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}
+
+export type RuleInput = Omit<RequestRule, 'id' | 'firedAt' | 'lastError'> & { id?: number }
+
+/** The rule without what the server keeps about it. */
+function ruleBody(r: RuleInput & Partial<RequestRule>): Partial<RequestRule> {
+  const v: Partial<RequestRule> = { ...r }
+  delete v.id
+  delete v.firedAt
+  delete v.lastError
+  return v
+}
+
+export function useSaveRule() {
+  const qc = useQueryClient()
+  return useMutation<RequestRule, ApiError, RuleInput>({
+    mutationFn: (v) => api(v.id ? `/admin/request-setup/rules/${v.id}` : '/admin/request-setup/rules', json(v.id ? 'PUT' : 'POST', ruleBody(v))),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}
+
+export function useDeleteRule() {
+  const qc = useQueryClient()
+  return useMutation<null, ApiError, number>({
+    mutationFn: (id) => api(`/admin/request-setup/rules/${id}`, json('DELETE')),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}
+
+/** What a rule, saved or not, would make of an event. */
+export function useTryRule() {
+  return useMutation<RuleTrial, ApiError, { rule: RuleInput; payload: unknown }>({
+    mutationFn: ({ rule, payload }) => api('/admin/request-setup/rules/try', json('POST', { rule: ruleBody(rule), payload })),
   })
 }
 

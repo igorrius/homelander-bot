@@ -48,6 +48,9 @@ type ModuleRuntime struct {
 	Vehicles *VehicleService
 	// Requests serves requests.* (#445); nil: modules cannot.
 	Requests *RequestService
+	// OnTopic is told of every topic a module or the core published, once it is saved (rules open requests from them);
+	// nil: nobody.
+	OnTopic func(ctx context.Context, topic string, payload json.RawMessage, hops int) error
 	// Fields serves fields.* (#382); nil: modules cannot.
 	Fields *FieldService
 	// Files is the file store behind form files, page files, files.* and messages with files (#499); nil: modules
@@ -613,11 +616,54 @@ func (r *ModuleRuntime) OnCoreEvent(ctx context.Context, topic string, payload m
 	if _, err := r.deliver(ctx, ModuleEventBus+topic, map[string]any{"topic": topic, "payload": payload, "publisher": "core"}, hops, by.code); err != nil {
 		r.Log.Warn("queueing a core event for modules failed", "topic", topic, "err", err)
 	}
+	if raw, err := json.Marshal(payload); err == nil {
+		r.published(ctx, topic, raw, hops)
+	}
 	if topic == UserActivatedTopic {
 		if id, ok := payload["user"].(int64); ok {
 			r.joinRequestsAgain(ctx, id)
 		}
 	}
+}
+
+// published tells OnTopic about a topic once the transaction is done.
+func (r *ModuleRuntime) published(ctx context.Context, topic string, payload json.RawMessage, hops int) {
+	if r.OnTopic == nil {
+		return
+	}
+	storage.AfterCommitCtx(ctx, func(ctx context.Context) {
+		if err := r.OnTopic(context.WithoutCancel(ctx), topic, payload, hops); err != nil {
+			r.Log.Warn("a rule on a topic failed", "topic", topic, "err", err)
+		}
+	})
+}
+
+// PublishedTopic is a topic an installed module publishes, for people and agents writing rules.
+type PublishedTopic struct {
+	Topic  string            `json:"topic"`
+	Module string            `json:"module"`
+	Name   map[string]string `json:"name"`
+	// Fields are its payload's fields and their types, as the module declares them.
+	Fields ModuleSchema `json:"fields"`
+}
+
+// PublishedTopics lists the topics the installed modules publish.
+func (r *ModuleRuntime) PublishedTopics(ctx context.Context) ([]PublishedTopic, error) {
+	mods, err := r.R.InstalledModules.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []PublishedTopic{}
+	for _, m := range mods {
+		for _, t := range m.Manifest.Publishes {
+			f := t.Schema
+			if f == nil {
+				f = ModuleSchema{}
+			}
+			out = append(out, PublishedTopic{Topic: t.Topic, Module: m.Code, Name: m.Manifest.Name, Fields: f})
+		}
+	}
+	return out, nil
 }
 
 // OnGroupEvent queues group.message for the modules that listen to it: a

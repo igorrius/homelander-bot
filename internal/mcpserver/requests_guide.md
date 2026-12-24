@@ -99,3 +99,26 @@ A deadline rule limits how long a request may stand on one step (`process` + `st
   `label` (`label_id`), `urgency` (`urgency_id`), `edge` (only for a rule on a step). An edge can be taken when it asks for
   nothing or for one text, given in `text`; votes can't be taken. Without steps the request is only marked overdue.
 - A saved rule applies to open requests at once, but acts only on moments still to come. Residents don't see deadlines.
+
+## 4. Rules that open requests from events
+
+A rule opens a request when a module publishes an event, without code: a lift stopped, the power went out. Use one when
+the event already says all that is needed; for anything smarter (several signals together, its own state) build a module
+that calls `requests.create` (`module_guide`).
+
+1. `requests_setup_get` lists `topics`: what the installed modules publish, with their fields. No topic about it: the
+   module that knows has to publish one first (`bus.publish` and `publishes` in its manifest).
+2. Agree with the admin: which events (`only`: `kind eq lift`), what opens a request (`when`: `state eq off`), after
+   how long (`hold_minutes`), the category, the title.
+3. Set `key` whenever the topic covers several things: `lift:{{id}}` keeps one open request for each lift. A repeated
+   signal opens nothing more, even after people closed the request, until the condition has ended once.
+4. `until` is the recovery (`state eq on`); `until_text` is then added to the open request for everyone to read. With
+   `until_edge` the rule also takes that edge, if the request stands where it starts; the edge's `who` must name
+   `module`. A value that is neither (`unknown`) stops a rule that is still waiting and changes nothing else.
+5. `place`: `{"scope": "entrance", "from": "entrance"}` takes the id from the event, `{"scope": "house", "id": 2}` is
+   always the same. If the event names no such place, the request is about the whole community.
+6. `requests_rule_try` with a real-looking `payload` shows what it would do. Then `requests_rule_save` with `enabled`:
+   an admin applies it. Conditions use the operations of section 1; `{{field}}` works in `key`, `title`, `text`,
+   `until_text` and the place's `text`.
+
+Events about requests themselves (`request.*`) can't start a rule. A rule opens at most 200 requests a day.

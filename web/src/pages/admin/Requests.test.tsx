@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Process, RequestCatalog, RequestItem, RequestSetup, RequestView } from '../../api/requests'
+import type { Process, RequestCatalog, RequestItem, RequestRule, RequestSetup, RequestView } from '../../api/requests'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
@@ -188,6 +188,7 @@ describe('Requests in the panel', () => {
       processes: [{ key: 'basic', name: names('Базовий', 'Basic'), published: closing, draft: null, versions: [], categories: [1], open: [], builtIn: true, updatedAt: null }],
       deadlines: [{ id: 5, categoryId: 1, urgencyId: null, process: '', state: '', limit: 4320, workHours: false, enabled: true, steps: [{ after: -120, do: 'remind' }] }],
       workHours: { days: [{ from: '09:00', to: '18:00' }, null, null, null, null, null, null], daysOff: [] },
+      rules: [], topics: [],
     }
     const { calls } = mockApi({
       ...adminRoutes,
@@ -222,6 +223,51 @@ describe('Requests in the panel', () => {
     await user.click(screen.getByTestId('hours-save'))
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/request-setup/work-hours')[0]?.body).toMatchObject({
       days: [{ from: '09:00', to: '18:00' }, { from: '09:00', to: '18:00' }, null, null, null, null, null],
+    }))
+  }, 30000)
+
+  it('writes a rule that opens a request from an event, and tries it', async () => {
+    const rule: RequestRule = {
+      id: 4, name: 'Ліфти', enabled: true, topic: 'telemetry.state_changed', only: [{ field: 'kind', op: 'eq', value: 'lift' }],
+      when: [{ field: 'state', op: 'eq', value: 'off' }], hold: 10, key: 'lift:{{id}}', categoryId: 1, title: 'Ліфт {{id}} зупинився',
+      place: { scope: 'community' }, until: [{ field: 'state', op: 'eq', value: 'on' }], untilText: 'Ліфт {{id}} працює', lastError: 'rate_limited', firedAt: null,
+    }
+    const setup = {
+      categories: catalog.categories, urgencies: catalog.urgencies, processes: [], fieldTypes: [], conditionOps: [], deadlines: [], icons: [], colors: [],
+      workHours: { days: [null, null, null, null, null, null, null], daysOff: [] }, rules: [rule],
+      topics: [{ topic: 'telemetry.state_changed', module: 'telemetry', name: { uk: 'Телеметрія' }, fields: { kind: 'string', id: 'string', state: 'string' } }],
+    }
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/modules': { body: [feedModule(), requestsOn] },
+      'GET /admin/roles': { body: [] },
+      'GET /me/requests/catalog': { body: catalog },
+      'GET /admin/request-setup': { body: setup },
+      'POST /admin/request-setup/rules': { body: { ...rule, id: 5 } },
+      'POST /admin/request-setup/rules/try': { body: { only: true, when: true, until: false, key: 'event', title: 'Насос став', text: '', place: {}, placeFound: true, untilText: '' } },
+    })
+    const { user } = renderApp('/admin/requests?tab=setup')
+    const card = await screen.findByTestId('setup-rule-4')
+    expect(card).toHaveTextContent('Якщо state дорівнює off уже 10 хв')
+    expect(card).toHaveTextContent('Відкрити «Ліфт {{id}} зупинився»')
+    expect(card).toHaveTextContent(uk.requests.rules.errors.rate_limited)
+
+    await user.click(screen.getByTestId('new-rule'))
+    await user.type(await screen.findByTestId('rule-name'), 'Насоси')
+    await user.click(screen.getByTestId('rule-topic'))
+    await user.click(await screen.findByRole('option', { name: 'telemetry.state_changed' }))
+    const when = within(screen.getByTestId('rule-when-0'))
+    await user.type(when.getByRole('combobox', { name: uk.requests.rules.field }), 'state')
+    await user.type(when.getByRole('textbox', { name: uk.requests.process.condValue }), 'off')
+    await user.click(screen.getByTestId('rule-category'))
+    await user.click(await screen.findByRole('option', { name: catalog.categories[0].name }))
+    await user.type(screen.getByTestId('rule-title'), 'Насос став')
+    await user.click(screen.getByTestId('rule-try-open'))
+    await user.click(screen.getByTestId('rule-try'))
+    expect(await screen.findByTestId('rule-trial')).toHaveTextContent('Відкриється звернення «Насос став»')
+    await user.click(screen.getByTestId('rule-save'))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/request-setup/rules')[0]?.body).toMatchObject({
+      name: 'Насоси', topic: 'telemetry.state_changed', when: [{ field: 'state', op: 'eq', value: 'off' }], categoryId: catalog.categories[0].id, title: 'Насос став', enabled: true,
     }))
   }, 30000)
 })
