@@ -384,7 +384,7 @@ func (h handlerCtx) meetingSheet(w http.ResponseWriter, r *http.Request) {
 	hd.Set("Content-Security-Policy", documentCSP)
 	hd.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(b)
+	_, _ = w.Write(b) //nolint:gosec // G705: a PDF this server drew, sent as application/pdf with nosniff
 }
 
 // meetingSheetPreview is the sheet's pages as PNG data URLs; ?sample=1 fills them in for an invented owner.

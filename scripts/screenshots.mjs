@@ -131,6 +131,42 @@ async function openInvite(page, lang) {
   await page.waitForTimeout(500)
 }
 
+/** Turns Documents for signature on, asks the demo resident to sign one (once per demo) and returns its cabinet page. */
+async function documentToSign(demo, lang) {
+  const call = async (who, path, init = {}) => {
+    const c = demo[who]
+    const res = await fetch(`${demo.url}/api/v1${path}`, { ...init, headers: { ...init.headers, Cookie: `${c.name}=${c.value}`, 'X-Requested-With': 'homelander' } })
+    if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`)
+    return res.json()
+  }
+  await call('admin', '/admin/modules/signatures', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"enabled":true}' })
+  let [doc] = await call('resident', '/me/signatures')
+  if (!doc) {
+    const me = await call('resident', '/me')
+    const body = new FormData()
+    body.set('title', lang === 'uk' ? 'Протокол зборів мешканців' : "Minutes of the residents' meeting")
+    body.set('note', '')
+    body.set('userIds', String(me.id))
+    body.set('labelIds', '')
+    body.set('file', new Blob(['%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
+      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n'], { type: 'application/pdf' }),
+    lang === 'uk' ? 'protokol.pdf' : 'minutes.pdf')
+    doc = await call('admin', '/admin/signatures', { method: 'POST', body })
+  }
+  return `/my/signatures/${doc.id}`
+}
+
+/** Opens the invented signer's key file (scripts/demo-key.p12, made for this picture; it signs nothing real). */
+async function openKeyFile(page) {
+  await page.getByTestId('my-sign-way').locator('label').nth(1).click()
+  await page.locator('input[type=file]').first().setInputFiles(new URL('demo-key.p12', import.meta.url).pathname)
+  await page.locator('input[type=password]').fill('demo-password')
+  await page.getByTestId('key-open').click()
+  await page.getByTestId('key-cert-facts').waitFor({ timeout: 20000 })
+  await page.getByTestId('my-sign-way').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 130))
+  await page.waitForTimeout(400)
+}
+
 // who: guest, admin or resident. full: the whole page, not just the first screen. act: what to do
 // on the page before the picture (open a popover, type a search).
 const only = process.env.ONLY?.split(',')
@@ -289,6 +325,12 @@ const allShots = [
   // Requests: the resident's leak with the team's answers, and the dispatcher's board.
   { name: 'cabinet-request', path: '/my/requests/1', who: 'resident', size: phone },
   { name: 'admin-requests', path: '/admin/requests', who: 'admin', size: desktop },
+  // Its setup from the deadlines down to the rule that opens a request when a lift stops.
+  { name: 'admin-requests-setup', path: '/admin/requests?tab=setup', who: 'admin', size: desktop,
+    act: async (page) => {
+      await page.getByTestId('new-rule').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await page.waitForTimeout(400)
+    } },
   { name: 'cabinet-polls', path: '/my/polls', who: 'resident', size: phone },
   { name: 'cabinet-poll', path: '/my/polls/2', who: 'resident', size: phone },
   { name: 'cabinet-property', path: '/my', who: 'resident', size: phone, act: storageRoom },
@@ -305,6 +347,8 @@ const allShots = [
       await page.getByRole('option').first().waitFor({ timeout: 5000 })
       await page.waitForTimeout(300)
     } },
+  // Last: it turns a module on that the other pictures' menus don't have.
+  { name: 'cabinet-sign-key', path: documentToSign, who: 'resident', size: phone, act: openKeyFile },
 ]
 
 const shots = only ? allShots.filter((s) => only.includes(s.name)) : allShots
@@ -353,7 +397,7 @@ async function shoot(browser, demo, lang, theme) {
       await context.setExtraHTTPHeaders({ Cookie: `${c.name}=${c.value}` })
     }
     const page = await context.newPage()
-    const path = typeof shot.path === 'function' ? shot.path(demo) : shot.path
+    const path = typeof shot.path === 'function' ? await shot.path(demo, lang) : shot.path
     await page.goto(demo.url + path, { waitUntil: 'networkidle' })
     await page.waitForTimeout(400)
     if (shot.act) await shot.act(page, lang)

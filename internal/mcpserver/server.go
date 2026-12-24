@@ -55,7 +55,7 @@ type Deps struct {
 	// (with SimplePages for pages); nil leaves a module out.
 	Feed      *domain.FeedService
 	Penalties *domain.PenaltyService
-	Projects  *domain.ProjectService
+	Projects  *domain.ProjectService // also the project_* tools
 	// Vehicles serves vehicles_stats and module_settings_* for the Vehicles module (nil: neither).
 	Vehicles *domain.VehicleService
 	// Life serves community_life (nil: not offered).
@@ -103,6 +103,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - Modules you build: the admin can ask you to build a module, JavaScript that reacts to events (a schedule, a change in the data space, a message in a group, another module's event) and keeps its own data. Read module_guide first (also the resource homelander://guide/module) and follow its process: agree the requirements and a plan with the admin, save a draft (module_draft_save), test it in the sandbox (module_test) until it passes, then propose it (module_propose); only an admin installs it. module_list and module_get show modules and drafts; module_logs and module_metrics show how an installed module is doing, and module_kv what it keeps in its own storage (kv). The guide lists every limit; mind the ones of kv (one value for the whole community grows past them). Removing an installed module (module_remove) is a proposal.
 - Labels route messages: a message sent to a label reaches every accepted chat and forum topic carrying it and, privately, every person an admin gave it (news, polls, project status, reports, modules, notices, backups alike). Each residency status (owner, tenant, …) has a label the system keeps on exactly the people with a residency of it (status_id in label_list), so a send to it reaches, say, every owner. Read them with label_list and chat_list (you never see messages or members); change them with label_save, chat_set_labels, chat_accept, chat_mute and notifications_save. Deleting a label (label_delete) and leaving a chat (chat_leave) are proposals.
 - Advanced polls (questionnaires: forms residents fill in, a damage survey, an inventory, a sign-up; the Polls module's second kind next to simple one-question votes, and residents only ever see the word "poll"): call questionnaire_guide first (also the resource homelander://guide/questionnaire). Read them with questionnaire_list and questionnaire_get, write drafts with questionnaire_save_draft and check them with questionnaire_validate; publishing, closing and cancelling (questionnaire_publish, questionnaire_close, questionnaire_cancel) are proposals. The answers are the report of kind "questionnaire" (report_data, report_file), never with texts, phones or names.
+- Projects' money (repairs, purchases): project_list, then project_estimate_get for the estimate (planned lines), the expenses and plan against fact. When the admin gives you a bill or a receipt, read it, match each row to an estimate line by its meaning, tell the admin what goes where and what matches nothing, then record it with project_expense_save (rows without a line count as outside the estimate). A contractor's quote not paid yet is a plan: project_estimate_save.
 - News posts: read them with feed_list and write drafts with feed_create_draft and feed_update_draft; an admin publishes a draft and chooses where it goes (give them the admin_url).
 - page_validate and simple_page_validate run every check of a draft without saving: use them before writing. Pages may not load anything from other sites (no CDNs, fonts, analytics, images). asset_list shows uploaded files and whether anything uses them; asset_delete removes an unused one.
 - You can only write drafts of pages. An admin previews and publishes them in the admin panel; give them the admin_url you get back.
@@ -174,6 +175,9 @@ func New(d Deps) http.Handler {
 		}
 		if d.Meetings != nil {
 			t.addMeetings(s)
+		}
+		if d.Projects != nil {
+			t.addProjects(s)
 		}
 		if d.Fields != nil {
 			t.addFields(s)

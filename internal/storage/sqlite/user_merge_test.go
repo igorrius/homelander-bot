@@ -39,7 +39,7 @@ func TestMergeCoversUserColumns(t *testing.T) {
 		"privacy_documents.created_by", "privacy_rulesets.created_by", "privacy_rulesets.published_by",
 		"meetings.cancelled_by", "meetings.created_by", "meetings.started_by",
 		"project_contribution_history.by_user", "project_contributions.confirmed_by", "project_contributions.created_by",
-		"project_contributions.updated_by", "project_expense_history.by_user", "project_expenses.created_by",
+		"project_contributions.updated_by", "project_estimate_history.by_user", "project_expense_history.by_user", "project_expenses.created_by",
 		"project_expenses.deleted_by", "project_expenses.updated_by", "project_files.deleted_by", "project_files.uploaded_by",
 		"project_stages.closed_by", "project_status_posts.posted_by", "project_team.added_by", "projects.created_by",
 		"projects.updated_by", "property_documents.deleted_by", "property_documents.uploaded_by", "property_owners.created_by",

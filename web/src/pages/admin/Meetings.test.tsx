@@ -33,7 +33,7 @@ describe('MeetingPage', () => {
     expect(within(card).getByRole('button', { name: uk.meetings.start.button })).toBeDisabled()
     await user.click(within(card).getByRole('button', { name: /1/ }))
     const q = await screen.findByTestId('question-1')
-    await user.type(within(q).getByLabelText(uk.meetings.question.resolution), 'Затвердити.')
+    await user.type(within(q).getAllByRole('textbox')[1], 'Затвердити.')
     await user.click(screen.getByTestId('meeting-save'))
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/meetings/7')[0]?.body).toMatchObject({
       rev: 3, title: 'Збори 2026', questions: [{ id: 5, resolution: 'Затвердити.', fileIds: [] }],

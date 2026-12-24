@@ -45,7 +45,7 @@ describe('Cabinet projects', () => {
   })
 
   it('offers My projects and Manage to the team', async () => {
-    const lead = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false }, myPerms: { money: true, work: true, manage: true } })
+    const lead = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false }, myPerms: { money: true, work: true, manage: true } })
     mockApi(cabinet({
       'GET /projects': { body: { items: [lead], total: 1, managesAny: true } },
       'GET /projects/5': { body: lead },
@@ -58,7 +58,7 @@ describe('Cabinet projects', () => {
   })
 
   it('saves the details, a new way to pay and a stage status', async () => {
-    const lead = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false } })
+    const lead = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false } })
     const { calls } = mockApi(cabinet({
       'GET /projects/5': { body: lead },
       'PATCH /projects/5': { body: lead },
@@ -80,7 +80,7 @@ describe('Cabinet projects', () => {
   })
 
   it('shows a Work-only member just the stage statuses', async () => {
-    const work = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: false, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false }, myPerms: { ...none, work: true } })
+    const work = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: false, stageStatus: true, admin: false, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false }, myPerms: { ...none, work: true } })
     const { calls } = mockApi(cabinet({ 'GET /projects/5': { body: work }, 'PATCH /projects/5/stages/22': { body: work },
       'POST /projects/5/stages/22/close': { body: work } }))
     const { user } = renderApp('/my/projects/5/manage')
@@ -135,10 +135,10 @@ describe('Admin projects', () => {
     'GET /admin/projects/queue': { body: { items: [], canConfirm: true } },
     ...extra,
   })
-  const full = { money: true, seeMoney: true, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false }
+  const full = { money: true, seeMoney: true, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false }
 
   it('creates a draft and opens it', async () => {
-    const created = project({ id: 9, title: 'Barrier', published: false, team: [], can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false } })
+    const created = project({ id: 9, title: 'Barrier', published: false, team: [], can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false } })
     const { calls } = mockApi(admin({ 'POST /admin/projects': { status: 201, body: created }, 'GET /admin/projects/9': { body: created } }))
     const { user } = renderApp('/admin/modules/projects')
     await user.click(await screen.findByRole('button', { name: uk.admin.projects.new }))
@@ -164,7 +164,7 @@ describe('Admin projects', () => {
   })
 
   it('sets the team and publishes', async () => {
-    const draft = project({ published: false, can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false },
+    const draft = project({ published: false, can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false },
       team: [{ userId: 3, name: 'Iryna Lead', money: false, work: false, manage: true }] })
     const { calls } = mockApi(admin({
       'GET /admin/projects/5': { body: draft },
@@ -264,7 +264,7 @@ describe('Admin projects', () => {
   })
 
   it('asks a reason to delete a published project', async () => {
-    const live = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false } })
+    const live = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false } })
     const { calls } = mockApi(admin({ 'GET /admin/projects/5': { body: live }, 'POST /admin/projects/5/delete': { status: 204 } }))
     const { user } = renderApp('/admin/modules/projects/5')
     await user.click(await screen.findByRole('button', { name: uk.admin.projects.delete }))
@@ -329,7 +329,7 @@ describe('The collection', () => {
     premise: { id, houseId: 1, houseName: 'House A', number, type: 'apartment' as const }, counted: true, contributed: 0, suggested: 62500, ...over,
   })
   const collecting = (over: Partial<Project> = {}) => project({
-    can: { money: false, seeMoney: false, contribute: true, manage: false, edit: false, stageStatus: false, admin: false, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false },
+    can: { money: false, seeMoney: false, contribute: true, manage: false, edit: false, stageStatus: false, admin: false, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false },
     openCollection: { stageId: 22, title: 'Wiring', target: 1300000, suggest: 'equal' },
     totals: { target: 2500000, collected: 1840000, otherSources: 1000000, others: [{ name: 'State programme', amount: 1000000 }],
       contributed: 23 },
@@ -444,7 +444,7 @@ describe('The collection', () => {
   })
 
   it('lets the Money team record another source and correct with a reason', async () => {
-    const money = collecting({ can: { money: true, seeMoney: true, contribute: false, manage: true, edit: false, stageStatus: false, admin: false, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false },
+    const money = collecting({ can: { money: true, seeMoney: true, contribute: false, manage: true, edit: false, stageStatus: false, admin: false, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false },
       myPerms: { ...none, money: true }, totals: { ...collecting().totals!, pending: { amount: 62500, count: 1 } },
       teamSuggest: { perPremise: null, areaMissing: 12 } })
     const confirmed = contribution({ id: 90, state: 'confirmed', origin: 'team', premise: null, otherName: 'Sponsor', note: '' })
@@ -479,7 +479,7 @@ describe('The collection', () => {
   })
 
   it('shows a Work-only member no contributions list', async () => {
-    const work = collecting({ can: { money: false, seeMoney: false, contribute: true, manage: true, edit: false, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false } })
+    const work = collecting({ can: { money: false, seeMoney: false, contribute: true, manage: true, edit: false, stageStatus: true, admin: false, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false } })
     mockApi(cabinet({ 'GET /projects/5': { body: work } }))
     renderApp('/my/projects/5/manage')
     expect(await screen.findByTestId('manage-stages')).toBeInTheDocument()
@@ -525,7 +525,7 @@ describe('A project without money', () => {
   })
 
   it('lets the Project tick switch the collection on and set the percentage', async () => {
-    const lead = cleanup({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false } })
+    const lead = cleanup({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false } })
     const { calls } = mockApi(cabinet({ 'GET /projects/5': { body: lead }, 'PATCH /projects/5': { body: lead } }))
     const { user } = renderApp('/my/projects/5/manage')
     const money = await screen.findByTestId('manage-money')
@@ -546,7 +546,7 @@ describe('A project without money', () => {
 
   it('shows the team a fresh draft without money: no contributions, no counted premises, no money card', async () => {
     const draft = cleanup({ published: false, status: 'idea', progress: null, progressPercent: null,
-      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false } })
+      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false } })
     mockApi(cabinet({ 'GET /projects/5': { body: draft } }))
     const { user } = renderApp('/my/projects/5')
     expect(await screen.findByText(uk.projects.draft)).toBeInTheDocument()
@@ -562,7 +562,7 @@ describe('A project without money', () => {
 
   it('shows the money fields once the collection is on', async () => {
     const lead = project({ stages: [], collection: { target: 4800000, open: true, suggest: 'area' },
-      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false } })
+      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false } })
     mockApi(cabinet({ 'GET /projects/5': { body: lead } }))
     renderApp('/my/projects/5/manage')
     const money = await screen.findByTestId('manage-money')
@@ -597,7 +597,7 @@ describe('Admin project without money', () => {
 
   it('shows the progress, the money switch and no money', async () => {
     const p = project({ collectionOn: false, totals: null, counted: null, payWays: [], progress: { kind: 'percent', percent: 30 }, stages: [], progressPercent: 30,
-      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false } })
+      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false } })
     mockApi({ ...adminRoutes, 'GET /admin/modules': { body: [adminModule] }, 'GET /admin/projects/5': { body: p },
       'GET /admin/projects/options': { body: options } })
     renderApp('/admin/modules/projects/5')
@@ -615,7 +615,7 @@ describe('Project expenses and stage closing', () => {
     await i18n.changeLanguage('uk')
   })
 
-  const can = { money: false, seeMoney: false, contribute: false, manage: false, edit: false, stageStatus: false, admin: false, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false }
+  const can = { money: false, seeMoney: false, contribute: false, manage: false, edit: false, stageStatus: false, admin: false, expenses: false, seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: false, postUpdate: false }
   const receipt = { id: 301, name: 'receipt.pdf', contentType: 'application/pdf', size: 1000, url: '/api/v1/projects/5/files/301' }
   const photo = { id: 302, name: 'done.png', contentType: 'image/png', size: 1000, url: '/api/v1/projects/5/files/302' }
   const expense = { id: 41, stageId: 21, what: 'Battery 200 Ah', amount: 1150000, day: '2026-11-20', state: 'live', reason: '', files: [receipt] }
@@ -660,7 +660,7 @@ describe('Project expenses and stage closing', () => {
   })
 
   it('lets the Money team add, correct and delete expenses', async () => {
-    const money = closed({ can: { ...can, manage: true, money: true, seeMoney: true, expenses: true, seeExpenses: true, export: true, postStatus: false, postUpdate: false }, myPerms: { ...none, money: true },
+    const money = closed({ can: { ...can, manage: true, money: true, seeMoney: true, expenses: true, seeExpenses: true, estimate: false, seeEstimate: false, export: true, postStatus: false, postUpdate: false }, myPerms: { ...none, money: true },
       balance: -1150000 })
     const { calls } = mockApi(cabinet({
       'GET /projects/5': { body: money },
@@ -747,7 +747,7 @@ describe('Status in the chats, updates and the finish hint', () => {
   })
 
   const leadCan = { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false,
-    seeExpenses: false, export: false, postStatus: true, postUpdate: true }
+    seeExpenses: false, estimate: false, seeEstimate: false, export: false, postStatus: true, postUpdate: true }
   const opts = { ...options, labels: [{ id: 3, name: 'residents' }, { id: 4, name: 'news' }], feedLabelIds: [4] }
   const status = {
     text: '🏗 <b>Battery for the lights</b>\nHouse A · Виконання\n\nЕтапи: виконано 1 з 2  ▓▓▓▓▓░░░░░ 50%\nЗібрано 0 &lt;₴&gt;',

@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Text, Textarea } from '@mantine/core'
+import { Alert, Badge, Button, Card, Group, Modal, Select, SimpleGrid, Stack, Text, Textarea } from '@mantine/core'
 import { IconCoin } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +8,7 @@ import type { PremiseHit } from '../../../api/types'
 import { ConfirmButton } from '../../../components/ConfirmButton'
 import { ConsentDialog, ConsentSwitch } from '../../../components/consent/ConsentDialog'
 import { DayInput } from '../../../components/DayInput'
+import { DecimalInput } from '../../../components/DecimalInput'
 import { CollectedBar, ContributionStateBadge, MoneyLines } from '../../../components/ProjectParts'
 import { ExpenseLines, SpentLine } from '../../../components/projects/ExpensesBlock'
 import { errorText, useApiErrors } from '../../../lib/errors'
@@ -46,8 +47,8 @@ function ContributeModal({ p, onClose }: { p: Project; onClose(): void }) {
             value={premise} onChange={setPremise} allowDeselect={false} error={fields.premiseId} required />
         )}
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-          <NumberInput label={t('cabinet.contribute.amount', { currency: currencySign(p.currency, i18n.language) })} value={amount} min={0} decimalScale={2} thousandSeparator=" "
-            onChange={(v) => setAmount(typeof v === 'number' ? v : '')} error={fields.amount} required data-autofocus />
+          <DecimalInput label={t('cabinet.contribute.amount', { currency: currencySign(p.currency, i18n.language) })} value={amount}
+            onChange={setAmount} error={fields.amount} required data-autofocus />
           <Select label={t('cabinet.contribute.way')} data={wayOptions(p, t)} value={way} allowDeselect={false}
             onChange={(v) => setWay((v ?? 'jar') as PayWayKind)} error={fields.way} />
         </SimpleGrid>

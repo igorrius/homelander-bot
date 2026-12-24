@@ -57,6 +57,8 @@ export interface ProjectStage {
   status: ProjectStatus
   /** Minor units (kopecks); null: no target. */
   target?: number | null
+  /** The target is the total of the stage's estimate, always. */
+  targetFromEstimate?: boolean
   collectionOpen?: boolean
   suggest?: SuggestMode
   collected?: number
@@ -104,6 +106,47 @@ export interface Expense {
   createdAt?: string
   updatedAt?: string
   deletedAt?: string | null
+  /** The estimate line it pays for (for the team); absent: outside the estimate. */
+  estimateLineId?: number
+}
+
+/** A line of the estimate (#460): qty in thousandths of the unit, money in minor units; spent by its expenses. */
+export interface EstimateLine {
+  id: number
+  stageId: number
+  what: string
+  qty: number
+  unit: string
+  price: number
+  sum: number
+  spent: number
+}
+
+export interface Estimate {
+  lines: EstimateLine[]
+  /** Contractors' files: only for the Money and Project team and admins (full). */
+  files: ProjectFile[]
+  full: boolean
+}
+
+export interface EstimateEvent {
+  at: string
+  by: string
+  action: 'created' | 'updated' | 'deleted'
+  lineId: number
+  stageId: number
+  what: string
+  qty: number
+  unit: string
+  price: number
+}
+
+export interface EstimateLineInput {
+  stageId?: number
+  what: string
+  qty: number
+  unit: string
+  price: number
 }
 
 export interface ExpenseEvent {
@@ -117,6 +160,7 @@ export interface ExpenseEvent {
   day: string
   state: ExpenseState
   fileIds: number[]
+  estimateLineId?: number
 }
 
 /** What the expense form sends: new files, and on an edit the files to remove and the reason. */
@@ -125,6 +169,8 @@ export interface ExpenseInput {
   what: string
   amount: number
   day: string
+  /** 0: outside the estimate; absent: as it is. */
+  estimateLineId?: number
   files: File[]
   removeFiles?: number[]
   reason?: string
@@ -266,8 +312,11 @@ export interface Project {
   /** The parts of the project (§4.3): while the collection is off no money is anywhere in it. */
   collectionOn: boolean
   expensesOn: boolean
+  /** The project keeps an estimate; showEstimate: residents see it. */
+  estimateOn: boolean
+  showEstimate: boolean
   /** The project's own collection while it has no stages and collects; null otherwise. */
-  collection: { target: number | null; open: boolean; suggest: SuggestMode } | null
+  collection: { target: number | null; targetFromEstimate?: boolean; open: boolean; suggest: SuggestMode } | null
   /** The collection's totals; null while the collection is off. */
   totals: {
     target: number | null; collected: number; otherSources: number; others: OtherSource[]; contributed: number
@@ -298,6 +347,10 @@ export interface Project {
     expenses: boolean
     /** See the expense lines and receipts. */
     seeExpenses: boolean
+    /** Change the estimate's lines and files. */
+    estimate: boolean
+    /** See the estimate with plan and fact. */
+    seeEstimate: boolean
     /** Download the CSVs. */
     export: boolean
     /** Post the status message to the chats (the Project tick and admins; published, not finished). */
@@ -351,6 +404,8 @@ export interface ProjectInput {
   collection?: StageInput
   collectionOn?: boolean
   expensesOn?: boolean
+  estimateOn?: boolean
+  showEstimate?: boolean
   /** null clears it. */
   progressPercent?: number | null
   labelIds?: number[]
@@ -361,6 +416,7 @@ export interface StageInput {
   title?: string
   status?: ProjectStatus
   target?: number
+  targetFromEstimate?: boolean
   collectionOpen?: boolean
   suggest?: SuggestMode
 }
@@ -414,6 +470,8 @@ export const qkProjects = {
   contribution: (place: ProjectsPlace, id: number, cid: number) => [place, 'projects', 'contribution', id, cid] as const,
   expenses: (place: ProjectsPlace, id: number) => [place, 'projects', 'expenses', id] as const,
   expense: (place: ProjectsPlace, id: number, eid: number) => [place, 'projects', 'expense', id, eid] as const,
+  estimate: (place: ProjectsPlace, id: number) => [place, 'projects', 'estimate', id] as const,
+  estimateHistory: (place: ProjectsPlace, id: number) => [place, 'projects', 'estimate', id, 'history'] as const,
   status: (place: ProjectsPlace, id: number) => [place, 'projects', 'status', id] as const,
   updates: (place: ProjectsPlace, id: number) => [place, 'projects', 'updates', id] as const,
 }
@@ -697,6 +755,7 @@ function expenseForm(input: ExpenseInput): FormData {
   body.set('what', input.what)
   body.set('amount', String(input.amount))
   body.set('day', input.day)
+  if (input.estimateLineId !== undefined) body.set('estimateLineId', String(input.estimateLineId))
   if (input.removeFiles?.length) body.set('removeFiles', input.removeFiles.join(','))
   if (input.reason !== undefined) body.set('reason', input.reason)
   for (const f of input.files) body.append('files', f)
@@ -723,6 +782,53 @@ export function useDeleteExpense(id: number) {
   })
 }
 
+export function useEstimate(id: number, enabled = true) {
+  const place = useProjectsPlace()
+  return useQuery({
+    queryKey: qkProjects.estimate(place, id),
+    queryFn: () => api<Estimate>(`${apiBase(place)}/${id}/estimate`),
+    enabled,
+    retry: retryUnless404,
+  })
+}
+
+export function useEstimateHistory(id: number) {
+  const place = useProjectsPlace()
+  return useQuery({
+    queryKey: qkProjects.estimateHistory(place, id),
+    queryFn: () => api<{ items: EstimateEvent[] }>(`${apiBase(place)}/${id}/estimate/history`).then((r) => r.items),
+  })
+}
+
+/** A change of the estimate; the answer is the whole estimate, and targets that follow it are read again. */
+function useEstimateChange<T>(id: number, send: (base: string, v: T) => Promise<Estimate>) {
+  const qc = useQueryClient()
+  const place = useProjectsPlace()
+  return useMutation<Estimate, ApiError, T>({
+    mutationFn: (v) => send(`${apiBase(place)}/${id}/estimate`, v),
+    onSuccess: (e) => {
+      qc.setQueryData(qkProjects.estimate(place, id), e)
+      moneyChanged(qc)
+    },
+  })
+}
+
+/** Adds a line (lid null) or changes one. */
+export const useSaveEstimateLine = (id: number) => useEstimateChange<{ lid: number | null; input: EstimateLineInput }>(id, (base, { lid, input }) =>
+  api<Estimate>(lid === null ? `${base}/lines` : `${base}/lines/${lid}`, json(lid === null ? 'POST' : 'PATCH', input)))
+
+export const useDeleteEstimateLine = (id: number) => useEstimateChange<number>(id, (base, lid) => api<Estimate>(`${base}/lines/${lid}`, json('DELETE')))
+
+export const useAddEstimateFiles = (id: number) => useEstimateChange<File[]>(id, (base, files) => {
+  const body = new FormData()
+  for (const f of files) body.append('files', f)
+  return api<Estimate>(`${base}/files`, { method: 'POST', body })
+})
+
+/** The estimate as an Excel file in the interface language. */
+export const estimateUrl = (place: ProjectsPlace, id: number, lang: string) =>
+  `/api/v1${apiBase(place)}/${id}/estimate.xlsx?lang=${lang.startsWith('uk') ? 'uk' : 'en'}`
+
 /** Sets a stage Done with its closing record, or changes a Done stage's note and adds photos. */
 export function useCloseStage(id: number) {
   const qc = useQueryClient()
@@ -738,7 +844,7 @@ export function useCloseStage(id: number) {
   })
 }
 
-/** Deletes a closing photo or act. */
+/** Deletes a closing photo or act, or a file of the estimate. */
 export function useDeleteClosingFile(id: number) {
   const qc = useQueryClient()
   const place = useProjectsPlace()

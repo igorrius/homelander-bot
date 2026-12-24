@@ -16,12 +16,13 @@ var _ domain.ProjectRepo = Projects{}
 
 const projectColumns = `id, title, summary, description, cover_asset_id, status, scope, premise_types, planned_start,
 	planned_end, actual_end, pay_ways, show_contributors, show_expenses, show_on_site, site_page, published_at,
-	collection_on, expenses_on, progress, show_balance, created_by, updated_by, created_at, updated_at`
+	collection_on, expenses_on, progress, show_balance, estimate_on, show_estimate,
+	created_by, updated_by, created_at, updated_at`
 
 const projectSet = `title = ?, summary = ?, description = ?, cover_asset_id = ?, status = ?, scope = ?, premise_types = ?,
 	planned_start = ?, planned_end = ?, actual_end = ?, pay_ways = ?, show_contributors = ?, show_expenses = ?,
-	show_on_site = ?, site_page = ?, published_at = ?, collection_on = ?, expenses_on = ?, progress = ?, show_balance = ?, updated_by = ?,
-	updated_at = ?`
+	show_on_site = ?, site_page = ?, published_at = ?, collection_on = ?, expenses_on = ?, progress = ?, show_balance = ?,
+	estimate_on = ?, show_estimate = ?, updated_by = ?, updated_at = ?`
 
 func nullDay(s string) any {
 	if s == "" {
@@ -43,7 +44,7 @@ func scanProject(s scanner) (domain.Project, error) {
 	)
 	if err := s.Scan(&p.ID, &p.Title, &p.Summary, &p.Description, &cover, &status, &scope, &types, &start, &end, &actualEnd,
 		&ways, &p.ShowContributors, &p.ShowExpenses, &p.ShowOnSite, &p.SitePage, &published,
-		&p.CollectionOn, &p.ExpensesOn, &progress, &p.ShowBalance, &by1, &by2, &cr, &upd); err != nil {
+		&p.CollectionOn, &p.ExpensesOn, &progress, &p.ShowBalance, &p.EstimateOn, &p.ShowEstimate, &by1, &by2, &cr, &upd); err != nil {
 		return domain.Project{}, mapErr(err)
 	}
 	if err := json.Unmarshal([]byte(types), &p.PremiseTypes); err != nil {
@@ -80,7 +81,7 @@ func projectArgs(p *domain.Project) ([]any, error) {
 	}
 	return []any{p.Title, p.Summary, p.Description, nullInt(p.CoverAssetID), string(p.Status), string(p.Scope), types,
 		nullDay(p.PlannedStart), nullDay(p.PlannedEnd), nullDay(p.ActualEnd), ways, p.ShowContributors, p.ShowExpenses,
-		p.ShowOnSite, p.SitePage, fmtTimePtr(p.PublishedAt), p.CollectionOn, p.ExpensesOn, progressArg(p.Progress), p.ShowBalance, nullInt(p.UpdatedBy),
+		p.ShowOnSite, p.SitePage, fmtTimePtr(p.PublishedAt), p.CollectionOn, p.ExpensesOn, progressArg(p.Progress), p.ShowBalance, p.EstimateOn, p.ShowEstimate, nullInt(p.UpdatedBy),
 		fmtTime(p.UpdatedAt)}, nil
 }
 
@@ -272,7 +273,12 @@ func (r Projects) List(ctx context.Context, f domain.ProjectFilter) ([]domain.Pr
 	return out, total, nil
 }
 
-const stageColumns = `id, project_id, position, hidden, title, status, target, collection_open, suggest, closed_note, closed_by, closed_at,
+// stageColumns: a target that follows the estimate is always computed from its live lines (none: no target), with
+// the rounding of domain.EstimateLine.Sum.
+const stageColumns = `id, project_id, position, hidden, title, status,
+	CASE target_from_estimate WHEN 1 THEN (SELECT nullif(sum((l.qty * l.price + 500) / 1000), 0) FROM project_estimate_lines l
+		WHERE l.stage_id = project_stages.id AND l.deleted_at IS NULL) ELSE target END,
+	target_from_estimate, collection_open, suggest, closed_note, closed_by, closed_at,
 	created_at, updated_at`
 
 func scanStage(s scanner) (domain.ProjectStage, error) {
@@ -283,7 +289,7 @@ func scanStage(s scanner) (domain.ProjectStage, error) {
 		closedAt         sql.NullString
 		cr, upd          string
 	)
-	if err := s.Scan(&st.ID, &st.ProjectID, &st.Position, &st.Hidden, &st.Title, &status, &target, &st.CollectionOpen,
+	if err := s.Scan(&st.ID, &st.ProjectID, &st.Position, &st.Hidden, &st.Title, &status, &target, &st.TargetFromEstimate, &st.CollectionOpen,
 		&suggest, &st.ClosedNote, &closedBy, &closedAt, &cr, &upd); err != nil {
 		return st, mapErr(err)
 	}
@@ -311,6 +317,14 @@ func (r Projects) Stages(ctx context.Context, projectID int64) ([]domain.Project
 	return out, rows.Err()
 }
 
+// targetArg is a stage's own target: none while its target follows the estimate.
+func targetArg(s *domain.ProjectStage) any {
+	if s.TargetFromEstimate {
+		return nil
+	}
+	return nullInt(s.Target)
+}
+
 func suggestArg(m domain.SuggestMode) string {
 	if m == "" {
 		return string(domain.SuggestNone)
@@ -321,8 +335,9 @@ func suggestArg(m domain.SuggestMode) string {
 // CreateStage inserts a stage and sets its ID.
 func (r Projects) CreateStage(ctx context.Context, s *domain.ProjectStage) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO project_stages (project_id, position, hidden, title, status, target,
-		collection_open, suggest, closed_note, closed_by, closed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		s.ProjectID, s.Position, s.Hidden, s.Title, string(s.Status), nullInt(s.Target), s.CollectionOpen, suggestArg(s.Suggest),
+		target_from_estimate, collection_open, suggest, closed_note, closed_by, closed_at, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		s.ProjectID, s.Position, s.Hidden, s.Title, string(s.Status), targetArg(s), s.TargetFromEstimate, s.CollectionOpen, suggestArg(s.Suggest),
 		s.ClosedNote, nullInt(s.ClosedBy), fmtTimePtr(s.ClosedAt), fmtTime(s.CreatedAt), fmtTime(s.UpdatedAt))
 	if err != nil {
 		return mapErr(err)
@@ -334,8 +349,8 @@ func (r Projects) CreateStage(ctx context.Context, s *domain.ProjectStage) error
 // UpdateStage writes a stage's fields (not its project).
 func (r Projects) UpdateStage(ctx context.Context, s *domain.ProjectStage) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE project_stages SET position = ?, hidden = ?, title = ?, status = ?, target = ?,
-		collection_open = ?, suggest = ?, closed_note = ?, closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?`,
-		s.Position, s.Hidden, s.Title, string(s.Status), nullInt(s.Target), s.CollectionOpen, suggestArg(s.Suggest),
+		target_from_estimate = ?, collection_open = ?, suggest = ?, closed_note = ?, closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?`,
+		s.Position, s.Hidden, s.Title, string(s.Status), targetArg(s), s.TargetFromEstimate, s.CollectionOpen, suggestArg(s.Suggest),
 		s.ClosedNote, nullInt(s.ClosedBy), fmtTimePtr(s.ClosedAt), fmtTime(s.UpdatedAt), s.ID)
 	if err != nil {
 		return mapErr(err)

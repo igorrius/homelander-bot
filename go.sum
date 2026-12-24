@@ -107,8 +107,8 @@ github.com/igorrius/go-vein v0.1.2 h1:2C0lg1bml22rxkMSXXjSo2kvRXH8Vl/xV8pDw52kYF
 github.com/igorrius/go-vein v0.1.2/go.mod h1:Q80i8Mj8SkhPNWRKYJPcmFavktCb3mbdM7VxyQGmRS0=
 github.com/igorrius/promtop v0.6.0 h1:nI4epQh/oTdb5/fXJxna1ZKHpCrVT58utC0ke8LuZ8E=
 github.com/igorrius/promtop v0.6.0/go.mod h1:Q5WL6llHDfgLyNwHMuM7U2hLt1nGSfx52Wc8z78ZOYU=
-github.com/igorrius/qjs v0.1.2 h1:YP9gWQAg2Xq+lYp4IqYQoZyqzg0rRo62Nir/CNpej8o=
-github.com/igorrius/qjs v0.1.2/go.mod h1:yf3xC3dZrBpFzWN3+6ZIQWKmqYoFZrgkmHsfyqp64zY=
+github.com/igorrius/qjs v0.2.1 h1:HmkpD/bkW8l06byOYreVmfNTmujhivngAQ4Al42T5CE=
+github.com/igorrius/qjs v0.2.1/go.mod h1:yf3xC3dZrBpFzWN3+6ZIQWKmqYoFZrgkmHsfyqp64zY=
 github.com/igorrius/uapki-go v0.3.1 h1:XnIcZjc564huEk5ZksXmvBPGnOxZhek42LhlRgqcxio=
 github.com/igorrius/uapki-go v0.3.1/go.mod h1:OyB/zsU+miCPykp2naX0L5s8fIscETxSD129X24wJUM=
 github.com/jonboulle/clockwork v0.5.0 h1:Hyh9A8u51kptdkR+cqRpT1EebBwTn1oK9YfGYbdFz6I=

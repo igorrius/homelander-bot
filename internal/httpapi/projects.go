@@ -113,13 +113,14 @@ type projectStageDTO struct {
 }
 
 type stageMoneyDTO struct {
-	Target         *int64             `json:"target"`
-	CollectionOpen bool               `json:"collectionOpen"`
-	Suggest        domain.SuggestMode `json:"suggest"`
-	Collected      int64              `json:"collected"`
-	OtherSources   []otherSourceDTO   `json:"otherSources"`
-	Contributed    int                `json:"contributed"`
-	Pending        *pendingDTO        `json:"pending,omitempty"` // the Money and Project team, admins
+	Target             *int64             `json:"target"`
+	TargetFromEstimate bool               `json:"targetFromEstimate"`
+	CollectionOpen     bool               `json:"collectionOpen"`
+	Suggest            domain.SuggestMode `json:"suggest"`
+	Collected          int64              `json:"collected"`
+	OtherSources       []otherSourceDTO   `json:"otherSources"`
+	Contributed        int                `json:"contributed"`
+	Pending            *pendingDTO        `json:"pending,omitempty"` // the Money and Project team, admins
 }
 
 // projectProgressDTO is how far the work is: "stages" (done of total, cancelled ones left out) or the team's
@@ -133,9 +134,10 @@ type projectProgressDTO struct {
 }
 
 type projectCollectionDTO struct {
-	Target  *int64             `json:"target"`
-	Open    bool               `json:"open"`
-	Suggest domain.SuggestMode `json:"suggest"`
+	Target             *int64             `json:"target"`
+	TargetFromEstimate bool               `json:"targetFromEstimate"`
+	Open               bool               `json:"open"`
+	Suggest            domain.SuggestMode `json:"suggest"`
 }
 
 type projectMemberDTO struct {
@@ -172,6 +174,8 @@ type projectCanDTO struct {
 	Expenses    bool `json:"expenses"`    // record, edit and delete expenses
 	SeeExpenses bool `json:"seeExpenses"` // the expense lines and receipts (§6)
 	Export      bool `json:"export"`      // the CSVs
+	Estimate    bool `json:"estimate"`    // change the estimate
+	SeeEstimate bool `json:"seeEstimate"` // the estimate, plan and fact
 	PostStatus  bool `json:"postStatus"`  // post the status message to the chats
 	PostUpdate  bool `json:"postUpdate"`  // write an update (a Feed post)
 }
@@ -205,8 +209,11 @@ type projectDTO struct {
 	Collection       *projectCollectionDTO `json:"collection"` // the project's own, while it has no stages
 	// CollectionOn and ExpensesOn are the project's parts (§4.3). While the collection is off Totals, Collection,
 	// Counted and OpenCollection are null, PayWays and Mine are empty and the stages carry no money.
-	CollectionOn bool              `json:"collectionOn"`
-	ExpensesOn   bool              `json:"expensesOn"`
+	CollectionOn bool `json:"collectionOn"`
+	ExpensesOn   bool `json:"expensesOn"`
+	// EstimateOn: the project keeps an estimate; ShowEstimate: residents see it (the lines: GET …/estimate).
+	EstimateOn   bool              `json:"estimateOn"`
+	ShowEstimate bool              `json:"showEstimate"`
 	Totals       *projectTotalsDTO `json:"totals"`
 	// Counted is how many premises count for the collection (§4.2).
 	Counted *int `json:"counted"`
@@ -288,7 +295,9 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, set domain.ProjectSetti
 		StageStatus: acc.Can(p, domain.OpStageStatus) == nil, Admin: acc.Admin,
 		Money: p.CollectionOn && acc.Can(p, domain.OpProjectMoney) == nil, SeeMoney: m.SeesMoney, Contribute: m.CanContribute,
 		Expenses: p.ExpensesOn && acc.Can(p, domain.OpExpenses) == nil, SeeExpenses: acc.SeesExpenseLines(p),
-		Export: seesMoney && (p.CollectionOn || p.ExpensesOn)}
+		Export:   seesMoney && (p.CollectionOn || p.ExpensesOn),
+		Estimate: p.EstimateOn && acc.Can(p, domain.OpExpenses) == nil, SeeEstimate: acc.SeesEstimate(p)}
+	out.EstimateOn, out.ShowEstimate = p.EstimateOn, p.ShowEstimate
 	feedOn, err := h.api.Projects.FeedOn(ctx)
 	if err != nil {
 		return out, err
@@ -313,14 +322,14 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, set domain.ProjectSetti
 		}
 		if st.Hidden {
 			if p.CollectionOn {
-				out.Collection = &projectCollectionDTO{Target: st.Target, Open: st.CollectionOpen, Suggest: st.Suggest}
+				out.Collection = &projectCollectionDTO{Target: st.Target, TargetFromEstimate: st.TargetFromEstimate, Open: st.CollectionOpen, Suggest: st.Suggest}
 			}
 			continue
 		}
 		dto := projectStageDTO{ID: st.ID, Title: st.Title, Status: st.Status}
 		if p.CollectionOn {
 			sm := m.Stages[st.ID]
-			dto.stageMoneyDTO = &stageMoneyDTO{Target: st.Target, CollectionOpen: st.CollectionOpen, Suggest: st.Suggest,
+			dto.stageMoneyDTO = &stageMoneyDTO{Target: st.Target, TargetFromEstimate: st.TargetFromEstimate, CollectionOpen: st.CollectionOpen, Suggest: st.Suggest,
 				Collected: sm.Collected, OtherSources: otherSources(sm.Others), Contributed: sm.Contributed}
 			if m.SeesMoney {
 				dto.Pending = &pendingDTO{sm.Pending, sm.PendingCount}
@@ -626,15 +635,17 @@ func (h handlerCtx) cabinetProject(w http.ResponseWriter, r *http.Request) {
 }
 
 type stageInputDTO struct {
-	Title          *string               `json:"title"`
-	Status         *domain.ProjectStatus `json:"status"`
-	Target         *int64                `json:"target"`
-	CollectionOpen *bool                 `json:"collectionOpen"`
-	Suggest        *domain.SuggestMode   `json:"suggest"`
+	Title              *string               `json:"title"`
+	Status             *domain.ProjectStatus `json:"status"`
+	Target             *int64                `json:"target"`
+	CollectionOpen     *bool                 `json:"collectionOpen"`
+	Suggest            *domain.SuggestMode   `json:"suggest"`
+	TargetFromEstimate *bool                 `json:"targetFromEstimate"`
 }
 
 func (s stageInputDTO) domain() domain.StageInput {
-	return domain.StageInput{Title: s.Title, Status: s.Status, Target: s.Target, CollectionOpen: s.CollectionOpen, Suggest: s.Suggest}
+	return domain.StageInput{Title: s.Title, Status: s.Status, Target: s.Target, CollectionOpen: s.CollectionOpen, Suggest: s.Suggest,
+		TargetFromEstimate: s.TargetFromEstimate}
 }
 
 func (h handlerCtx) patchProject(w http.ResponseWriter, r *http.Request) {
@@ -665,6 +676,8 @@ func (h handlerCtx) patchProject(w http.ResponseWriter, r *http.Request) {
 		Collection       *stageInputDTO        `json:"collection"`
 		CollectionOn     *bool                 `json:"collectionOn"`
 		ExpensesOn       *bool                 `json:"expensesOn"`
+		EstimateOn       *bool                 `json:"estimateOn"`
+		ShowEstimate     *bool                 `json:"showEstimate"`
 		ProgressPercent  json.RawMessage       `json:"progressPercent"` // a number, or null to clear
 		LabelIDs         *[]int64              `json:"labelIds"`
 	}
@@ -682,7 +695,7 @@ func (h handlerCtx) patchProject(w http.ResponseWriter, r *http.Request) {
 		HouseIDs: in.HouseIDs, EntranceIDs: in.EntranceIDs, PremiseTypes: in.PremiseTypes, PlannedStart: in.PlannedStart,
 		PlannedEnd: in.PlannedEnd, ActualEnd: in.ActualEnd, PayWays: in.PayWays, ShowContributors: in.ShowContributors,
 		ShowExpenses: in.ShowExpenses, ShowOnSite: in.ShowOnSite, ShowBalance: in.ShowBalance, SitePage: in.SitePage, PollIDs: in.PollIDs,
-		CollectionOn: in.CollectionOn, ExpensesOn: in.ExpensesOn, Progress: progress, ClearProgress: clearProgress, LabelIDs: in.LabelIDs}
+		CollectionOn: in.CollectionOn, ExpensesOn: in.ExpensesOn, EstimateOn: in.EstimateOn, ShowEstimate: in.ShowEstimate, Progress: progress, ClearProgress: clearProgress, LabelIDs: in.LabelIDs}
 	if in.Collection != nil {
 		c := in.Collection.domain()
 		pin.Collection = &c

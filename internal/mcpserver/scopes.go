@@ -75,6 +75,11 @@ var toolScopes = map[string]string{
 	"meeting_create": domain.ScopePages, "meeting_save": domain.ScopePages, "meeting_file_upload": domain.ScopePages,
 	"meeting_start": domain.ScopePages, "meeting_cancel": domain.ScopePages, "meeting_delete": domain.ScopePages,
 	"meeting_voters": domain.ScopePersonal, "meeting_voter_sheet": domain.ScopePersonal,
+	// Projects' estimates and expenses (#460): the lines are only for the team, so even reading
+	// them needs a scope an admin ticks.
+	"project_list": domain.ScopeRead, "project_estimate_get": domain.ScopeSettings,
+	"project_estimate_save": domain.ScopeSettings, "project_expense_save": domain.ScopeSettings,
+	"project_expense_delete": domain.ScopeSettings,
 	// Merging duplicate accounts (#497) names people by phone: personal.
 	"person_merge": domain.ScopePersonal,
 
@@ -93,7 +98,7 @@ var scopeWords = map[string]string{
 	domain.ScopeData:     "change the data space",
 	domain.ScopePages:    "write page, news, questionnaire and meeting drafts",
 	domain.ScopeStock:    "change the housing stock",
-	domain.ScopeSettings: "change the community's settings",
+	domain.ScopeSettings: "change the community's settings and its projects' estimates and expenses",
 	domain.ScopeModules:  "build modules",
 	domain.ScopeRoles:    "see and change roles",
 }

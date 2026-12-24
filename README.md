@@ -83,7 +83,8 @@ machine as small as a Raspberry Pi.
   the cabinet and on the site's `/projects` pages. Residents say "I contributed" and the team
   confirms it in the cabinet or with a tap in the bot; everyone sees the totals and a suggested
   amount (never a debt), only the team sees who gave how much. Expenses with receipts (residents see
-  what was spent, the lines only when the team shows them), stage closing records with photos and
+  what was spent, the lines only when the team shows them), an estimate with plan and fact that an AI
+  agent can fill from a contractor's quote or a bill, stage closing records with photos and
   acts, and CSV of contributions and expenses. A live status message in the chats (edited by the bot
   as the work and the numbers change, final and unpinned when done) and updates as Feed posts. The
   bot is a full channel: `/projects` and project cards, "I contributed" as a short dialog, and the
@@ -99,10 +100,13 @@ machine as small as a Raspberry Pi.
   team, which takes new requests with one tap or gets them assigned. The resident hears about every
   step in the bot and can reply; receipts, estimates and notes stay in the team's closed part. Admins
   draw each category's process as steps and moves, with conditions and approvals, in a visual editor.
-  Duplicates merge into one request, and requests fixed together go into a [project](docs/guide/projects.md)
+  [Deadlines](docs/guide/requests.md#deadlines) remind the team and escalate, and a
+  [rule](docs/guide/requests.md#rules) can open a request when a module reports trouble, such as a stopped
+  lift. Duplicates merge into one request, and requests fixed together go into a [project](docs/guide/projects.md)
   that keeps their people posted.
 - ✍️ **Documents for signature.** Upload a PDF and choose who signs it, people or a label. Each
-  signer signs it with Diia.Signature or any qualified e-signature (КЕП) and uploads the file they get:
+  signer signs it right on the page with a [key file](docs/guide/signatures.md#key-file), which never
+  leaves their device, or with Diia.Signature or any qualified e-signature (КЕП) and uploads the file they get:
   Diia's XAdES (`.asice`, `.xml`), CAdES (`.p7s`, `.asics`) or a signed PDF (PAdES). The server
   checks every signature itself against Ukraine's trusted list with
   [uapki-go](https://github.com/igorrius/uapki-go): the same PDF, a qualified certificate, not revoked,

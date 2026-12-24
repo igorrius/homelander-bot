@@ -24,6 +24,7 @@ func NewRepos(db DB) domain.Repos {
 		Projects:           Projects{DB: db},
 		Contributions:      Contributions{DB: db},
 		Expenses:           Expenses{DB: db},
+		Estimates:          Estimates{DB: db},
 		Privacy:            Privacy{DB: db},
 		ReportCards:        ReportCards{DB: db},
 		Proposals:          Proposals{DB: db},

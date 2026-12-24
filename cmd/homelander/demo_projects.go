@@ -30,6 +30,10 @@ type demoProjectTexts struct {
 	// What the projects spent (battery, radiators, clean-up) and the notes of closed stages (battery, radiators).
 	batteryCosts, radiatorCosts, cleanupCosts []string
 	batteryClosed, radiatorsClosed            string
+	// The battery's estimate (#460): what each line is and its unit; the sums are in seedProjects' order.
+	batteryPlan [][2]string
+	// batteryExtra was bought outside the estimate.
+	batteryExtra string
 	// Updates the teams wrote (§9): the battery's lead and the admin about the cameras.
 	batteryUpdate, camerasUpdate string
 }
@@ -49,8 +53,11 @@ var demoProjectWords = map[string]demoProjectTexts{
 			description: "Збираємося щосуботи о 10:00 біля майданчика. Рукавички, мішки й фарбу дає ОСББ: купувати нічого не треба.\nПриходьте з дітьми — для них окреме завдання."},
 		cashTo: "Олені Коваленко, кв. 17", recipient: "ОСББ «Липовий квартал»", purpose: "Благодійний внесок на камери",
 		sponsor: "Спонсор: кавʼярня «Ранок» на розі", hoaFunds: "Кошти ОСББ", stateAid: "Програма «Світло в підʼїздах»",
-		notes:           []string{"Переказала в банку, скріншот можу надіслати", "Готівкою Олені біля підʼїзду", "За себе і сусідку з 24-ї"},
-		reject:          "У банці такого переказу немає — перевірте, будь ласка, і надішліть ще раз",
+		notes:        []string{"Переказала в банку, скріншот можу надіслати", "Готівкою Олені біля підʼїзду", "За себе і сусідку з 24-ї"},
+		reject:       "У банці такого переказу немає — перевірте, будь ласка, і надішліть ще раз",
+		batteryExtra: "Дюбелі та стяжки",
+		batteryPlan: [][2]string{{"Акумулятор LiFePO4 200 А·год", "шт"}, {"Інвертор 3 кВт", "шт"}, {"Кабель, автомати, щиток", "м"},
+			{"Світильники з датчиком руху", "шт"}, {"Монтаж електриком", "послуга"}},
 		batteryCosts:    []string{"Акумулятор LiFePO4 200 А·год", "Інвертор 3 кВт", "Кабель і автомати"},
 		radiatorCosts:   []string{"Радіатори, поверхи 1–8", "Радіатори, поверхи 9–16", "Монтаж"},
 		cleanupCosts:    []string{"Фарба для паркану, 10 л", "Кущі, 15 шт."},
@@ -73,8 +80,11 @@ var demoProjectWords = map[string]demoProjectTexts{
 			description: "We meet every Saturday at 10:00 by the playground. The HOA provides gloves, bags and paint: nothing to buy.\nBring the children — they get their own task."},
 		cashTo: "Emma Collins, flat 17", recipient: "Linden Quarter HOA", purpose: "Donation for the cameras",
 		sponsor: "Sponsor: the Morning café on the corner", hoaFunds: "HOA funds", stateAid: "Lights in the Entrances programme",
-		notes:           []string{"Sent to the jar, I can share the screenshot", "Cash to Emma by the entrance", "For me and my neighbour in flat 24"},
-		reject:          "There is no such payment in the jar — please check and send it again",
+		notes:        []string{"Sent to the jar, I can share the screenshot", "Cash to Emma by the entrance", "For me and my neighbour in flat 24"},
+		reject:       "There is no such payment in the jar — please check and send it again",
+		batteryExtra: "Wall plugs and cable ties",
+		batteryPlan: [][2]string{{"Battery LiFePO4 200 Ah", "pcs"}, {"Inverter 3 kW", "pcs"}, {"Cable, breakers, panel", "m"},
+			{"Lights with a motion sensor", "pcs"}, {"Electrician's work", "service"}},
 		batteryCosts:    []string{"Battery LiFePO4 200 Ah", "Inverter 3 kW", "Cable and breakers"},
 		radiatorCosts:   []string{"Radiators, floors 1–8", "Radiators, floors 9–16", "Installation"},
 		cleanupCosts:    []string{"Paint for the fence, 10 l", "Shrubs, 15 pcs"},
@@ -307,30 +317,50 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 
 	// Expenses. The battery shows its lines to residents; the radiators keep them for the team; the clean-up has no
 	// collection and is paid from the HOA's funds, so residents see only what was spent.
-	expense := func(project, stage int64, what string, amount int64, daysAgo int, files ...demoFile) {
+	expense := func(project, stage, line int64, what string, amount int64, daysAgo int, files ...demoFile) {
 		f := map[string]string{"what": what, "amount": fmt.Sprint(amount), "day": day(daysAgo)}
 		if stage != 0 {
 			f["stageId"] = fmt.Sprint(stage)
+		}
+		if line != 0 {
+			f["estimateLineId"] = fmt.Sprint(line)
 		}
 		s.form("POST", path(project, "/expenses"), cookie, f, files...)
 	}
 	receipt := func(name, what string, amount int64) demoFile {
 		return demoFile{name, demoPDF("Receipt", what, fmt.Sprintf("Total: %d.%02d", amount/100, amount%100), "Sample shop")}
 	}
-	patch(battery, map[string]any{"expensesOn": true, "showExpenses": true})
-	expense(battery, first, t.batteryCosts[0], 900000, 28, receipt("receipt-battery.pdf", "Battery LiFePO4 200 Ah", 900000))
-	expense(battery, first, t.batteryCosts[1], 280000, 27, receipt("receipt-inverter.pdf", "Inverter 3 kW", 280000))
-	expense(battery, second2, t.batteryCosts[2], 45000, 3, demoFile{"receipt-cable.png", demoScan(4)})
+	patch(battery, map[string]any{"expensesOn": true, "showExpenses": true, "estimateOn": true, "showEstimate": true})
+	// The battery's estimate: its second stage collects exactly what the estimate says.
+	var plan []int64
+	for i, l := range []struct{ stage, qty, price int64 }{
+		{first, 1000, 880000}, {first, 1000, 300000}, {second2, 120000, 4500}, {second2, 12000, 35000}, {second2, 1000, 340000},
+	} {
+		var out struct {
+			Lines []struct{ ID int64 } `json:"lines"`
+		}
+		s.call("POST", path(battery, "/estimate/lines"), cookie, map[string]any{"stageId": l.stage, "what": t.batteryPlan[i][0],
+			"unit": t.batteryPlan[i][1], "qty": l.qty, "price": l.price}, &out)
+		if len(out.Lines) == 0 {
+			return
+		}
+		plan = append(plan, out.Lines[len(out.Lines)-1].ID)
+	}
+	s.call("PATCH", path(battery, fmt.Sprintf("/stages/%d", second2)), cookie, map[string]any{"targetFromEstimate": true}, nil)
+	expense(battery, first, plan[0], t.batteryCosts[0], 900000, 28, receipt("receipt-battery.pdf", "Battery LiFePO4 200 Ah", 900000))
+	expense(battery, first, plan[1], t.batteryCosts[1], 280000, 27, receipt("receipt-inverter.pdf", "Inverter 3 kW", 280000))
+	expense(battery, second2, plan[2], t.batteryCosts[2], 45000, 3, demoFile{"receipt-cable.png", demoScan(4)})
+	expense(battery, second2, 0, t.batteryExtra, 18000, 2)
 	patch(cleanup, map[string]any{"expensesOn": true})
-	expense(cleanup, 0, t.cleanupCosts[0], 120000, 12, receipt("receipt-paint.pdf", "Paint 10 l", 120000))
-	expense(cleanup, 0, t.cleanupCosts[1], 225000, 5)
+	expense(cleanup, 0, 0, t.cleanupCosts[0], 120000, 12, receipt("receipt-paint.pdf", "Paint 10 l", 120000))
+	expense(cleanup, 0, 0, t.cleanupCosts[1], 225000, 5)
 
 	// Radiators: paid in full long ago.
 	if len(radiatorStages) == 2 {
 		patch(radiators, map[string]any{"expensesOn": true})
-		expense(radiators, radiatorStages[0], t.radiatorCosts[0], 5400000, 125, receipt("invoice-1.pdf", "Radiators x 16", 5400000))
-		expense(radiators, radiatorStages[1], t.radiatorCosts[1], 6600000, 90, receipt("invoice-2.pdf", "Radiators x 16", 6600000))
-		expense(radiators, radiatorStages[1], t.radiatorCosts[2], 1200000, 70)
+		expense(radiators, radiatorStages[0], 0, t.radiatorCosts[0], 5400000, 125, receipt("invoice-1.pdf", "Radiators x 16", 5400000))
+		expense(radiators, radiatorStages[1], 0, t.radiatorCosts[1], 6600000, 90, receipt("invoice-2.pdf", "Radiators x 16", 6600000))
+		expense(radiators, radiatorStages[1], 0, t.radiatorCosts[2], 1200000, 70)
 		for i, n := range []string{"45", "50", "58", "63", "70", "77", "85", "96", "110", "124"} {
 			record(radiators, radiatorStages[i%2], 1, n, 200000+int64(i%3)*50000, "account", 120-i)
 		}

@@ -11,7 +11,7 @@ optional part: a project collects from residents only when its team switches the
 
 ::: info What works today
 Projects with who they are for, stages, statuses, [progress](#progress), a team with permissions,
-linked polls, the cabinet pages and the public pages, and, for a project that collects money, ways
+linked polls, an [estimate](#estimate) with plan and fact, the cabinet pages and the public pages, and, for a project that collects money, ways
 to pay and the [collection](#the-collection): "I contributed" from residents, confirmed by the team in the cabinet or with buttons in the bot,
 contributions the team records itself, totals and suggested amounts; [expenses](#expenses) with
 receipts, [closing records](#closing-a-stage) for stages with photos and acts,
@@ -85,6 +85,7 @@ were.
 | **Progress** | Optional, from 0 to 100 %, for a project without stages. See [Progress](#progress). |
 | **Collection from residents** | Off by default. See [Parts: money is optional](#parts). |
 | **Expenses** | Off by default. See [Expenses](#expenses). |
+| **Estimate** | Off by default. See [Estimate](#estimate). |
 | **Ways to pay** | Up to 5, while the collection is on. See [Ways to pay](#ways-to-pay). |
 | **Switches** | What residents and the site see. See [Switches](#switches). |
 | **Linked polls** | Up to 10 polls, such as "Do we put up the cameras?". Any poll that is not a draft; residents open it from the project page. |
@@ -99,6 +100,7 @@ is a part the **Project** tick or an admin switches on, never the base of the pr
 |---|---|---|
 | **Collection from residents** | off | No money is shown anywhere: no "collected", no "contributed: N of M", no ways to pay, no suggested amount, no **I contributed**, no list of who contributed. The site and `projects.list` get no money either. |
 | **Expenses** | off | No expenses and no "spent" anywhere: not in the cabinet, not on the site, not in `projects.list`. The part is independent of the collection: a project can keep [expenses](#expenses) paid from the association's funds without collecting anything. Switching it off hides the expenses again; recorded ones stay and come back when it is on. |
+| **Estimate** | off | No [estimate](#estimate) anywhere. It works without a collection and without expenses. Switching it off keeps the lines; a target that followed the estimate stays the same number as the stage's own. |
 
 Turn the collection on under **Manage → Collection from residents** (on the project's admin page for
 an admin). Then the block shows the
@@ -206,6 +208,7 @@ While the project's [collection](#parts) is on, the **collection** settings are:
 | Setting | What it does |
 |---|---|
 | **Target** | The amount to collect. Without it, the page shows only what was collected, with no bar. |
+| **Target from the estimate** | While the project keeps an [estimate](#estimate): the target is always the estimate's total and changes with it. Switch it off to type your own. |
 | **Collection is open** | Whether money is being collected now. |
 | **Suggested amount** | **None**, **Equal** or **By area**: a hint for each premise, never a debt. See [Suggested amount](#suggested-amount). |
 
@@ -244,6 +247,7 @@ Homelander never takes the money: it only shows people how to pay.
 |---|---|---|
 | **Show which premises contributed** | off | In the collection block, while the project collects. The **open collection**: residents see which premises contributed, never the amounts or names. In the cabinet only. See [Open collection](#open-collection). |
 | **Show expense lines to residents** | off | In the expenses block, while the project keeps expenses. Residents see each expense with its receipts in the cabinet; off, only the total. The site never shows lines or files. See [Expenses](#expenses). |
+| **Show the estimate to residents** | off | In the estimate block, while the project keeps an estimate. Residents see its lines with plan and fact in the cabinet; off, only the team and admins do. The site never shows it, and residents never see contractors' files. See [Estimate](#estimate). |
 | **Show the balance to residents** | off | In the expenses block, while the project collects and keeps expenses, and only when the module's **Settings** allow it. Residents, the site, `projects.list`, the chats' [status message](#status-message) and the open [report](#report) get the balance (collected − spent) next to the spent total. See [A standing fund](#standing-fund). |
 | **Show on the site** | on | The project is in `projects.list` and has a public page. |
 | **Site page** | empty | A custom page for the project: a site path such as `/cameras`, or an `https://` address of a page an [AI agent](../mcp.md) built. The project list and the cabinet then link there instead of the default page. |
@@ -395,10 +399,38 @@ with nothing to contribute.
   minus spent. Everyone else sees it only with **Show the balance to residents** (allowed in the
   module's **Settings**).
 - **Show expense lines to residents** (off by default): residents see each expense with its receipts
-  in the cabinet. Off, they see only the total. The site, the data space and AI agents never get lines
-  or files.
+  in the cabinet. Off, they see only the total. The site and the data space never get lines or files.
+  An AI agent gets the lines, never the files or who recorded them, only when an admin gave it the
+  [settings permission](../mcp.md#permissions).
 - A stage with expenses cannot be deleted (but the last one, which keeps them as the project's own),
   and a project with expenses cannot be deleted: cancel it instead.
+
+## Estimate {#estimate}
+
+With the **Estimate** [part](#parts) on, the project keeps what it plans to do and buy and what that should
+cost, next to what it really spent.
+
+- **Who:** the **Project** tick and admins switch it on and show it to residents; the **Money** and
+  **Project** ticks and admins keep the lines.
+- **A line** is what (up to 200 characters), a quantity (up to three decimals), a unit and a price for one
+  unit. The sum is counted. In a project with stages each line is on a stage, and each stage has its own
+  plan; the project shows the total. At most 300 lines.
+- **Plan and fact:** when you record an [expense](#expenses), you may choose the line it pays for. The fact of
+  a line is the sum of its expenses, red when it is over the plan. Choosing a line is optional: other
+  expenses count as **outside the estimate**. While the project keeps no expenses, only the plan is shown.
+- **Target from the estimate:** a [collection's](#stages-and-the-collection) target can follow the estimate, so there are
+  never two different numbers.
+- **Contractors' files:** up to 10 quotes (PDF, JPEG, PNG or WebP, up to 10 MB each), only for the Money and
+  Project team and admins.
+- **History** shows every change of a line: who, when and what it became. **Excel** downloads the estimate
+  with plan and fact.
+- **Deleting a line** keeps its expenses: they count as outside the estimate. A line with expenses cannot
+  move to another stage. A stage with lines cannot be deleted, unless it is the last one.
+- No approval is needed before collecting. To let residents decide, link a [poll](polls.md) to the project.
+
+**With an AI agent.** Give an agent connected over [MCP](../mcp.md) a contractor's quote or a bill. It makes the
+estimate from the quote, matches the bill's rows to the estimate's lines and records them as expenses with the
+bill attached. The agent needs the **Settings** permission.
 
 ## Closing a stage {#closing-a-stage}
 
@@ -423,7 +455,7 @@ The Money and Project team and admins download two files from the project's mana
   premise, amount, way, date, state, recorded by, confirmed by, note, reason. Withdrawn ones are left
   out, as in the list.
 - **expenses.csv** (in the expenses block): stage, what, amount, date, files, recorded by, state,
-  reason. Deleted expenses are in it, marked so.
+  reason, estimate line. Deleted expenses are in it, marked so.
 
 They are UTF-8 with a BOM and follow the interface language like the
 [housing stock's CSV](stock.md): Ukrainian uses semicolons and a decimal comma (what Excel expects in a
@@ -463,7 +495,7 @@ and the Money and Project team both levels. What each level shows is in
 
 ## Files and backups {#files}
 
-Receipts and closing photos are kept like the [Property documents](property.md#files): on the
+Receipts, closing photos and contractors' files are kept like the [Property documents](property.md#files): on the
 server's volume in `DOCUMENTS_DIR`, not in the database, each backed up once, encrypted with the
 backup key — to S3 when it is set up, otherwise to the Telegram backup label. The
 [Backups](../backups.md) page counts them with the documents, and
@@ -711,7 +743,8 @@ them, and the Project tick switches the parts on and off. An admin outside the t
 | Which premises contributed (no amounts) | never | only with **Show which premises contributed** | Money and Project ticks, admins |
 | Who gave how much, waiting money, history | never | never | Money and Project ticks, admins |
 | Spent (while the project keeps expenses) | the sum, with **Show on the site** | yes | yes |
-| Expense lines and receipts | never | only with **Show expense lines to residents** | Money and Project ticks, admins (deleted ones and history too) |
+| Expense lines and receipts | the site and `projects.list` never; an AI agent with the settings permission: the lines, no receipts | only with **Show expense lines to residents** | Money and Project ticks, admins (deleted ones and history too) |
+| [Estimate](#estimate): lines, plan and fact | the site and `projects.list` never; an AI agent with the settings permission | only with **Show the estimate to residents** | Money and Project ticks, admins (contractors' files and history too) |
 | Balance (collected − spent) | only with **Show the balance to residents** | only with **Show the balance to residents** | Money and Project ticks, admins |
 | Stage closing notes and photos | never | yes | yes |
 | [Updates](#updates) | as Feed posts, while the Feed's data is shown | yes | yes |
@@ -777,12 +810,13 @@ whole history:
 
 | Records | Actions |
 |---|---|
-| Projects | `project.created`, `project.updated` (with the changed fields before and after, also `collectionOn`, `expensesOn`, `progress` and `labelIds`), `project.published`, `project.deleted`, `project.status_changed`, `project.team_changed`, `project.status_posted` (the labels, how many chats, pinned, how many older messages it replaced) |
+| Projects | `project.created`, `project.updated` (with the changed fields before and after, also `collectionOn`, `expensesOn`, `estimateOn`, `progress` and `labelIds`), `project.published`, `project.deleted`, `project.status_changed`, `project.team_changed`, `project.status_posted` (the labels, how many chats, pinned, how many older messages it replaced) |
 | Updates | `feed.post_created` and `feed.post_published`, as the person who wrote it, with `projectId` |
 | Stages | `stage.created`, `stage.updated` (also a closing note's change), `stage.deleted`, `stage.status_changed`, `stage.closed` (set to Done: from which status, the note and how many files; the stage is named in the details) |
 | Contributions | `contribution.submitted`, `contribution.withdrawn`, `contribution.recorded`, `contribution.confirmed`, `contribution.rejected`, `contribution.updated` (with the version before), `contribution.cancelled` (the contribution, premise or source, amount and reason in the details) |
 | Expenses | `expense.created`, `expense.updated` (with the version before and the reason), `expense.deleted` (with the reason) |
-| Files | `project.file_uploaded`, `project.file_deleted` (the file's name, type, size and checksum, the expense or stage, the reason) |
+| Estimate | `estimate.line_created`, `estimate.line_updated` (with the version before), `estimate.line_deleted`; the switches are in `project.updated`, a target that follows the estimate in `stage.updated` |
+| Files | `project.file_uploaded`, `project.file_deleted` (the file's name, type, size and checksum, the expense, stage or estimate, the reason) |
 | CSV | `project.exported` (which file, the language and how many rows) |
 
 ## What comes later {#what-comes-later}

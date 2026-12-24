@@ -13,6 +13,7 @@ DELETE /api/v1/admin/polls/{id} → polls.manage
 DELETE /api/v1/admin/premises/{id} → stock.manage
 DELETE /api/v1/admin/privacy/draft → privacy.manage
 DELETE /api/v1/admin/projects/{id}/cover → projects.manage
+DELETE /api/v1/admin/projects/{id}/estimate/lines/{lid} → projects.manage
 DELETE /api/v1/admin/projects/{id}/stages/{stageId} → projects.manage
 DELETE /api/v1/admin/property/documents/{id} → property.manage
 DELETE /api/v1/admin/property/exports/{token} → privacy.manage
@@ -108,6 +109,9 @@ GET /api/v1/admin/projects/{id} → projects.manage
 GET /api/v1/admin/projects/{id}/contributions → projects.manage
 GET /api/v1/admin/projects/{id}/contributions.csv → projects.manage
 GET /api/v1/admin/projects/{id}/contributions/{cid} → projects.manage
+GET /api/v1/admin/projects/{id}/estimate → projects.manage
+GET /api/v1/admin/projects/{id}/estimate.xlsx → projects.manage
+GET /api/v1/admin/projects/{id}/estimate/history → projects.manage
 GET /api/v1/admin/projects/{id}/expenses → projects.manage
 GET /api/v1/admin/projects/{id}/expenses.csv → projects.manage
 GET /api/v1/admin/projects/{id}/expenses/{eid} → projects.manage
@@ -193,6 +197,7 @@ PATCH /api/v1/admin/polls/{id} → polls.manage
 PATCH /api/v1/admin/premises/{id} → stock.manage
 PATCH /api/v1/admin/projects/{id} → projects.manage
 PATCH /api/v1/admin/projects/{id}/contributions/{cid} → projects.manage
+PATCH /api/v1/admin/projects/{id}/estimate/lines/{lid} → projects.manage
 PATCH /api/v1/admin/projects/{id}/expenses/{eid} → projects.manage
 PATCH /api/v1/admin/projects/{id}/stages/{stageId} → projects.manage
 PATCH /api/v1/admin/property/owners/{id} → property.manage
@@ -272,6 +277,8 @@ POST /api/v1/admin/projects/{id}/contributions/{cid}/confirm → projects.manage
 POST /api/v1/admin/projects/{id}/contributions/{cid}/reject → projects.manage
 POST /api/v1/admin/projects/{id}/cover → projects.manage
 POST /api/v1/admin/projects/{id}/delete → projects.manage
+POST /api/v1/admin/projects/{id}/estimate/files → projects.manage
+POST /api/v1/admin/projects/{id}/estimate/lines → projects.manage
 POST /api/v1/admin/projects/{id}/expenses → projects.manage
 POST /api/v1/admin/projects/{id}/expenses/{eid}/delete → projects.manage
 POST /api/v1/admin/projects/{id}/files/{fid}/delete → projects.manage
