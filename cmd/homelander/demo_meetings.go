@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"time"
 )
 
 type demoMeetingText struct {
@@ -56,13 +57,19 @@ func (s *seeder) meetings(cookie string) {
 		return
 	}
 	t := demoMeetingTexts[s.t.lang]
-	s.call("PUT", "/api/v1/admin/modules/meetings", cookie, map[string]any{"enabled": true}, nil)
+	// The sheets are signed in the cabinet through the Signatures module.
+	for _, code := range []string{"signatures", "meetings"} {
+		s.call("PUT", "/api/v1/admin/modules/"+code, cookie, map[string]any{"enabled": true}, nil)
+	}
 	s.meeting(cookie, t, false)
 	if m := s.meeting(cookie, t, true); s.err == nil {
 		s.call("POST", fmt.Sprintf("/api/v1/admin/meetings/%d/start", m.ID), cookie, map[string]any{"rev": m.Rev}, nil)
 		s.meetingVotes(cookie, m)
 	}
 }
+
+// demoDay is a day counted from today: the demo's voting always runs.
+func demoDay(n int) string { return time.Now().AddDate(0, 0, n).Format(time.DateOnly) }
 
 type demoMeeting struct {
 	ID        int64          `json:"id"`
@@ -93,8 +100,8 @@ func (s *seeder) meeting(cookie string, t demoMeetingText, running bool) demoMee
 			"onSheet": i != 0, "withdrawn": i == 3, "fileIds": []int64{}})
 	}
 	s.call("PUT", fmt.Sprintf("/api/v1/admin/meetings/%d", m.ID), cookie, map[string]any{"rev": m.Rev, "title": t.title,
-		"organisation": t.organisation, "heldOn": "2026-12-12", "heldAt": "18:00", "place": t.place, "surveyFrom": "2026-12-13",
-		"surveyTo": "2027-01-20", "intro": t.intro, "surveyor": t.surveyor, "settings": m.Settings, "questions": qs}, &m)
+		"organisation": t.organisation, "heldOn": demoDay(-12), "heldAt": "18:00", "place": t.place, "surveyFrom": demoDay(-11),
+		"surveyTo": demoDay(27), "intro": t.intro, "surveyor": t.surveyor, "settings": m.Settings, "questions": qs}, &m)
 	return m
 }
 
@@ -103,7 +110,7 @@ func (s *seeder) meetingVotes(cookie string, m demoMeeting) {
 	at := fmt.Sprintf("/api/v1/admin/meetings/%d", m.ID)
 	names := demoVoterNames[s.t.lang]
 	for n := 1; n <= 42 && s.err == nil; n++ {
-		if n%3 == 0 {
+		if n%3 == 0 || n == 17 { // the demo resident of flat 17 has not voted yet
 			continue
 		}
 		var found struct {
@@ -121,7 +128,7 @@ func (s *seeder) meetingVotes(cookie string, m demoMeeting) {
 		}
 		p := found.Items[0]
 		share := map[string]any{"premiseId": p.PremiseID, "ownerName": names[n%len(names)], "share": "1"}
-		body := map[string]any{"way": "sheet", "signedOn": fmt.Sprintf("2026-12-%d", 13+n%8), "document": demoVoteDocuments[s.t.lang] + strconv.Itoa(n)}
+		body := map[string]any{"way": "sheet", "signedOn": demoDay(-11 + n%8), "document": demoVoteDocuments[s.t.lang] + strconv.Itoa(n)}
 		if len(p.Voters) > 0 {
 			share, body["document"] = map[string]any{"ownershipId": p.Voters[0].OwnershipID}, ""
 		}

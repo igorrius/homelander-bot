@@ -15,6 +15,7 @@ import { PageLink } from '../../components/PageLink'
 import { SignatureBadge, SignatureFacts, SignDocStateBadge } from '../../components/signatures/parts'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { formatDateTime, formatSize } from '../../lib/format'
+import { useCan } from '../../lib/permissions'
 import { ModuleGate } from './ModuleOff'
 import { PeopleMultiSelect } from './SignaturesAdminPage'
 
@@ -71,11 +72,11 @@ function SignersEditor({ doc }: { doc: SignDocView }) {
   )
 }
 
-function SignersTable({ doc }: { doc: SignDocView }) {
+function SignersTable({ doc, files }: { doc: SignDocView; files: boolean }) {
   const { t, i18n } = useTranslation()
   const set = useSetSigners(doc.id)
   const forget = useForgetIdentity(doc.id)
-  const editable = doc.state === 'open' && !doc.signatures.some((s) => s.status !== 'rejected')
+  const editable = !doc.source && doc.state === 'open' && !doc.signatures.some((s) => s.status !== 'rejected')
   return (
     <Card withBorder p={0}>
       <Table.ScrollContainer minWidth={640}>
@@ -112,11 +113,11 @@ function SignersTable({ doc }: { doc: SignDocView }) {
                         <Group gap="xs">
                           <SignatureBadge s={last} />
                           <Text size="xs" c="dimmed">{formatDateTime(last.uploadedAt, i18n.language)}</Text>
-                          <Tooltip label={t('signatures.signers.download')}>
+                          {files && <Tooltip label={t('signatures.signers.download')}>
                             <ActionIcon variant="subtle" size="sm" component="a" href={signFileURL(doc.id, last.fileId, true)} aria-label={t('signatures.signers.download')}>
                               <IconDownload size={14} />
                             </ActionIcon>
-                          </Tooltip>
+                          </Tooltip>}
                         </Group>
                         <SignatureFacts s={last} />
                         {sigs.length > 1 && <Text size="xs" c="dimmed">{t('signatures.signers.attempts', { count: sigs.length })}</Text>}
@@ -148,7 +149,11 @@ export function SignaturePage() {
   const id = Number(useParams().id)
   const doc = useSignDoc(id)
   const cancel = useCancelSignDoc(id)
+  const seesVotes = useCan('meetings.votes')
   const d = doc.data
+  // A voting sheet says how its signer voted.
+  const voting = d?.source === 'meeting'
+  const files = !voting || seesVotes
   return (
     <Stack>
       <BackLink to="/admin/signatures">{t('signatures.admin.title')}</BackLink>
@@ -160,22 +165,24 @@ export function SignaturePage() {
             <PageHeader icon={IconSignature} title={d.title} description={<Group gap="xs"><SignDocStateBadge state={d.state} />
               <Text size="sm" c="dimmed">{t('signatures.admin.signedOf', { signed: d.signed, total: d.signers })}</Text></Group>}
               actions={<Group gap="xs">
-                {d.signed > 0 && <Tooltip label={t('signatures.doc.copyHint')} multiline w={300}>
+                {d.signed > 0 && files && <Tooltip label={t('signatures.doc.copyHint')} multiline w={300}>
                   <Button variant="default" leftSection={<IconRubberStamp size={16} />} component="a" target="_blank" rel="noopener"
                     href={signCopyURL(d.id, i18n.language)} data-testid="sign-copy">{t('signatures.doc.copy')}</Button>
                 </Tooltip>}
-                {d.signed > 0 && <Button variant="default" leftSection={<IconDownload size={16} />} component="a" href={signBundleURL(d.id)}
+                {d.signed > 0 && files && <Button variant="default" leftSection={<IconDownload size={16} />} component="a" href={signBundleURL(d.id)}
                   data-testid="sign-bundle">{t('signatures.doc.bundle')}</Button>}
-                {d.state === 'open' && <ConfirmButton color="red" variant="light" message={t('signatures.doc.cancelConfirm')}
+                {d.state === 'open' && !voting && <ConfirmButton color="red" variant="light" message={t('signatures.doc.cancelConfirm')}
                   onConfirm={() => cancel.mutate()} loading={cancel.isPending}>{t('signatures.doc.cancel')}</ConfirmButton>}
               </Group>} />
+            {voting && <Alert color="gray" variant="light">{t('signatures.doc.voting')}</Alert>}
             {d.note && <Text style={{ whiteSpace: 'pre-wrap' }}>{d.note}</Text>}
             <Card withBorder>
               <Group justify="space-between" wrap="nowrap">
                 <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
                   <IconFileTypePdf size={28} />
                   <Stack gap={0} style={{ minWidth: 0 }}>
-                    <Anchor href={signFileURL(d.id, d.file.id)} target="_blank" rel="noopener" fw={500} truncate>{d.file.fileName}</Anchor>
+                    {files ? <Anchor href={signFileURL(d.id, d.file.id)} target="_blank" rel="noopener" fw={500} truncate>{d.file.fileName}</Anchor>
+                      : <Text fw={500} truncate>{d.file.fileName}</Text>}
                     <Text size="xs" c="dimmed">{formatSize(d.file.size)} · {formatDateTime(d.createdAt, i18n.language)}</Text>
                   </Stack>
                 </Group>
@@ -187,8 +194,8 @@ export function SignaturePage() {
               return sg ? <ConfirmCard key={s.id} doc={d} s={s} signer={sg} /> : null
             })}
             <Title order={4}>{t('signatures.signers.title')}</Title>
-            <SignersTable doc={d} />
-            {d.state === 'open' && !d.signatures.some((s) => s.status !== 'rejected') && <SignersEditor doc={d} />}
+            <SignersTable doc={d} files={files} />
+            {d.state === 'open' && !voting && !d.signatures.some((s) => s.status !== 'rejected') && <SignersEditor doc={d} />}
             {d.state === 'signed' && d.completedAt && <Alert color="green">{t('signatures.doc.completed', { at: formatDateTime(d.completedAt, i18n.language) })}</Alert>}
             {d.state === 'cancelled' && d.cancelledAt && <Alert color="gray">{t('signatures.doc.cancelled', { at: formatDateTime(d.cancelledAt, i18n.language) })}</Alert>}
           </Stack>

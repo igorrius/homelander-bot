@@ -62,11 +62,12 @@ type signDocDTO struct {
 	Signers     int        `json:"signers"`
 	Signed      int        `json:"signed"`
 	Confirm     int        `json:"confirm"`
+	Source      string     `json:"source"`
 }
 
 func toSignDoc(d domain.SignDocument) signDocDTO {
 	return signDocDTO{ID: d.ID, Title: d.Title, Note: d.Note, State: d.State, SHA256: d.SHA256, CreatedAt: d.CreatedAt,
-		CompletedAt: d.CompletedAt, CancelledAt: d.CancelledAt}
+		CompletedAt: d.CompletedAt, CancelledAt: d.CancelledAt, Source: d.Source}
 }
 
 func toSignSummary(s domain.SignDocSummary) signDocDTO {
@@ -353,6 +354,19 @@ func serveSignFile(w http.ResponseWriter, r *http.Request, f domain.SignFile, bo
 	_, _ = io.Copy(w, body)
 }
 
+// maySeeSigned keeps how a person voted from those who only look after the signatures: a voting sheet's files need
+// meetings.votes.
+func (h handlerCtx) maySeeSigned(r *http.Request, id int64) error {
+	d, err := h.api.Signatures.View(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	if u, _ := CurrentUser(r); d.Source == domain.SignSourceMeeting && !u.Can(domain.PermMeetingsVotes) {
+		return domain.ErrForbidden
+	}
+	return nil
+}
+
 func (h handlerCtx) signFile(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r, "id")
 	if err != nil {
@@ -361,6 +375,10 @@ func (h handlerCtx) signFile(w http.ResponseWriter, r *http.Request) {
 	}
 	fileID, err := pathID(r, "file")
 	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.maySeeSigned(r, id); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -380,8 +398,16 @@ func (h handlerCtx) signCopy(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	if err := h.maySeeSigned(r, id); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeSignCopy(w, r, id)
+}
+
+func (h handlerCtx) writeSignCopy(w http.ResponseWriter, r *http.Request, id int64) {
 	var buf bytes.Buffer
-	err = h.api.Signatures.StampedCopy(r.Context(), id, h.actor(r), h.reportLocale(r), &buf)
+	err := h.api.Signatures.StampedCopy(r.Context(), id, h.actor(r), h.reportLocale(r), &buf)
 	switch {
 	case errors.Is(err, report.ErrBusy):
 		WriteError(w, http.StatusServiceUnavailable, "report_busy")
@@ -419,6 +445,14 @@ func (h handlerCtx) signBundle(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	if err := h.maySeeSigned(r, id); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeSignBundle(w, r, id)
+}
+
+func (h handlerCtx) writeSignBundle(w http.ResponseWriter, r *http.Request, id int64) {
 	v, err := h.api.Signatures.View(r.Context(), id)
 	if err != nil {
 		h.fail(w, err)

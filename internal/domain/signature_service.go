@@ -38,6 +38,8 @@ type SignatureService struct {
 	Copies SignedCopyDrawer
 	// Location is the community's time zone for the copies (nil: the server's).
 	Location *time.Location
+	// Sources are the modules that make documents for people to sign, by SignDocument.Source.
+	Sources map[string]SignSource
 }
 
 // Def is the module's registry entry: off by default.
@@ -94,7 +96,9 @@ func (s *SignatureService) Documents(ctx context.Context) ([]SignDocSummary, err
 	if err := s.Modules.Require(ctx, SignaturesCode); err != nil {
 		return nil, err
 	}
-	return s.R.Signatures.Documents(ctx)
+	docs, err := s.R.Signatures.Documents(ctx)
+	// A module's own documents show here only while a first certificate waits for its check.
+	return slices.DeleteFunc(docs, func(d SignDocSummary) bool { return d.Source != "" && (d.Confirm == 0 || d.State != SignDocOpen) }), err
 }
 
 func cleanSignTexts(v validation, title, note string) (string, string) {
@@ -291,7 +295,7 @@ func (s *SignatureService) SetSigners(ctx context.Context, id int64, add, addLab
 			return err
 		}
 		doc = cur.SignDocument
-		if cur.State != SignDocOpen || started(cur.Signatures) {
+		if cur.State != SignDocOpen || cur.Source != "" || started(cur.Signatures) {
 			return ErrConflict
 		}
 		v := validation{}
@@ -356,7 +360,7 @@ func (s *SignatureService) Cancel(ctx context.Context, id int64, a Actor) (SignD
 		if err != nil {
 			return err
 		}
-		if d.State != SignDocOpen {
+		if d.State != SignDocOpen || d.Source != "" { // a module's document is its own to close
 			return ErrConflict
 		}
 		now := s.Now()
@@ -598,7 +602,17 @@ func (s *SignatureService) completeIfDone(ctx context.Context, d *SignDocument) 
 	if err := s.R.Signatures.UpdateDocument(ctx, *d); err != nil {
 		return false, err
 	}
-	return true, s.audit(ctx, Actor{}, ActSignComplete, d.ID, nil)
+	if err := s.audit(ctx, Actor{}, ActSignComplete, d.ID, nil); err != nil {
+		return false, err
+	}
+	if src := s.Sources[d.Source]; src != nil {
+		i := slices.IndexFunc(sigs, func(g SignSignature) bool { return g.Status == SigValid })
+		if i < 0 {
+			return false, ErrConflict
+		}
+		return true, src.Signed(ctx, d.ID, sigs[i].UploadedAt)
+	}
+	return true, nil
 }
 
 // OpenFile opens a file of a document for the panel.
@@ -641,7 +655,64 @@ func (s *SignatureService) MyDocuments(ctx context.Context, u User) ([]SignDocSu
 	if err := s.Modules.Require(ctx, SignaturesCode); err != nil {
 		return nil, err
 	}
-	return s.R.Signatures.DocumentsOf(ctx, u.ID)
+	docs, err := s.R.Signatures.DocumentsOf(ctx, u.ID)
+	return slices.DeleteFunc(docs, func(d SignDocSummary) bool { return d.Source != "" }), err
+}
+
+// CreateFor makes a module's document for one person to sign. tie runs in the same transaction with its id.
+func (s *SignatureService) CreateFor(ctx context.Context, source, title string, u User, name string, pdf []byte, tie func(ctx context.Context, docID int64) error) (SignDocument, error) {
+	if err := s.Modules.Require(ctx, SignaturesCode); err != nil {
+		return SignDocument{}, err
+	}
+	if s.Store == nil {
+		return SignDocument{}, ErrTryLater
+	}
+	sum := sha256.Sum256(pdf)
+	now := s.Now()
+	d := SignDocument{Title: title, State: SignDocOpen, SHA256: hex.EncodeToString(sum[:]), CreatedBy: &u.ID, CreatedAt: now, Source: source}
+	f := SignFile{Kind: SignFileDocument, FileName: name, ContentType: ContentTypePDF, Size: int64(len(pdf)), SHA256: d.SHA256,
+		UploadedBy: &u.ID, UploadedAt: now}
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		if err := s.R.Signatures.CreateDocument(ctx, &d); err != nil {
+			return err
+		}
+		if err := s.R.Signatures.AddSigner(ctx, &SignSigner{DocumentID: d.ID, UserID: &u.ID, Name: personName(u), AddedAt: now}); err != nil {
+			return err
+		}
+		if err := s.storeFile(ctx, &f, d.ID, pdf); err != nil {
+			return err
+		}
+		return tie(ctx, d.ID)
+	})
+	if err != nil {
+		if f.StoredName != "" {
+			_ = s.Store.Remove(f.StoredName)
+		}
+		return SignDocument{}, err
+	}
+	s.fileAdded()
+	return d, nil
+}
+
+// DropUnsigned cancels a module's document nobody signed yet; ErrConflict when a signature stands or is being checked.
+func (s *SignatureService) DropUnsigned(ctx context.Context, docID int64) error {
+	d, err := s.R.Signatures.Document(ctx, docID)
+	if err != nil {
+		return err
+	}
+	if d.State == SignDocCancelled {
+		return nil
+	}
+	sigs, err := s.R.Signatures.Signatures(ctx, docID)
+	if err != nil {
+		return err
+	}
+	if d.State != SignDocOpen || started(sigs) {
+		return ErrConflict
+	}
+	now := s.Now()
+	d.State, d.CancelledAt = SignDocCancelled, &now
+	return s.R.Signatures.UpdateDocument(ctx, d)
 }
 
 // MySignDoc is a document as one signer sees it: their own signatures only.
@@ -716,6 +787,11 @@ func (s *SignatureService) Sign(ctx context.Context, u User, id int64, in Upload
 			return SignSignature{}, &ValidationError{Fields: map[string]string{"file": "already_" + g.Status}}
 		}
 	}
+	if src := s.Sources[v.Source]; src != nil {
+		if err := src.Ready(ctx, id); err != nil {
+			return SignSignature{}, err
+		}
+	}
 	if s.Privacy != nil {
 		if err := s.Privacy.Require(ctx, u.ID, PurposeSigning, s.userLoc(ctx, u)); err != nil {
 			return SignSignature{}, err
@@ -753,6 +829,13 @@ func (s *SignatureService) Sign(ctx context.Context, u User, id int64, in Upload
 	doc := v.SignDocument
 	completed := false
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		// The check takes a while: the document may have been closed meanwhile.
+		if doc, err = s.R.Signatures.Document(ctx, id); err != nil {
+			return err
+		}
+		if doc.State != SignDocOpen {
+			return ErrConflict
+		}
 		if err := s.storeFile(ctx, &f, id, in.Data); err != nil {
 			return err
 		}

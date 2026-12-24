@@ -41,13 +41,17 @@ type voting struct {
 }
 
 func (s *MeetingService) voting(ctx context.Context, id int64) (voting, error) {
+	if err := s.Modules.Require(ctx, MeetingsCode); err != nil {
+		return voting{}, err
+	}
+	return s.loadVoting(ctx, id)
+}
+
+func (s *MeetingService) loadVoting(ctx context.Context, id int64) (voting, error) {
 	var (
 		x   voting
 		err error
 	)
-	if err = s.Modules.Require(ctx, MeetingsCode); err != nil {
-		return x, err
-	}
 	if x.m, err = s.R.Meetings.Get(ctx, id); err != nil {
 		return x, err
 	}
@@ -94,7 +98,14 @@ func (s *MeetingService) Results(ctx context.Context, id int64) (MeetingResults,
 	if err != nil {
 		return MeetingResults{}, err
 	}
-	return x.results(), nil
+	out := x.results()
+	es, err := s.R.Meetings.ESheets(ctx, id)
+	for _, e := range es {
+		if e.checking() {
+			out.Turnout.Checking++
+		}
+	}
+	return out, err
 }
 
 func (x voting) results() MeetingResults {
@@ -138,7 +149,7 @@ func (s *MeetingService) Turnout(ctx context.Context, id int64, q, state string,
 	return page(ps, limit, offset), len(ps), nil
 }
 
-// BallotFilter narrows a list of ballots. State is "" (all), "counted", "no_scan", "invalid" or "annulled"; Q is the
+// BallotFilter narrows a list of ballots. State is "" (all), "counted", "no_scan", "electronic", "invalid" or "annulled"; Q is the
 // start of a premise number or a part of a name.
 type BallotFilter struct {
 	Q      string
@@ -154,7 +165,11 @@ func (f BallotFilter) has(b MeetingBallot) bool {
 			return false
 		}
 	case "no_scan":
-		if !b.Counts() || b.Way != BallotSheet || len(b.Files) > 0 {
+		if !b.Counts() || b.Way != BallotSheet || b.SignDocID != 0 || len(b.Files) > 0 {
+			return false
+		}
+	case "electronic":
+		if !b.Counts() || b.SignDocID == 0 {
 			return false
 		}
 	case "invalid":
@@ -187,6 +202,19 @@ func (s *MeetingService) Ballots(ctx context.Context, id int64, f BallotFilter) 
 		}
 	}
 	return out, len(bs), nil
+}
+
+// BallotDocument returns the signed document of a vote given in the cabinet.
+func (s *MeetingService) BallotDocument(ctx context.Context, id, ballot int64) (int64, error) {
+	x, err := s.voting(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	i := slices.IndexFunc(x.ballots, func(b MeetingBallot) bool { return b.ID == ballot && b.SignDocID != 0 })
+	if i < 0 {
+		return 0, ErrNotFound
+	}
+	return x.ballots[i].SignDocID, nil
 }
 
 // ballotFiles fills in the files a stored ballot names by id.
@@ -548,32 +576,38 @@ func (s *MeetingService) AddBallot(ctx context.Context, id int64, in BallotInput
 		}
 		b = MeetingBallot{MeetingID: id, Way: in.Way, SignedOn: in.SignedOn, Signer: in.Signer, Document: in.Document, Shares: shares,
 			Answers: in.Answers, Invalid: in.Invalid, Note: in.Note, Files: in.Files, CreatedBy: a.UserID, CreatedAt: s.Now()}
+		var gone []int64
 		if b.Invalid == "" {
-			gone, err := x.against(b, in.Replace)
-			if err != nil {
+			if gone, err = x.against(b, in.Replace); err != nil {
 				return err
 			}
-			for _, o := range gone {
-				if err := s.R.Meetings.AnnulBallot(ctx, o, a.UserID, s.Now(), ReplacedReason); err != nil {
-					return err
-				}
-				if err := s.audit(ctx, a, ActMeetingAnnul, id, map[string]any{"title": x.m.Title, "ballot": o, "reason": ReplacedReason}); err != nil {
-					return err
-				}
-			}
 		}
-		if err := s.R.Meetings.CreateBallot(ctx, &b); err != nil {
+		if err := s.enter(ctx, x.m, &b, gone, a, map[string]any{}); err != nil {
 			return err
 		}
-		if err := s.Files.Attach(ctx, files); err != nil {
-			return err
-		}
-		return s.audit(ctx, a, ActMeetingVote, id, map[string]any{"title": x.m.Title, "ballot": b.ID, "way": b.Way, "invalid": b.Invalid})
+		return s.Files.Attach(ctx, files)
 	})
 	if err != nil {
 		return MeetingBallot{}, err
 	}
 	return b, s.ballotFiles(ctx, &b)
+}
+
+// enter stores a checked ballot in the place of those it replaces.
+func (s *MeetingService) enter(ctx context.Context, m Meeting, b *MeetingBallot, gone []int64, a Actor, details map[string]any) error {
+	for _, o := range gone {
+		if err := s.R.Meetings.AnnulBallot(ctx, o, a.UserID, s.Now(), ReplacedReason); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, a, ActMeetingAnnul, m.ID, map[string]any{"title": m.Title, "ballot": o, "reason": ReplacedReason}); err != nil {
+			return err
+		}
+	}
+	if err := s.R.Meetings.CreateBallot(ctx, b); err != nil {
+		return err
+	}
+	details["title"], details["ballot"], details["way"], details["invalid"] = m.Title, b.ID, b.Way, b.Invalid
+	return s.audit(ctx, a, ActMeetingVote, m.ID, details)
 }
 
 // onBallot runs f on a ballot of an open voting, in a transaction.
@@ -681,8 +715,14 @@ func (s *MeetingService) Close(ctx context.Context, id int64, a Actor) (MeetingV
 
 // Reopen takes a closed voting back to entering votes, when one was forgotten.
 func (s *MeetingService) Reopen(ctx context.Context, id int64, a Actor) (MeetingView, error) {
-	return s.change(ctx, id, MeetingClosed, ActMeetingReopen, a, func(m *Meeting) map[string]any {
+	if _, err := s.change(ctx, id, MeetingClosed, ActMeetingReopen, a, func(m *Meeting) map[string]any {
 		m.State, m.ClosedAt, m.ClosedBy = MeetingOpen, nil, nil
 		return map[string]any{}
-	})
+	}); err != nil {
+		return MeetingView{}, err
+	}
+	if err := s.countLate(ctx, id); err != nil {
+		return MeetingView{}, err
+	}
+	return s.View(ctx, id)
 }

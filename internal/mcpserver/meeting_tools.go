@@ -55,6 +55,9 @@ type meetingSettingsIO struct {
 	HouseIDs      []int64  `json:"house_ids,omitempty" jsonschema:"houses that vote; empty: all"`
 	Types         []string `json:"types" jsonschema:"premise types that vote: apartment, nonresidential, parking, storage, technical"`
 	FieldIDs      []int64  `json:"field_ids,omitempty" jsonschema:"ownership custom fields the sheet prints (fields_list)"`
+	Trial         bool     `json:"trial,omitempty" jsonschema:"a rehearsal: only the people of label_ids see it, are written to and vote, each for an invented apartment"`
+	Tell          string   `json:"tell,omitempty" jsonschema:"whom the bot invites and reminds: voters (everyone who can vote in the cabinet, the default), labels (of those, only the people of label_ids) or nobody; it never changes who may vote"`
+	LabelIDs      []int64  `json:"label_ids,omitempty" jsonschema:"labels (label_list) for trial or tell: labels"`
 }
 
 type meetingOut struct {
@@ -79,6 +82,7 @@ type meetingOut struct {
 	Confirmed    int                   `json:"confirmed" jsonschema:"premises with a confirmed owner"`
 	Issues       []domain.MeetingIssue `json:"issues" jsonschema:"what is left to do; blocks: the voting can't start until it is fixed; question is the number of the question, 0: the meeting"`
 	Ready        bool                  `json:"ready"`
+	WillTell     int                   `json:"will_tell" jsonschema:"for a draft: how many people the bot will invite once it starts"`
 	AdminURL     string                `json:"admin_url"`
 }
 
@@ -168,9 +172,10 @@ func (t tools) meetingOut(v domain.MeetingView) meetingOut {
 	out := meetingOut{ID: v.ID, Rev: v.Rev, State: v.State, Title: v.Title, Organisation: v.Organisation, HeldOn: v.HeldOn, HeldAt: v.HeldAt,
 		Place: v.Place, SurveyFrom: v.SurveyFrom, SurveyTo: v.SurveyTo, Intro: v.Intro, Surveyor: v.Surveyor,
 		Settings: meetingSettingsIO{AnswerFor: s.Answers.For, AnswerAgainst: s.Answers.Against, AnswerAbstain: s.Answers.Abstain,
-			Sheet: s.Sheet, Revote: s.Revote, Results: s.Results, Turnout: s.Turnout, HouseIDs: s.HouseIDs, Types: []string{}, FieldIDs: s.FieldIDs},
+			Sheet: s.Sheet, Revote: s.Revote, Results: s.Results, Turnout: s.Turnout, HouseIDs: s.HouseIDs, Types: []string{}, FieldIDs: s.FieldIDs,
+			Trial: s.Trial, Tell: s.Tell, LabelIDs: s.LabelIDs},
 		Questions: []meetingQuestionIO{}, Premises: v.Roll.Premises, Area: v.Roll.Area, Votes: v.Roll.Votes, Weight: v.Roll.Weight,
-		Confirmed: v.Roll.Confirmed, Issues: v.Issues, Ready: v.Ready(), AdminURL: t.meetingURL(v.ID)}
+		Confirmed: v.Roll.Confirmed, Issues: v.Issues, Ready: v.Ready(), WillTell: v.Tell, AdminURL: t.meetingURL(v.ID)}
 	for _, x := range s.Types {
 		out.Settings.Types = append(out.Settings.Types, string(x))
 	}
@@ -199,7 +204,8 @@ func (in meetingSaveIn) apply(m *domain.Meeting) {
 	}
 	if s := in.Settings; s != nil {
 		m.Settings = domain.MeetingSettings{Answers: domain.MeetingAnswers{For: s.AnswerFor, Against: s.AnswerAgainst, Abstain: s.AnswerAbstain},
-			Sheet: s.Sheet, Revote: s.Revote, Results: s.Results, Turnout: s.Turnout, HouseIDs: s.HouseIDs, FieldIDs: s.FieldIDs}
+			Sheet: s.Sheet, Revote: s.Revote, Results: s.Results, Turnout: s.Turnout, HouseIDs: s.HouseIDs, FieldIDs: s.FieldIDs,
+			Trial: s.Trial, Tell: s.Tell, LabelIDs: s.LabelIDs}
 		for _, x := range s.Types {
 			m.Settings.Types = append(m.Settings.Types, domain.PremiseType(x))
 		}

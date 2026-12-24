@@ -75,7 +75,7 @@ var toolScopes = map[string]string{
 	"meeting_create": domain.ScopePages, "meeting_save": domain.ScopePages, "meeting_file_upload": domain.ScopePages,
 	"meeting_start": domain.ScopePages, "meeting_cancel": domain.ScopePages, "meeting_delete": domain.ScopePages,
 	"meeting_results": domain.ScopeRead, "meeting_turnout": domain.ScopeRead,
-	"meeting_owners_total": domain.ScopePages, "meeting_close": domain.ScopePages,
+	"meeting_owners_total": domain.ScopePages, "meeting_remind": domain.ScopePages, "meeting_close": domain.ScopePages,
 	"meeting_find_voters": domain.ScopePersonal, "meeting_ballots": domain.ScopePersonal, "meeting_ballot_add": domain.ScopePersonal,
 	"meeting_ballot_scans": domain.ScopePersonal, "meeting_ballot_annul": domain.ScopePersonal, "meeting_scan_upload": domain.ScopePersonal,
 	"meeting_voters": domain.ScopePersonal, "meeting_voter_sheet": domain.ScopePersonal,

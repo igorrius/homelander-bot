@@ -114,7 +114,7 @@ func TestMeetingFromDraftToVoting(t *testing.T) {
 	m = r.json()
 	roll := m["roll"].(map[string]any)
 	if m["ready"] != true || roll["premises"] != 10.0 || roll["area"] != 50000.0 || roll["votes"] != 1.0 || roll["weight"] != 5000.0 ||
-		roll["confirmed"] != 1.0 || issueCodes(m) != "unconfirmed" {
+		roll["confirmed"] != 1.0 || issueCodes(m) != "unconfirmed signing_off" {
 		t.Fatalf("draft = %s", r.Body)
 	}
 

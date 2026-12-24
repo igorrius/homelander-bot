@@ -102,8 +102,9 @@ func (r Meetings) AnnulBallot(ctx context.Context, id int64, by *int64, at time.
 func (r Meetings) Ballots(ctx context.Context, meetingID int64) ([]domain.MeetingBallot, error) {
 	out := []domain.MeetingBallot{}
 	at := map[int64]int{}
-	err := r.each(ctx, `SELECT id, way, signed_on, signer, document, invalid, note, created_by, created_at, annulled_by, annulled_at,
-		annul_reason FROM meeting_ballots WHERE meeting_id = ? ORDER BY id`, meetingID, func(s scanner) error {
+	err := r.each(ctx, `SELECT b.id, b.way, b.signed_on, b.signer, b.document, b.invalid, b.note, b.created_by, b.created_at, b.annulled_by,
+		b.annulled_at, b.annul_reason, coalesce(e.document_id, 0) FROM meeting_ballots b LEFT JOIN meeting_esheets e ON e.ballot_id = b.id
+		WHERE b.meeting_id = ? ORDER BY b.id`, meetingID, func(s scanner) error {
 		var (
 			b        = domain.MeetingBallot{MeetingID: meetingID, Answers: map[int64]string{}}
 			by, aBy  sql.NullInt64
@@ -111,7 +112,7 @@ func (r Meetings) Ballots(ctx context.Context, meetingID int64) ([]domain.Meetin
 			annulled sql.NullString
 		)
 		if err := s.Scan(&b.ID, &b.Way, &b.SignedOn, &b.Signer, &b.Document, &b.Invalid, &b.Note, &by, &created, &aBy, &annulled,
-			&b.AnnulReason); err != nil {
+			&b.AnnulReason, &b.SignDocID); err != nil {
 			return err
 		}
 		b.CreatedBy, b.CreatedAt, b.AnnulledBy, b.AnnulledAt = intPtr(by), parseTime(created), intPtr(aBy), parseTimePtr(annulled)

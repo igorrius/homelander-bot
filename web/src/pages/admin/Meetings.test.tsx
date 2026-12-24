@@ -9,11 +9,11 @@ import { renderApp } from '../../test/render'
 
 const on = feedModule({ code: 'meetings', nameKey: 'modules.meetings.name', descriptionKey: 'modules.meetings.description', defaultEnabled: false })
 const draft: Meeting = {
-  id: 7, title: 'Збори 2026', state: 'draft', heldOn: '2026-12-12', surveyFrom: '2026-12-13', surveyTo: '2027-01-20', questionCount: 1,
+  id: 7, title: 'Збори 2026', state: 'draft', heldOn: '2026-12-12', surveyFrom: '2026-12-13', surveyTo: '2027-01-20', questionCount: 1, trial: false,
   startedAt: null, cancelledAt: null, closedAt: null, updatedAt: '2026-12-10T10:00:00Z', organisation: 'ОСББ', heldAt: '18:00', place: '', intro: '', surveyor: '',
-  cancelReason: '', rev: 3, ready: false,
+  cancelReason: '', rev: 3, ready: false, tell: 0,
   settings: { answers: { for: 'За', against: 'Проти', abstain: '' }, sheet: 'each', revote: false, results: 'residents', turnout: 'residents',
-    houseIds: [], types: ['apartment'], fieldIds: [] },
+    houseIds: [], types: ['apartment'], fieldIds: [], trial: false, tell: 'voters', labelIds: [] },
   questions: [{ id: 5, title: 'Кошторис', resolution: '', counting: 'area', majority: 50, onSheet: true, withdrawn: false, files: [] }],
   roll: { premises: 10, area: 50000, votes: 1, owners: 1, weight: 5000, confirmed: 1, pending: 0 },
   issues: [{ code: 'no_resolution', blocks: true, question: 1, count: 0, names: [] }],
@@ -64,8 +64,9 @@ describe('A running voting', () => {
       { questionId: 5, number: 1, base: 'area', majority: 50, for: 24999, against: 0, abstain: 0, total: 50000, missing: 2, verdict: 'waiting' },
       { questionId: 6, number: 2, base: 'area', majority: 50, for: 30000, against: 0, abstain: 0, total: 50000, missing: 0, verdict: 'accepted' },
     ],
-    turnout: { premises: 10, full: 6, part: 0, area: 50000, voted: 30000, owners: 6, sheets: 6, atMeeting: 0, noScan: 0, invalid: 0, annulled: 0 },
+    turnout: { premises: 10, full: 6, part: 0, area: 50000, voted: 30000, owners: 6, sheets: 6, atMeeting: 0, electronic: 2, checking: 1, noScan: 0, invalid: 0, annulled: 0 },
     ownersTotal: 0, ownersKnown: false, needOwners: false,
+    reminders: { people: 3, invitedAt: '2026-12-13T10:00:00Z', remindedAt: null },
   }
   const voter = { ownershipId: 9, ownerId: 3, name: 'Олена Тест', rep: '', share: '1/1', weight: 5000, voted: '', ballotId: 0, sheetDone: false }
   const votes = {
@@ -100,5 +101,41 @@ describe('A running voting', () => {
       way: 'sheet', signedOn: '2026-12-14', shares: [{ ownershipId: 9 }], invalid: '', replace: false,
       answers: [{ questionId: 5, answer: 'for' }, { questionId: 6, answer: 'against' }],
     }))
+  }, 20000)
+
+  it('reminds the people who have not voted and says why it can not', async () => {
+    let first = true
+    const { calls } = mockApi({ ...votes, 'POST /admin/meetings/7/remind': () => {
+      const r = first ? { status: 200, body: { people: 3 } } : { status: 422, body: { error: { code: 'validation', fields: { remind: 'too_often' } } } }
+      first = false
+      return r
+    } })
+    const { user } = renderApp('/admin/meetings/7')
+    const card = await screen.findByTestId('reminders')
+    expect(card).toHaveTextContent('3')
+    for (let i = 1; i <= 2; i++) {
+      await user.click(screen.getByTestId('remind'))
+      const dialog = await screen.findByRole('dialog')
+      await user.click(within(dialog).getByRole('button', { name: uk.common.confirm }))
+      await waitFor(() => expect(callsTo(calls, 'POST /admin/meetings/7/remind')).toHaveLength(i))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+    expect(await within(card).findByText(uk.meetings.remind.error.too_often)).toBeInTheDocument()
+  }, 20000)
+
+  it('opens a sheet signed in the cabinet instead of asking for a scan', async () => {
+    const ballot = { id: 4, way: 'sheet', electronic: true, signedOn: '2026-12-14', signer: '', document: '', weight: 5000, answers: [{ questionId: 5, answer: 'for' }],
+      shares: [{ premiseId: 2, house: '', number: '17', type: 'apartment', area: 5000, ownershipId: 9, owner: 'Олена Тест', share: '1', weight: 5000 }],
+      invalid: '', note: '', files: [], createdAt: '2026-12-14T10:00:00Z', annulledAt: null, annulReason: '' }
+    mockApi({ ...votes, 'GET /admin/meetings/7/ballots': { body: { items: [ballot], total: 1 } } })
+    const { user } = renderApp('/admin/meetings/7')
+    await user.click(await screen.findByRole('tab', { name: new RegExp(uk.meetings.tabs.ballots) }))
+    const row = await screen.findByTestId('ballot-4')
+    expect(row).toHaveTextContent(uk.meetings.ballot.way.electronic)
+    expect(row).toHaveTextContent(uk.meetings.ballot.status.counted)
+    await user.click(row)
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(uk.meetings.ballot.copy).closest('a')).toHaveAttribute('href', expect.stringContaining('/admin/meetings/7/ballots/4/copy'))
+    expect(within(dialog).queryByText(uk.meetings.ballot.scan)).not.toBeInTheDocument()
   }, 20000)
 })

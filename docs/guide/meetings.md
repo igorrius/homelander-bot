@@ -6,8 +6,8 @@ It is off by default; turn it on in **Modules and integrations → Modules**. It
 module: only confirmed ownership gives a vote.
 
 ::: info Being built
-This version prepares a meeting, prints its sheets and counts the votes given on paper and at the meeting. Voting with a
-signature in the cabinet, reports in chats and the minutes come in the next versions.
+This version prepares a meeting, prints its sheets and counts the votes given in the cabinet, on paper and at the
+meeting. Reports in chats and the minutes come in the next versions.
 :::
 
 The **General meetings** permission (`meetings.manage`, in **Community work**) lets a person do all of this. It is
@@ -41,8 +41,27 @@ mark such as `${name}` left in a text. Each line leads to the place where it is 
 - **Ownership record fields on the sheet**: for example the number of the ownership record, from
   [your own fields](property.md).
 - **If an owner has several premises**: a sheet for each, or one for all of them.
-- **While people vote**: whether a person may change their vote by signing a new sheet, and who will see interim results
-  and which premises voted. Residents see them once voting in the cabinet arrives; until then only the admin panel does.
+- **While people vote**: whether a person may change their vote by signing a new sheet, and whether residents see the
+  interim results and which premises voted. Once the voting is closed, every resident sees both.
+
+- **Whom the bot writes to**: everyone who can vote in the cabinet, only those of them who have the labels you choose, or
+  nobody. It never changes who votes or the area the majority is counted from.
+- **Trial voting**: see below.
+
+## Try it first: a trial voting {#trial}
+
+A trial goes the whole way, from the bot's invitation to a checked signature and the count, without the building noticing.
+Turn on **Trial voting** in the settings and choose [labels](chats.md), for example the one of the administrators' role.
+
+- Only the people of these labels see the voting, get the bot's messages and vote. Chats with the labels get nothing.
+- Everyone votes for an invented apartment, so confirmed ownership isn't needed. The register and real votings are not
+  touched.
+- The sheet, the bot's messages and every page say that it is a trial. The bot writes at once, also at night, and
+  **Remind** works as often as you like.
+- The signature is checked for real, so a tester needs their own key or Diia.
+
+When all is well, create a new meeting as a copy of the trial: the copy is an ordinary draft, with the texts and questions
+in place. Check **Whom the bot writes to** before you start it.
 
 ## The sheet {#sheet}
 
@@ -67,8 +86,43 @@ Premises without a confirmed owner still count towards the total area, and their
 ## Start and cancel {#start}
 
 **Start the voting** fixes the agenda, the settings and the list of owners, so that all sheets are the same. Later
-changes in the ownership register no longer affect this voting. A voting with a mistake can be cancelled with a reason
+changes in the ownership register no longer affect this voting. Before you confirm, the window says how many people the
+bot will write to. A voting with a mistake can be cancelled with a reason
 and copied into a new draft.
+
+## Voting in the cabinet {#cabinet}
+
+Owners with confirmed ownership, and representatives with a power of attorney in force, vote in **Meetings** of their
+cabinet. The [Signatures](signatures.md) module must be on; without it people can only read the questions and vote on
+paper. For each sheet a person:
+
+1. Answers every question. The draft decisions and the attached files are right there.
+2. Looks through the finished voting sheet, a PDF with their data and answers. Until it is signed, the answers can be
+   changed.
+3. Signs it with a qualified signature: a key file, right in the browser, or Diia.Signature or another service, by
+   uploading the signed file.
+
+The vote counts by itself as soon as the signature is checked. At a person's first signature someone with **Manage
+documents for signature** confirms once that the certificate is theirs; they see the names, not the answers, unless they
+also have `meetings.votes`.
+
+Those who prefer paper download **Sheet to print**: it has their data, and the answers are written by hand. Such a sheet
+goes to the board, which [enters it](#votes).
+
+- A share votes once. If the board has entered a paper sheet, the cabinet says that the premise has voted, and the other
+  way round.
+- Where the settings let people change their vote, they answer and sign a new sheet; the earlier one is annulled only
+  after that and stays in the history.
+- A representative sees that the owner voted, but not how.
+- If a signature is checked only after the voting was closed, the vote is not counted, and the person is told. It is
+  counted if the voting is reopened. Closing warns about signatures still being checked.
+
+### Invitations and reminders {#reminders}
+
+Unless the [settings](#settings) narrow it, the bot writes to everyone who can vote in the cabinet: an invitation when
+the survey begins and, if the survey lasts at least a week, a reminder two days before its last day to those who have
+not voted. It writes between 9:00 and 20:00.
+**Results → Remind** sends a reminder at once, at most once a day.
 
 ## Enter votes {#votes}
 
@@ -85,7 +139,10 @@ the date for the rest of the pile.
 A sheet with a missing answer, other words or no signature is not a vote. Tick **The sheet is invalid** and choose why:
 it is kept but not counted, and the owner may give a new one.
 
-One share votes on a question once, whether on paper or at the meeting, and the shares of a premise never add up to more
+Votes from the cabinet appear in the same list as **Signed in the cabinet**: open one to download the sheet with
+signature stamps, or the sheet with its signature file.
+
+One share votes on a question once, in the cabinet, on paper or at the meeting, and the shares of a premise never add up to more
 than the whole. Where the settings let people change their vote, a new sheet annuls the earlier one. A vote entered by
 mistake is annulled with a reason and entered again. Nothing is deleted: annulled votes stay in the list.
 
@@ -111,5 +168,5 @@ or annulled. If a sheet was forgotten, **Reopen the voting** brings entering bac
 
 An agent with the `pages` scope can prepare a meeting with the [`meeting_*` tools](../mcp.md) and look at its sheet.
 Starting, closing, cancelling and deleting are proposals an administrator approves. The totals and the turnout can be read
-with the `read` scope. Owners' names, filled-in sheets, how people voted and entering sheets, for example from their
+with the `read` scope, and `meeting_remind` (`pages`) reminds those who have not voted. Owners' names, filled-in sheets, how people voted and entering sheets, for example from their
 scans, need the `personal` scope.

@@ -19,7 +19,7 @@ const sha256 = async (s: string) => Array.from(new Uint8Array(await crypto.subtl
 
 const doc = async (): Promise<MySignDoc> => {
   const sha = await sha256(JSON.stringify(pdf))
-  return { id: 5, title: 'Протокол № 3', note: '', state: 'open', sha256: sha, createdAt: '2026-12-24T09:00:00Z', completedAt: null,
+  return { id: 5, title: 'Протокол № 3', note: '', source: '', state: 'open', sha256: sha, createdAt: '2026-12-24T09:00:00Z', completedAt: null,
     cancelledAt: null, signers: 2, signed: 0, confirm: 0, signatures: [],
     file: { id: 8, kind: 'document', fileName: 'protocol.pdf', size: 5, sha256: sha, uploadedAt: '2026-12-24T09:00:00Z' } }
 }

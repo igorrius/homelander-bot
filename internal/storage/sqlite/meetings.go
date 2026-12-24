@@ -15,7 +15,7 @@ var _ domain.MeetingRepo = Meetings{}
 
 const meetingCols = `id, title, organisation, held_on, held_at, place, survey_from, survey_to, intro, surveyor, state, settings, rev,
 	total_area, premises, created_by, created_at, updated_at, started_by, started_at, cancelled_by, cancelled_at, cancel_reason,
-	closed_by, closed_at, owners_total`
+	closed_by, closed_at, owners_total, invited_at, reminded_at`
 
 func scanMeeting(s scanner) (domain.Meeting, error) {
 	var (
@@ -25,18 +25,21 @@ func scanMeeting(s scanner) (domain.Meeting, error) {
 		startedBy, cBy, closedBy   sql.NullInt64
 		owners                     sql.NullInt64
 		started, cancelled, closed sql.NullString
+		invited, reminded          sql.NullString
 	)
 	if err := s.Scan(&m.ID, &m.Title, &m.Organisation, &m.HeldOn, &m.HeldAt, &m.Place, &m.SurveyFrom, &m.SurveyTo, &m.Intro,
 		&m.Surveyor, &m.State, &settings, &m.Rev, &area, &premises, &by, &created, &updated, &startedBy, &started, &cBy, &cancelled,
-		&m.CancelReason, &closedBy, &closed, &owners); err != nil {
+		&m.CancelReason, &closedBy, &closed, &owners, &invited, &reminded); err != nil {
 		return m, mapErr(err)
 	}
+	m.Settings.Tell = domain.TellVoters // settings saved before the choice existed
 	if err := json.Unmarshal([]byte(settings), &m.Settings); err != nil {
 		return m, err
 	}
 	m.TotalArea, m.VotingPremises, m.CreatedBy, m.StartedBy, m.CancelledBy = intPtr(area), intPtr(premises), intPtr(by), intPtr(startedBy), intPtr(cBy)
 	m.CreatedAt, m.UpdatedAt = parseTime(created), parseTime(updated)
 	m.StartedAt, m.CancelledAt, m.ClosedAt = parseTimePtr(started), parseTimePtr(cancelled), parseTimePtr(closed)
+	m.InvitedAt, m.RemindedAt = parseTimePtr(invited), parseTimePtr(reminded)
 	m.ClosedBy, m.OwnersTotal = intPtr(closedBy), intPtr(owners)
 	if m.State == domain.MeetingOpen && m.ClosedAt != nil {
 		m.State = domain.MeetingClosed

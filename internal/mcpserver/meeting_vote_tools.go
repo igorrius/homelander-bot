@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"strconv"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -18,7 +19,25 @@ type meetingResultsOut struct {
 	Questions   []meetingQuestionResult `json:"questions"`
 	Turnout     domain.MeetingTurnout   `json:"turnout" jsonschema:"areas in hundredths of m²; full and part: premises whose whole area, or only a part of it, voted"`
 	OwnersTotal int64                   `json:"owners_total" jsonschema:"how many co-owners there are; 0: not known"`
+	Reminders   meetingReminders        `json:"reminders"`
 	NeedOwners  bool                    `json:"need_owners" jsonschema:"a question is measured against owners_total: set it with meeting_owners_total when it is 0"`
+}
+
+type meetingReminders struct {
+	People     int    `json:"people" jsonschema:"how many may vote in the cabinet and have not"`
+	InvitedAt  string `json:"invited_at" jsonschema:"when the bot invited the voters; empty: not yet"`
+	RemindedAt string `json:"reminded_at"`
+}
+
+type meetingRemindOut struct {
+	People int `json:"people" jsonschema:"to how many the bot writes"`
+}
+
+func timeText(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
 }
 
 type meetingQuestionResult struct {
@@ -77,7 +96,7 @@ type meetingFindOut struct {
 type meetingBallotsIn struct {
 	ID     int64  `json:"id"`
 	Query  string `json:"query,omitempty" jsonschema:"the start of a premise number or a part of a name"`
-	State  string `json:"state,omitempty" jsonschema:"counted, no_scan (a counted sheet without a scan), invalid or annulled; empty: all"`
+	State  string `json:"state,omitempty" jsonschema:"counted, no_scan (a counted paper sheet without a scan), electronic (signed in the cabinet), invalid or annulled; empty: all"`
 	Offset int    `json:"offset,omitempty"`
 }
 
@@ -92,6 +111,7 @@ type meetingBallotShare struct {
 type meetingBallotOut struct {
 	ID          int64                `json:"id"`
 	Way         string               `json:"way"`
+	Electronic  bool                 `json:"electronic" jsonschema:"signed in the cabinet with an e-signature, not on paper"`
 	SignedOn    string               `json:"signed_on"`
 	Signer      string               `json:"signer"`
 	Document    string               `json:"document"`
@@ -157,7 +177,7 @@ func fileRefs(ids []int64) []domain.StoredFile {
 }
 
 func ballotOut(b domain.MeetingBallot, numbers map[int64]int) meetingBallotOut {
-	out := meetingBallotOut{ID: b.ID, Way: b.Way, SignedOn: b.SignedOn, Signer: b.Signer, Document: b.Document, Shares: []meetingBallotShare{},
+	out := meetingBallotOut{ID: b.ID, Way: b.Way, Electronic: b.SignDocID != 0, SignedOn: b.SignedOn, Signer: b.Signer, Document: b.Document, Shares: []meetingBallotShare{},
 		Weight: b.Weight(), Answers: map[string]string{}, Invalid: b.Invalid, Note: b.Note, Scans: len(b.Files), Annulled: b.AnnulledAt != nil,
 		AnnulReason: b.AnnulReason}
 	for _, s := range b.Shares {
@@ -213,7 +233,11 @@ func (t tools) addMeetingVotes(s *mcp.Server) {
 			if err != nil {
 				return meetingResultsOut{}, err
 			}
-			out := meetingResultsOut{State: v.State, Questions: []meetingQuestionResult{}, Turnout: r.Turnout, OwnersTotal: r.OwnersTotal, NeedOwners: r.NeedOwners}
+			rem, err := d.Reminders(ctx, in.ID)
+			if err != nil {
+				return meetingResultsOut{}, err
+			}
+			out := meetingResultsOut{State: v.State, Reminders: meetingReminders{rem.People, timeText(rem.InvitedAt), timeText(rem.RemindedAt)}, Questions: []meetingQuestionResult{}, Turnout: r.Turnout, OwnersTotal: r.OwnersTotal, NeedOwners: r.NeedOwners}
 			for _, q := range r.Questions {
 				out.Questions = append(out.Questions, meetingQuestionResult{Title: v.Questions[q.Number-1].Title, QuestionResult: q})
 			}
@@ -237,6 +261,13 @@ func (t tools) addMeetingVotes(s *mcp.Server) {
 		handler(t, func(ctx context.Context, a domain.Actor, in meetingOwnersIn) (meetingDoneOut, error) {
 			_, err := d.SetOwnersTotal(ctx, in.ID, in.Owners, a)
 			return meetingDoneOut{err == nil}, err
+		}))
+	mcp.AddTool(s, &mcp.Tool{Name: "meeting_remind", Description: "Have the bot remind, in private, the people who may vote in the " +
+		"cabinet and have not. Only when the admin asks; once a day at most. The bot also invites them itself when the survey begins " +
+		"and reminds them two days before its last day."},
+		handler(t, func(ctx context.Context, a domain.Actor, in meetingIDIn) (meetingRemindOut, error) {
+			n, err := d.Remind(ctx, in.ID, a)
+			return meetingRemindOut{n}, err
 		}))
 	mcp.AddTool(s, &mcp.Tool{Name: "meeting_close", Description: "Ask an admin to close a voting: a proposal. The count is then " +
 		"final and no vote can be entered."},

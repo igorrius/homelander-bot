@@ -108,3 +108,43 @@ func TestVotingSheet(t *testing.T) {
 		}
 	}
 }
+
+// A sheet answered in the cabinet prints the answers and has nothing left to write by hand.
+func TestVotingSheetElectronic(t *testing.T) {
+	r := renderer(t)
+	ctx := context.Background()
+	v := filled(votingSheet())
+	v.Voter.RepName = ""
+	v.Given = map[int]string{}
+	for _, q := range v.Questions {
+		if !q.Withdrawn {
+			v.Given[q.Number] = "Не підтримую"
+		}
+	}
+	pages, err := r.SheetTexts(ctx, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := ""
+	for _, p := range pages {
+		all += strings.Join(p, "\n") + "\n"
+	}
+	if n := strings.Count(all, "підтримую"); n != 9 {
+		t.Errorf("%d answers printed, want 9", n)
+	}
+	for _, no := range []string{"____", "від руки", "Представник"} {
+		if strings.Contains(all, no) {
+			t.Errorf("the electronic sheet has %q", no)
+		}
+	}
+	if !strings.Contains(all, "Відповіді надано: 24.12.2026") || !strings.Contains(all, "одним електронним підписом") {
+		t.Error("the electronic sheet does not say how it was made")
+	}
+	if dir := os.Getenv("SHEET_OUT"); dir != "" {
+		b, err := r.SheetPDF(ctx, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = os.WriteFile(filepath.Join(dir, "electronic.pdf"), b, 0o600)
+	}
+}

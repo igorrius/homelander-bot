@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import { ConsentReminderCard } from '../pages/cabinet/ConsentReminderCard'
 import { FeedCard } from '../pages/cabinet/FeedCard'
 import { InstallCard } from '../pages/cabinet/InstallCard'
+import { MeetingsHomeCard } from '../pages/cabinet/meetings/MeetingsHomeCard'
 import { ModuleActionsCard } from '../pages/cabinet/ModuleActionsCard'
 import { ModulePagesCard } from '../pages/cabinet/ModulePagesCard'
 import { MyHomeCard } from '../pages/cabinet/MyHomeCard'
@@ -34,6 +35,7 @@ export const cabinetHomeCards: readonly HomeCard[] = [
   // Cards of modules' own pages (a page with card: true), for whoever its permission lets open it.
   { key: 'modulePages', Component: ModulePagesCard },
   { key: 'feed', Component: FeedCard, module: 'feed' },
+  { key: 'meetings', Component: MeetingsHomeCard, module: 'meetings', needs: 'resident' },
   { key: 'polls', Component: PollsHomeCard, module: 'polls', needs: 'resident' },
   { key: 'penalties', Component: PenaltiesCard, module: 'penalties', needs: 'resident' },
   { key: 'pages', Component: SimplePagesCard, module: 'pages' },

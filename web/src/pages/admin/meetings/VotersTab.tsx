@@ -29,12 +29,12 @@ export function VotersTab({ m }: { m: Meeting }) {
   )
   return (
     <Stack>
-      <Text size="sm" c="dimmed">{t(m.state === 'draft' ? 'meetings.voters.live' : 'meetings.voters.frozen')}</Text>
+      <Text size="sm" c="dimmed">{t(m.trial ? 'meetings.trial.voters' : m.state === 'draft' ? 'meetings.voters.live' : 'meetings.voters.frozen')}</Text>
       <TextInput value={q} onChange={(e) => { setQ(e.currentTarget.value); setPage(1) }} leftSection={<IconSearch size={16} />} maw={360}
         placeholder={t('meetings.voters.search')} aria-label={t('meetings.voters.search')} />
       {list.isPending && <Loader />}
       {list.isError && <Alert color="red">{errorText(t, list.error)}</Alert>}
-      {list.data && items.length === 0 && <Card withBorder><Text size="sm" c="dimmed">{t(search ? 'meetings.voters.notFound' : 'meetings.voters.none')}</Text></Card>}
+      {list.data && items.length === 0 && <Card withBorder><Text size="sm" c="dimmed">{t(search ? 'meetings.voters.notFound' : m.trial ? 'meetings.issue.trial_nobody' : 'meetings.voters.none')}</Text></Card>}
       {items.length > 0 && (
         <Card withBorder p={0} hiddenFrom="sm">
           <Stack gap={0}>
@@ -42,7 +42,7 @@ export function VotersTab({ m }: { m: Meeting }) {
               <Group key={v.ownershipId} justify="space-between" wrap="nowrap" px="md" py="sm"
                 style={i > 0 ? { borderTop: '1px solid var(--mantine-color-default-border)' } : undefined}>
                 <Stack gap={2} style={{ minWidth: 0 }}>
-                  <PageLink to={`/admin/premises/${v.premiseId}`} size="sm">{place(v)}</PageLink>
+                  {m.trial ? <Text size="sm">{place(v)}</Text> : <PageLink to={`/admin/premises/${v.premiseId}`} size="sm">{place(v)}</PageLink>}
                   <Text size="sm">{v.owner}</Text>
                   {v.rep && <Text size="xs" c="dimmed">{t('meetings.voters.rep', { name: v.rep })}</Text>}
                 </Stack>
@@ -76,7 +76,7 @@ export function VotersTab({ m }: { m: Meeting }) {
                 {items.map((v) => (
                   <Table.Tr key={v.ownershipId}>
                     <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                      <PageLink to={`/admin/premises/${v.premiseId}`} size="sm">{place(v)}</PageLink>
+                      {m.trial ? <Text size="sm">{place(v)}</Text> : <PageLink to={`/admin/premises/${v.premiseId}`} size="sm">{place(v)}</PageLink>}
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm">{v.owner}</Text>

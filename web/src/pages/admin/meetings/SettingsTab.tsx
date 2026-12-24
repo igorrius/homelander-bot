@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useHouses } from '../../../api/admin'
 import { useOwnershipFields } from '../../../api/fields'
 import type { MeetingSettings } from '../../../api/meetings'
+import { LabelMultiSelect } from '../../../components/LabelPicker'
 import { premiseTypes } from '../../../api/types'
 import { useLocalized } from '../../../lib/localized'
 
@@ -29,6 +30,25 @@ export function SettingsTab({ value: s, onChange, errors, readOnly }: { value: M
   )
   return (
     <Stack>
+      <Card withBorder data-testid="meeting-people">
+        <Stack>
+          <Title order={3} size="h5">{t('meetings.trial.title')}</Title>
+          <Switch label={t('meetings.trial.on')} description={t('meetings.trial.hint')} checked={s.trial} disabled={readOnly} data-testid="meeting-trial"
+            onChange={(e) => set({ trial: e.currentTarget.checked })} />
+          {!s.trial && (
+            <Radio.Group label={t('meetings.tell.title')} description={t('meetings.tell.hint')} value={s.tell} error={errors['settings.tell']}
+              onChange={(v) => set({ tell: v as MeetingSettings['tell'] })}>
+              <Stack gap="xs" mt="xs">
+                {(['voters', 'labels', 'nobody'] as const).map((v) => <Radio key={v} value={v} label={t(`meetings.tell.${v}`)} disabled={readOnly} />)}
+              </Stack>
+            </Radio.Group>
+          )}
+          {(s.trial || s.tell === 'labels') && (
+            <LabelMultiSelect label={t(s.trial ? 'meetings.trial.labels' : 'meetings.tell.pick')} description={t('meetings.trial.labelsHint')} value={s.labelIds}
+              onChange={(labelIds) => set({ labelIds })} error={errors['settings.labelIds']} disabled={readOnly} />
+          )}
+        </Stack>
+      </Card>
       <Card withBorder>
         <Stack>
           <Title order={3} size="h5">{t('meetings.settings.answers')}</Title>
@@ -50,13 +70,13 @@ export function SettingsTab({ value: s, onChange, errors, readOnly }: { value: M
       <Card withBorder>
         <Stack>
           <Title order={3} size="h5">{t('meetings.settings.who')}</Title>
-          <Checkbox.Group label={t('meetings.settings.types')} description={t('meetings.settings.typesHint')} value={s.types} error={errors['settings.types']}
+          {!s.trial && <Checkbox.Group label={t('meetings.settings.types')} description={t('meetings.settings.typesHint')} value={s.types} error={errors['settings.types']}
             onChange={(v) => set({ types: premiseTypes.filter((x) => v.includes(x)) })}>
             <SimpleGrid cols={{ base: 2, sm: 5 }} spacing="sm" mt="xs">
               {premiseTypes.map((x) => <Checkbox key={x} value={x} label={t(`premise.types.${x}`)} disabled={readOnly} />)}
             </SimpleGrid>
-          </Checkbox.Group>
-          {houses.length > 1 && (
+          </Checkbox.Group>}
+          {!s.trial && houses.length > 1 && (
             <MultiSelect label={t('meetings.settings.houses')} placeholder={s.houseIds.length === 0 ? t('meetings.settings.allHouses') : undefined} disabled={readOnly}
               data={houses.map((h) => ({ value: String(h.id), label: h.name }))} value={s.houseIds.map(String)} clearable error={errors['settings.houseIds']}
               onChange={(v) => set({ houseIds: v.map(Number) })} />

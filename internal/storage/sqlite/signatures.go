@@ -15,7 +15,7 @@ var _ domain.SignRepo = Signatures{}
 
 // ---- documents ----
 
-const signDocCols = `d.id, d.title, d.note, d.state, d.sha256, d.created_by, d.created_at, d.completed_at, d.cancelled_at, d.cancelled_by`
+const signDocCols = `d.id, d.title, d.note, d.state, d.sha256, d.created_by, d.created_at, d.completed_at, d.cancelled_at, d.cancelled_by, d.source`
 
 func scanSignDoc(s scanner, extra ...any) (domain.SignDocument, error) {
 	var (
@@ -25,7 +25,7 @@ func scanSignDoc(s scanner, extra ...any) (domain.SignDocument, error) {
 		by, cancelledBy      sql.NullInt64
 	)
 	err := s.Scan(append([]any{&d.ID, &d.Title, &d.Note, &d.State, &d.SHA256, &by, &created, &completed, &cancelled,
-		&cancelledBy}, extra...)...)
+		&cancelledBy, &d.Source}, extra...)...)
 	if err != nil {
 		return d, mapErr(err)
 	}
@@ -36,8 +36,8 @@ func scanSignDoc(s scanner, extra ...any) (domain.SignDocument, error) {
 
 // CreateDocument inserts a document.
 func (r Signatures) CreateDocument(ctx context.Context, d *domain.SignDocument) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO sign_documents (title, note, state, sha256, created_by, created_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, d.Title, d.Note, d.State, d.SHA256, nullInt(d.CreatedBy), fmtTime(d.CreatedAt))
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO sign_documents (title, note, state, sha256, created_by, created_at, source)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, d.Title, d.Note, d.State, d.SHA256, nullInt(d.CreatedBy), fmtTime(d.CreatedAt), d.Source)
 	if err != nil {
 		return mapErr(err)
 	}

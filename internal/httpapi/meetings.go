@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"mime"
 	"net/http"
 	"strconv"
 	"time"
@@ -64,6 +63,7 @@ type meetingRowDTO struct {
 	SurveyFrom   string     `json:"surveyFrom"`
 	SurveyTo     string     `json:"surveyTo"`
 	QuestionsNum int        `json:"questionCount"`
+	Trial        bool       `json:"trial"`
 	StartedAt    *time.Time `json:"startedAt"`
 	CancelledAt  *time.Time `json:"cancelledAt"`
 	ClosedAt     *time.Time `json:"closedAt"`
@@ -94,11 +94,12 @@ type meetingDTO struct {
 	Roll         meetingRollDTO         `json:"roll"`
 	Issues       []domain.MeetingIssue  `json:"issues"`
 	Ready        bool                   `json:"ready"`
+	Tell         int                    `json:"tell"`
 }
 
 func toMeetingRow(m domain.Meeting) meetingRowDTO {
 	return meetingRowDTO{ID: m.ID, Title: m.Title, State: m.State, HeldOn: m.HeldOn, SurveyFrom: m.SurveyFrom, SurveyTo: m.SurveyTo,
-		QuestionsNum: len(m.Questions), StartedAt: m.StartedAt, CancelledAt: m.CancelledAt, ClosedAt: m.ClosedAt, UpdatedAt: m.UpdatedAt}
+		QuestionsNum: len(m.Questions), Trial: m.Settings.Trial, StartedAt: m.StartedAt, CancelledAt: m.CancelledAt, ClosedAt: m.ClosedAt, UpdatedAt: m.UpdatedAt}
 }
 
 func (h handlerCtx) meetingFile(r *http.Request, f domain.StoredFile) meetingFileDTO {
@@ -113,20 +114,26 @@ func (h handlerCtx) writeMeeting(w http.ResponseWriter, r *http.Request, status 
 	x := v.Roll
 	out := meetingDTO{meetingRowDTO: toMeetingRow(v.Meeting), Organisation: v.Organisation, HeldAt: v.HeldAt, Place: v.Place,
 		Intro: v.Intro, Surveyor: v.Surveyor, CancelReason: v.CancelReason, Settings: v.Settings, Rev: v.Rev,
-		Questions: []meetingQuestionDTO{}, Issues: v.Issues, Ready: v.Ready(),
+		Questions: h.meetingQuestions(r, v.Questions), Issues: v.Issues, Ready: v.Ready(), Tell: v.Tell,
 		Roll: meetingRollDTO{Premises: x.Premises, Area: x.Area, Votes: x.Votes, Owners: x.Owners, Weight: x.Weight,
 			Confirmed: x.Confirmed, Pending: x.Pending}}
 	s := &out.Settings
 	s.HouseIDs, s.FieldIDs, s.Types = noNil(s.HouseIDs), noNil(s.FieldIDs), noNil(s.Types)
-	for _, q := range v.Questions {
+	s.LabelIDs = noNil(s.LabelIDs)
+	WriteJSON(w, status, out)
+}
+
+func (h handlerCtx) meetingQuestions(r *http.Request, qs []domain.MeetingQuestion) []meetingQuestionDTO {
+	out := []meetingQuestionDTO{}
+	for _, q := range qs {
 		d := meetingQuestionDTO{ID: q.ID, Title: q.Title, Resolution: q.Resolution, Counting: q.Counting, Majority: q.Majority,
 			OnSheet: q.OnSheet, Withdrawn: q.Withdrawn, Files: []meetingFileDTO{}}
 		for _, f := range q.Files {
 			d.Files = append(d.Files, h.meetingFile(r, f))
 		}
-		out.Questions = append(out.Questions, d)
+		out = append(out, d)
 	}
-	WriteJSON(w, status, out)
+	return out
 }
 
 // noNil keeps an empty list a list in JSON.
@@ -374,19 +381,7 @@ func (h handlerCtx) meetingSheet(w http.ResponseWriter, r *http.Request) {
 	if own != 0 {
 		name = fmt.Sprintf("voting-sheet-%d-%d.pdf", id, own)
 	}
-	disposition := "inline"
-	if r.URL.Query().Get("download") != "" {
-		disposition = "attachment"
-	}
-	hd := w.Header()
-	hd.Set("Content-Type", "application/pdf")
-	hd.Set("Content-Length", strconv.Itoa(len(b)))
-	hd.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": name}))
-	hd.Set("Cache-Control", "private, no-store")
-	hd.Set("Content-Security-Policy", documentCSP)
-	hd.Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(b) //nolint:gosec // G705: a PDF this server drew, sent as application/pdf with nosniff
+	writeSheet(w, r, name, b)
 }
 
 // meetingSheetPreview is the sheet's pages as PNG data URLs; ?sample=1 fills them in for an invented owner.

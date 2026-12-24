@@ -61,7 +61,7 @@ func MeetingProposalKinds(s *MeetingService, tr *i18n.Bundle) map[string]Proposa
 				}
 				summary := name + " " + v.Title
 				if tr != nil {
-					summary = tr.T(lang, "proposal.summary."+text, map[string]any{"title": v.Title}, nil)
+					summary = tr.T(lang, "proposal.summary."+text, map[string]any{"title": s.shownTitle(v.Meeting, lang), "tell": v.Tell}, nil)
 				}
 				return MeetingProposalPreview{ID: v.ID, Title: v.Title, State: v.State, HeldOn: v.HeldOn, Questions: len(v.Questions),
 					Premises: v.Roll.Premises, Votes: v.Roll.Votes, Reason: in.Reason, Issues: v.Issues}, summary, nil

@@ -313,6 +313,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `meeting_start`, `meeting_close`, `meeting_cancel`, `meeting_delete` | почати, завершити або скасувати голосування, видалити чернетку: завжди [пропозиція](#proposals); потрібен `pages` |
 | `meeting_voters`, `meeting_voter_sheet` | хто голосує, з частками й вагою голосу, і заповнений листок одного власника; потрібен `personal` |
 | `meeting_results`, `meeting_turnout` | підсумки голосування і які приміщення взяли участь (але не як голосували) |
+| `meeting_remind` | бот нагадує тим, хто може проголосувати в кабінеті, але ще не голосував, не частіше ніж раз на добу; потрібен `pages` |
 | `meeting_owners_total` | вказати кількість співвласників для питань «один власник, один голос»; потрібен `pages` |
 | `meeting_find_voters`, `meeting_ballots` | чий це листок і які голоси внесено; потрібен `personal` |
 | `meeting_scan_upload`, `meeting_ballot_add`, `meeting_ballot_scans`, `meeting_ballot_annul` | внести паперовий листок зі сканом або анулювати помилковий голос; потрібен `personal` |

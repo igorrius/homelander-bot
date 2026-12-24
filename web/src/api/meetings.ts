@@ -15,6 +15,8 @@ export interface MeetingRow {
   surveyFrom: string
   surveyTo: string
   questionCount: number
+  /** A rehearsal: only the people of its labels take part, for invented apartments. */
+  trial: boolean
   startedAt: string | null
   cancelledAt: string | null
   closedAt: string | null
@@ -46,6 +48,11 @@ export interface MeetingSettings {
   houseIds: number[]
   types: PremiseType[]
   fieldIds: number[]
+  trial: boolean
+  /** Whom the bot invites and reminds; never who may vote. */
+  tell: 'voters' | 'labels' | 'nobody'
+  /** For a trial or tell: labels. */
+  labelIds: number[]
 }
 
 /** What is left to do before the voting starts; blocks: it can't start until this is fixed. question: its number, 0 for none. */
@@ -79,6 +86,8 @@ export interface Meeting extends MeetingRow, MeetingDraft {
   roll: { premises: number; area: number; votes: number; owners: number; weight: number; confirmed: number; pending: number }
   issues: MeetingIssue[]
   ready: boolean
+  /** How many people the bot will invite when a draft starts. */
+  tell: number
 }
 
 export interface MeetingVoter {
@@ -216,6 +225,10 @@ export interface MeetingTurnout {
   owners: number
   sheets: number
   atMeeting: number
+  /** Signed in the cabinet, among the sheets. */
+  electronic: number
+  /** Signed in the cabinet, but the signature is still being checked. */
+  checking: number
   noScan: number
   invalid: number
   annulled: number
@@ -228,6 +241,8 @@ export interface MeetingResults {
   /** The register covers every premise, so the number of owners is known without asking. */
   ownersKnown: boolean
   needOwners: boolean
+  /** Who can vote in the cabinet and has not yet, and when they were last told. */
+  reminders: { people: number; invitedAt: string | null; remindedAt: string | null }
 }
 
 export interface MeetingPremise {
@@ -260,6 +275,8 @@ export type FoundPremise = MeetingPremise & { voters: VoterStatus[]; free: strin
 export interface Ballot {
   id: number
   way: BallotWay
+  /** Signed in the cabinet: the signed sheet is the scan. */
+  electronic: boolean
   signedOn: string
   signer: string
   document: string
@@ -296,10 +313,10 @@ export function useMeetingResults(id: number, enabled: boolean) {
 const paged = (v: Record<string, string>, page: number) =>
   new URLSearchParams({ ...v, limit: String(votersPage), offset: String((page - 1) * votersPage) }).toString()
 
-export function useMeetingTurnout(id: number, q: string, state: string, page: number) {
+export function useMeetingTurnout(id: number, q: string, state: string, page: number, mine: boolean) {
   return useQuery({
-    queryKey: [...votesKey(id), 'turnout', q, state, page], placeholderData: keepPreviousData,
-    queryFn: () => api<{ items: PremiseTurnout[]; total: number }>(`/admin/meetings/${id}/turnout?${paged({ q, state }, page)}`),
+    queryKey: [...(mine ? qkmm.one(id) : votesKey(id)), 'turnout', q, state, page], placeholderData: keepPreviousData,
+    queryFn: () => api<{ items: PremiseTurnout[]; total: number }>(`/${mine ? 'me' : 'admin'}/meetings/${id}/turnout?${paged({ q, state }, page)}`),
   })
 }
 
@@ -345,3 +362,98 @@ function useMeetingAction<V>(id: number, call: (v: V) => Promise<Meeting>) {
 export const useCloseMeeting = (id: number) => useMeetingAction<void>(id, () => api(`/admin/meetings/${id}/close`, json('POST')))
 export const useReopenMeeting = (id: number) => useMeetingAction<void>(id, () => api(`/admin/meetings/${id}/reopen`, json('POST')))
 export const useSetOwners = (id: number) => useMeetingAction<number>(id, (owners) => api(`/admin/meetings/${id}/owners`, json('PUT', { owners })))
+
+/** Reminds everyone who can vote in the cabinet and has not yet, once a day at most. */
+export const useRemindVoters = (id: number) =>
+  useVoteChange(id, () => api<{ people: number }>(`/admin/meetings/${id}/remind`, json('POST')))
+
+/** The signed sheet with stamps, and the sheet with its signature file: opening them is journalled. */
+export const ballotCopyURL = (id: number, ballot: number, lang: string) =>
+  `/api/v1/admin/meetings/${id}/ballots/${ballot}/copy?lang=${encodeURIComponent(lang)}`
+export const ballotBundleURL = (id: number, ballot: number) => `/api/v1/admin/meetings/${id}/ballots/${ballot}/bundle`
+
+// ---- the cabinet ----
+
+export interface GivenAnswer {
+  questionId: number
+  answer: Answer
+}
+
+export type MySheetState = 'unsigned' | 'checking' | 'confirm' | 'counted' | 'refused'
+
+/** One sheet a person votes with: their own parts of the premises, or those of an owner they represent. */
+export interface MyVote {
+  id: number
+  owner: string
+  rep: boolean
+  shares: Ballot['shares']
+  weight: number
+  /** The vote that counts now; answers is null when a representative looks at the owner's own vote. */
+  ballot: { way: BallotWay; electronic: boolean; documentId: number; signedOn: string; answers: GivenAnswer[] | null } | null
+  /** The last sheet made here. */
+  sheet: { documentId: number; state: MySheetState; refused: string; answers: GivenAnswer[]; createdAt: string } | null
+  /** Why a new sheet can't be signed now (cabinet.meetings.no.*); "" when it can. */
+  no: string
+}
+
+export interface MyMeetingRow extends MeetingRow {
+  votes: MyVote[]
+}
+
+export type MyQuestion = MeetingQuestion & {
+  /** The draft decision as the server rendered it. */
+  html: string
+}
+
+export interface MyMeeting extends MyMeetingRow {
+  organisation: string
+  heldAt: string
+  place: string
+  introHtml: string
+  surveyor: string
+  cancelReason: string
+  answers: MeetingSettings['answers']
+  revote: boolean
+  questions: MyQuestion[]
+  /** null: residents don't see the count yet. */
+  results: QuestionResult[] | null
+  turnout: Pick<MeetingTurnout, 'premises' | 'full' | 'part' | 'area' | 'voted'> | null
+  seeTurnout: boolean
+}
+
+export const qkmm = {
+  all: ['me', 'meetings'] as const,
+  one: (id: number) => ['me', 'meetings', id] as const,
+}
+
+/** A signature being checked settles on its own: look again while one is. */
+const settles = (vs: MyVote[] | undefined) => (vs?.some((v) => v.sheet?.state === 'checking' || v.sheet?.state === 'confirm') ? 30_000 : false)
+
+export function useMyMeetings(enabled = true) {
+  return useQuery({ queryKey: qkmm.all, enabled, queryFn: () => api<MyMeetingRow[]>('/me/meetings') })
+}
+
+export function useMyMeeting(id: number) {
+  return useQuery({ queryKey: qkmm.one(id), queryFn: () => api<MyMeeting>(`/me/meetings/${id}`), refetchInterval: (q) => settles(q.state.data?.votes) })
+}
+
+/** Makes the sheet with the person's answers, to look through and sign. */
+export function usePrepareSheet(id: number, vote: number) {
+  const qc = useQueryClient()
+  return useMutation<unknown, ApiError, GivenAnswer[]>({
+    mutationFn: (answers) => api(`/me/meetings/${id}/votes/${vote}/sheet`, json('POST', { answers })),
+    onSettled: () => qc.invalidateQueries({ queryKey: qkmm.all }),
+  })
+}
+
+/** The person's own sheet with their data and no answers, to print and fill in by hand. */
+export const mySheetURL = (id: number, vote: number) => `/api/v1/me/meetings/${id}/votes/${vote}/sheet`
+
+/** This vote waits for the person: nothing counted yet, and nothing stands in the way. */
+export const voteWaits = (v: MyVote) => !v.ballot && v.no === ''
+
+/** Whether people answer this question on the sheet. */
+export const isVoted = (q: MyQuestion) => q.onSheet && !q.withdrawn
+
+/** Paper is still worth offering: the voting runs and nothing counts for these premises yet. */
+export const paperFits = (v: MyVote) => voteWaits(v) || (!v.ballot && v.no === 'signing_off')

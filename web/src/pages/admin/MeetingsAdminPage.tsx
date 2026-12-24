@@ -18,6 +18,12 @@ export function MeetingStateBadge({ state }: { state: MeetingState }) {
   return <Badge color={stateColor[state]} variant="light" style={{ flexShrink: 0 }}>{t(`meetings.state.${state}`)}</Badge>
 }
 
+/** Marks a rehearsal, so nobody takes it for a real voting. */
+export function TrialBadge() {
+  const { t } = useTranslation()
+  return <Badge color="violet" variant="light" tt="none" style={{ flexShrink: 0 }}>{t('meetings.trial.badge')}</Badge>
+}
+
 function CreateForm({ meetings, onDone, onCancel }: { meetings: MeetingRow[]; onDone(id: number): void; onCancel(): void }) {
   const { t } = useTranslation()
   const create = useCreateMeeting()
@@ -69,7 +75,7 @@ export function MeetingsAdminPage() {
                 <Stack key={m.id} gap={4} px="md" py="sm" style={i > 0 ? { borderTop: '1px solid var(--mantine-color-default-border)' } : undefined}>
                   <Group justify="space-between" wrap="nowrap" align="flex-start">
                     <PageLink to={`/admin/meetings/${m.id}`} fw={500}>{m.title}</PageLink>
-                    <MeetingStateBadge state={m.state} />
+                    <Group gap={4} justify="flex-end" style={{ flexShrink: 0 }}>{m.trial && <TrialBadge />}<MeetingStateBadge state={m.state} /></Group>
                   </Group>
                   <Text size="sm" c="dimmed">{t('meetings.col.heldOn')}: {day(m.heldOn)}</Text>
                   <Text size="sm" c="dimmed">{t('meetings.col.survey')}: {m.surveyFrom && m.surveyTo ? `${day(m.surveyFrom)} – ${day(m.surveyTo)}` : '—'}</Text>
@@ -95,7 +101,7 @@ export function MeetingsAdminPage() {
                   {meetings.data.map((m) => (
                     <Table.Tr key={m.id} data-testid={`meeting-${m.id}`}>
                       <Table.Td><PageLink to={`/admin/meetings/${m.id}`} fw={500}>{m.title}</PageLink></Table.Td>
-                      <Table.Td><MeetingStateBadge state={m.state} /></Table.Td>
+                      <Table.Td><Group gap={4} wrap="nowrap"><MeetingStateBadge state={m.state} />{m.trial && <TrialBadge />}</Group></Table.Td>
                       <Table.Td><Text size="sm">{day(m.heldOn)}</Text></Table.Td>
                       <Table.Td><Text size="sm" style={{ whiteSpace: 'nowrap' }}>{m.surveyFrom && m.surveyTo ? `${day(m.surveyFrom)} – ${day(m.surveyTo)}` : '—'}</Text></Table.Td>
                       <Table.Td ta="right"><Text size="sm">{m.questionCount}</Text></Table.Td>

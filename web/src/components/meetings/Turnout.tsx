@@ -3,24 +3,26 @@ import { useDebouncedValue } from '@mantine/hooks'
 import { IconSearch } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMeetingTurnout, votersPage, type Meeting, type TurnoutState } from '../../../api/meetings'
-import { PageLink } from '../../../components/PageLink'
-import { formatArea } from '../../../lib/area'
-import { errorText } from '../../../lib/errors'
-import { premiseLabel } from '../../../lib/premises'
+import { useMeetingTurnout, votersPage, type PremiseTurnout, type TurnoutState } from '../../api/meetings'
+import { PageLink } from '../PageLink'
+import { formatArea } from '../../lib/area'
+import { errorText } from '../../lib/errors'
+import { premiseLabel } from '../../lib/premises'
 
 const color: Record<TurnoutState, string> = { full: 'teal', part: 'yellow', none: 'gray' }
 
-/** Which premises took part, never how they voted. */
-export function TurnoutTab({ m }: { m: Meeting }) {
+/** Which premises took part, never how they voted. mine: for a resident in the cabinet, where the voting's settings decide who sees it.
+ * plain: without links to the premises, which a resident can't open and a trial's do not exist. */
+export function Turnout({ id, mine = false, plain = mine }: { id: number; mine?: boolean; plain?: boolean }) {
   const { t, i18n } = useTranslation()
   const [q, setQ] = useState('')
   const [state, setState] = useState<TurnoutState | ''>('')
   const [page, setPage] = useState(1)
   const [search] = useDebouncedValue(q.trim(), 300)
-  const list = useMeetingTurnout(m.id, search, state, page)
+  const list = useMeetingTurnout(id, search, state, page, mine)
   const items = list.data?.items ?? []
   const houses = new Set(items.map((p) => p.house)).size > 1
+  const label = (p: PremiseTurnout) => `${houses && p.house ? `${p.house}, ` : ''}${premiseLabel(t, p)}`
   return (
     <Stack>
       <Text size="sm" c="dimmed">{t('meetings.turnout.hint')}</Text>
@@ -38,7 +40,7 @@ export function TurnoutTab({ m }: { m: Meeting }) {
           {items.map((p, i) => (
             <Group key={p.premiseId} justify="space-between" wrap="nowrap" px="md" py="xs" data-testid={`turnout-${p.number}`}
               style={i > 0 ? { borderTop: '1px solid var(--mantine-color-default-border)' } : undefined}>
-              <PageLink to={`/admin/premises/${p.premiseId}`} size="sm">{houses && p.house ? `${p.house}, ` : ''}{premiseLabel(t, p)}</PageLink>
+              {plain ? <Text size="sm">{label(p)}</Text> : <PageLink to={`/admin/premises/${p.premiseId}`} size="sm">{label(p)}</PageLink>}
               <Group gap="sm" wrap="nowrap">
                 <Text size="sm" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
                   {p.state === 'part' ? t('meetings.turnout.partOf', { voted: formatArea(p.voted, i18n.language), area: formatArea(p.area, i18n.language) })
