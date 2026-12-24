@@ -3355,6 +3355,12 @@
       }
     }
   },
+  "outage": {
+    "title": "The system is being updated",
+    "text": "This usually takes up to a minute. The page will continue by itself as soon as the update is done.",
+    "longTitle": "The system is temporarily unavailable",
+    "longText": "This is taking longer than usual. The page will continue by itself as soon as the system answers."
+  },
   "appError": {
     "title": "The page could not be opened",
     "text": "A new version of the app may have come out. Reload the page.",

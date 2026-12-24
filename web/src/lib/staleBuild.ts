@@ -1,3 +1,5 @@
+import { serviceBack } from './outage'
+
 /**
  * A release replaces the app's files: their names carry a hash of their content, and the old ones are
  * gone from the server. A page that is still open with the old code (an installed app the phone kept in
@@ -11,7 +13,9 @@ const reloadKey = 'homelander.staleReload'
 const reloadGapMs = 30_000
 
 let reloading = false
-let reload = () => window.location.reload()
+/** While the service is being updated a reload would land on the proxy's error page, so it waits. */
+const reloadPage = () => void serviceBack().then(() => window.location.reload())
+let reload: () => void = reloadPage
 
 /** Whether err is a failure to load one of the app's own files (not an error inside it). */
 export function isChunkLoadError(err: unknown): boolean {
@@ -57,10 +61,14 @@ const never = <T,>() => new Promise<T>(() => {})
  * failing. Other errors pass through.
  */
 export function loadFresh<T>(load: () => Promise<T>): Promise<T> {
-  return load().catch((err: unknown) => {
-    if (isChunkLoadError(err) && reloadForNewRelease()) return never<T>()
-    throw err
-  })
+  return load().then(
+    // Vite gives nothing for a file whose preload error we took (installStaleReleaseHandler).
+    (loaded) => (loaded === undefined && reloading ? never<T>() : loaded),
+    (err: unknown) => {
+      if (isChunkLoadError(err) && reloadForNewRelease()) return never<T>()
+      throw err
+    },
+  )
 }
 
 /** Vite's own signal that a file a dynamic import needs did not load. */
@@ -71,7 +79,7 @@ export function installStaleReleaseHandler() {
 }
 
 /** Test hook: forgets earlier reloads; doReload stands in for the page reload. */
-export function resetStaleReload(doReload: () => void = () => window.location.reload()) {
+export function resetStaleReload(doReload: () => void = reloadPage) {
   reloading = false
   reload = doReload
   try {

@@ -6,6 +6,17 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.56: an update screen instead of errors {#v1-56}
+
+### An update no longer shows errors
+
+**What it is for.** While a new version is being installed, the system is away for some seconds. An open page used to say
+"Something went wrong". Now it is covered by **The system is being updated** and continues by itself once the system is
+back.
+
+**How to turn it on.** Nothing to do. The page loads the new version by itself; if you were typing something, it stays
+as it is and only fetches fresh data.
+
 ## 1.55: deadlines and automatic requests, signing with a key file {#v1-55}
 
 *December 24, 2026*

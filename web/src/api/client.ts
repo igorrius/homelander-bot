@@ -1,3 +1,5 @@
+import { isGatewayStatus, suspectOutage } from '../lib/outage'
+
 /** Error returned by the API as {"error":{"code":...}}. */
 export class ApiError extends Error {
   readonly status: number
@@ -31,6 +33,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body: unknown = res.status === 204 ? null : await res.json().catch(() => null)
   if (!res.ok) {
     const error = (body as { error?: { code?: string; fields?: Record<string, string>; details?: Record<string, string> } } | null)?.error
+    if (!error?.code && isGatewayStatus(res.status)) void suspectOutage()
     throw new ApiError(res.status, error?.code ?? 'unknown', error?.fields ?? {}, error?.details ?? {})
   }
   return body as T
@@ -45,6 +48,7 @@ export async function apiBlob(path: string): Promise<Blob> {
   const res = await fetch(`/api/v1${path}`, { headers: { 'X-Requested-With': 'homelander' }, credentials: 'same-origin' })
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null
+    if (!body?.error?.code && isGatewayStatus(res.status)) void suspectOutage()
     throw new ApiError(res.status, body?.error?.code ?? 'unknown')
   }
   return res.blob()
