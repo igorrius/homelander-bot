@@ -40,6 +40,14 @@ async function reportPreview(page) {
   await page.waitForTimeout(300)
 }
 
+/** Opens a tab of the demo's general meeting and puts the tabs under the header. */
+const meetingTab = (n, ready) => async (page) => {
+  await page.getByRole('tab').nth(n).click()
+  await ready(page).waitFor({ timeout: 20000 })
+  await page.getByRole('tablist').evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 76))
+  await page.waitForTimeout(400)
+}
+
 /** Unfolds the admin panel's side menu on a phone. */
 async function openPhoneMenu(page) {
   await page.locator('header button.mantine-Burger-root').click()
@@ -93,6 +101,16 @@ async function openNewPoll(page) {
   await page.getByRole('button', { name: /Нове опитування|New poll/ }).click()
   await page.getByRole('menu').waitFor()
   await page.waitForTimeout(300)
+}
+
+/** Answers as a hosting's proxy does while the service restarts, until the update screen covers the page. */
+async function restartService(page) {
+  const away = (route) => route.fulfill({ status: 502, contentType: 'application/json', body: '{"status":"error","code":502}' })
+  await page.route('**/healthz', away)
+  await page.route('**/api/**', away)
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await page.getByText(/Система оновлюється|The system is being updated/).waitFor({ timeout: 10000 })
+  await page.waitForTimeout(600)
 }
 
 /** Makes the sample "Manager" role (once per demo) and returns its id. */
@@ -173,6 +191,7 @@ const only = process.env.ONLY?.split(',')
 const allShots = [
   { name: 'home', path: '/', who: 'guest', size: desktop },
   { name: 'admin-overview', path: '/admin', who: 'admin', size: desktop },
+  { name: 'admin-update-screen', path: '/admin', who: 'admin', size: desktop, act: restartService },
   // The side menu on a phone, unfolded from the header's button.
   { name: 'admin-menu-phone', path: '/admin', who: 'admin', size: phone, act: openPhoneMenu },
   { name: 'admin-users', path: '/admin/users', who: 'admin', size: desktop },
@@ -293,6 +312,19 @@ const allShots = [
       await page.getByTestId('manage-expenses').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 90))
       await page.waitForTimeout(400)
     } },
+  // The battery's estimate with plan and fact: the team's block, and what residents see.
+  { name: 'admin-project-estimate', path: '/admin/modules/projects/4', who: 'admin', size: desktop,
+    act: async (page) => {
+      await page.getByTestId('estimate-lines').waitFor()
+      await page.getByTestId('manage-estimate').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 90))
+      await page.waitForTimeout(400)
+    } },
+  { name: 'cabinet-project-estimate', path: '/my/projects/4', who: 'resident', size: phone,
+    act: async (page) => {
+      await page.getByTestId('estimate-lines').waitFor()
+      await page.getByTestId('estimate-card').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 90))
+      await page.waitForTimeout(400)
+    } },
   { name: 'admin-stage-close', path: '/admin/modules/projects/4', who: 'admin', size: desktop,
     act: async (page) => {
       await page.getByTestId('manage-stages').locator('[data-testid^="closing-"]').first().click()
@@ -331,6 +363,15 @@ const allShots = [
       await page.getByTestId('new-rule').evaluate((el) => el.scrollIntoView({ block: 'center' }))
       await page.waitForTimeout(400)
     } },
+  // The general meeting's draft: what is left to do before the start, and its voting sheet.
+  { name: 'admin-meeting', path: '/admin/meetings/1', who: 'admin', size: desktop,
+    act: async (page) => {
+      await page.getByRole('tab').nth(1).click()
+      await page.getByTestId('question-1').waitFor()
+      await page.waitForTimeout(400)
+    } },
+  { name: 'admin-meeting-sheet', path: '/admin/meetings/1', who: 'admin', size: desktop,
+    act: meetingTab(3, (page) => page.locator('img[src^="data:image/png"]').first()) },
   { name: 'cabinet-polls', path: '/my/polls', who: 'resident', size: phone },
   { name: 'cabinet-poll', path: '/my/polls/2', who: 'resident', size: phone },
   { name: 'cabinet-property', path: '/my', who: 'resident', size: phone, act: storageRoom },
