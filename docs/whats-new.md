@@ -6,6 +6,34 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.61: minutes of a meeting and one signature run for all sheets {#v1-61}
+
+*December 25, 2026*
+
+![The Minutes tab of a general meeting](/screenshots/en/admin-meeting-protocol-light.webp){.shot .light-only}
+![The Minutes tab of a general meeting](/screenshots/en/admin-meeting-protocol-dark.webp){.shot .dark-only}
+
+**What it is for.** The last part of [General meetings](#v1-57): the system now covers the whole way from the agenda to the
+signed minutes. Whoever runs the survey opens their key once and signs all the electronic sheets. The system writes the
+minutes.
+
+**How to start:**
+
+1. On the **Votes** tab press **Sign**, choose your key file and wait while the system signs the sheets.
+2. Close the voting.
+3. On the **Minutes** tab enter the number, date, chair and secretary, open the PDF and print it or send it for electronic
+   signature.
+
+**Good to know:**
+
+- The first time, an admin confirms your certificate once, so at first only one sheet gets signed.
+- Paper sheets are still signed by hand.
+- The minutes don't name co-owners. Who voted how is in a separate attachment, only for those with the permission to see
+  the votes.
+- You can look at the minutes while people vote: they are marked as a draft.
+
+More: [The surveyor's signature](guide/meetings.md#countersign) and [The minutes](guide/meetings.md#protocol).
+
 ## 1.60: reports of general meetings, in chats too {#v1-60}
 
 *December 25, 2026*
@@ -32,7 +60,6 @@ the turnout by area, which decisions are accepted and how many m² the others ar
 - Chats get totals only, never flat numbers. No report shows how anyone voted.
 - In a trial voting the reports go only to those who try it out, so you can test sending too.
 - Residents download the report as a PDF from the meeting's page in the cabinet, when they can see the turnout.
-- The minutes come next.
 
 More: [Reports](guide/meetings.md#reports) and [Send reports to chats](guide/meetings.md#sends).
 

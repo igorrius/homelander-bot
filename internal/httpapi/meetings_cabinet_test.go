@@ -105,12 +105,17 @@ func (v *cabinetVoting) prepare(tok string, as ...string) resp {
 
 func (v *cabinetVoting) sign(tok string, doc any, body string) resp {
 	v.t.Helper()
+	return v.upload(tok, fmt.Sprintf("/api/v1/me/signatures/%v/sign", doc), body)
+}
+
+func (v *cabinetVoting) upload(tok, path, body string) resp {
+	v.t.Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	fw, _ := mw.CreateFormFile("file", "sheet.p7s")
 	_, _ = fw.Write([]byte(body))
 	_ = mw.Close()
-	req := httptest.NewRequest("POST", fmt.Sprintf("/api/v1/me/signatures/%v/sign", doc), &buf)
+	req := httptest.NewRequest("POST", path, &buf)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	req.Header.Set("X-Requested-With", "homelander")
 	req.AddCookie(&http.Cookie{Name: httpapi.SessionCookie, Value: tok})

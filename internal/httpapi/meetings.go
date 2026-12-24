@@ -95,6 +95,7 @@ type meetingDTO struct {
 	Issues       []domain.MeetingIssue  `json:"issues"`
 	Ready        bool                   `json:"ready"`
 	Tell         int                    `json:"tell"`
+	Protocol     domain.MeetingProtocol `json:"protocol"`
 }
 
 func toMeetingRow(m domain.Meeting) meetingRowDTO {
@@ -114,7 +115,7 @@ func (h handlerCtx) writeMeeting(w http.ResponseWriter, r *http.Request, status 
 	x := v.Roll
 	out := meetingDTO{meetingRowDTO: toMeetingRow(v.Meeting), Organisation: v.Organisation, HeldAt: v.HeldAt, Place: v.Place,
 		Intro: v.Intro, Surveyor: v.Surveyor, CancelReason: v.CancelReason, Settings: v.Settings, Rev: v.Rev,
-		Questions: h.meetingQuestions(r, v.Questions), Issues: v.Issues, Ready: v.Ready(), Tell: v.Tell,
+		Questions: h.meetingQuestions(r, v.Questions), Issues: v.Issues, Ready: v.Ready(), Tell: v.Tell, Protocol: v.Protocol,
 		Roll: meetingRollDTO{Premises: x.Premises, Area: x.Area, Votes: x.Votes, Owners: x.Owners, Weight: x.Weight,
 			Confirmed: x.Confirmed, Pending: x.Pending}}
 	s := &out.Settings

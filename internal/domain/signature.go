@@ -88,6 +88,8 @@ type SignSource interface {
 	Tell(ctx context.Context, docID int64)
 	// Path is the cabinet page of the document, "" when it has none.
 	Path(ctx context.Context, docID int64) string
+	// CountersignPath is the panel page where the document is countersigned.
+	CountersignPath(ctx context.Context, docID int64) string
 }
 
 // SignSigner is a person who must sign a document. UserID is nil once their account is erased; Name is their name
@@ -98,7 +100,12 @@ type SignSigner struct {
 	UserID     *int64
 	Name       string
 	AddedAt    time.Time
+	// Role is "" for a person the document asks to sign, SignerSurveyor for the one who signs after them.
+	Role string
 }
+
+// SignerSurveyor is the person who ran a survey and signs its voting sheets once their voters did (Countersign).
+const SignerSurveyor = "surveyor"
 
 // SignFile is a stored file of the module: a document's PDF (kind "document") or an uploaded signature, a file of
 // the file store (owner "sign") tied to its document.

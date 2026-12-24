@@ -1128,7 +1128,8 @@
         "person": "In the community",
         "valid": "Signature valid",
         "checked": "checked {{.Time}}",
-        "kindAdvanced": "Advanced electronic signature"
+        "kindAdvanced": "Advanced electronic signature",
+        "surveyor": "{{.Name}} (runs the survey)"
       },
       "note": "This copy is for reading and printing: the stamps show what the system checked and are not signatures themselves. The original PDF and the signature files (.p7s or a signed PDF) are what count; anyone can check them, e.g. at {{.URL}}. Copy made {{.Made}}."
     },
@@ -1358,6 +1359,72 @@
       "trial": "Trial voting, has no force"
     },
     "signTitle": "{{.Title}}: voting sheet, {{.Premises}}",
-    "trialTitle": "{{.Title}} (trial)"
+    "trialTitle": "{{.Title}} (trial)",
+    "protocol": {
+      "title": "Minutes",
+      "of": "of the general meeting of co-owners",
+      "draft": "Draft: the voting still runs",
+      "dateLine": "____ ______________ 20____",
+      "area": "{{.N}} m²",
+      "premises": "{{.N}}, {{.Area}} in total",
+      "took": "co-owners: {{.Owners}}, area: {{.Area}} ({{.Percent}})",
+      "days": "{{.From}} to {{.To}}",
+      "fact": {
+        "held": "The meeting was held",
+        "survey": "Written survey",
+        "premises": "Premises that vote",
+        "owners": "Co-owners in total",
+        "atMeeting": "Voted at the meeting",
+        "bySurvey": "Voted in the survey",
+        "together": "Took part in total"
+      },
+      "chair": "Chair of the meeting",
+      "secretary": "Secretary of the meeting",
+      "part": {
+        "general": "I. General information",
+        "agenda": "II. Agenda",
+        "course": "How the meeting went",
+        "questions": "III. The questions and the votes",
+        "attached": "IV. Attachments"
+      },
+      "row": {
+        "atMeeting": "At the meeting",
+        "bySurvey": "Survey",
+        "together": "Together"
+      },
+      "rule": {
+        "area": "Accepted when more than {{.Percent}}% of the area of all premises ({{.Total}}) is for it.",
+        "owners": "One co-owner, one vote. Accepted when more than {{.Percent}}% of all co-owners ({{.Owners}}) are for it.",
+        "present": "One co-owner, one vote. Accepted when more than {{.Percent}}% of those who voted at the meeting ({{.Owners}}) are for it."
+      },
+      "verdict": {
+        "accepted": "The decision is accepted.",
+        "rejected": "The decision is not accepted.",
+        "waiting": "The voting still runs.",
+        "no_owners": "The number of co-owners is not given, so there is no result.",
+        "withdrawn": "The question was withdrawn from the vote."
+      },
+      "attached": {
+        "sheets": "Voting sheets: {{.N}} (electronic: {{.Electronic}}, on paper: {{.Paper}}).",
+        "invalid": "Invalid sheets, not counted: {{.N}}.",
+        "votes": "The list of names: who voted and how."
+      },
+      "signHere": "signature",
+      "docTitle": "{{.Title}}: minutes {{if .Number}}No. {{.Number}}{{end}}",
+      "rep": "{{.Owner}}, represented by {{.Name}}",
+      "way": {
+        "sheet": "sheet",
+        "electronic": "electronic sheet",
+        "meeting": "at the meeting"
+      },
+      "votes": {
+        "title": "Who voted and how",
+        "legend": "The numbers above the table are the questions of the agenda. {{.Marks}}, · did not vote on it.",
+        "premise": "Premise",
+        "area": "Area, m²",
+        "voter": "Co-owner",
+        "how": "How they voted"
+      }
+    }
   }
 }

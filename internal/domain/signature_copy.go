@@ -76,13 +76,16 @@ func (s *SignatureService) StampedCopy(ctx context.Context, id int64, a Actor, l
 	if err != nil {
 		return err
 	}
-	names := map[int64]string{}
-	for _, sg := range v.Signers {
-		names[sg.ID] = sg.Name
-	}
 	lang := s.locale(ctx)
 	if s.I18n != nil && locale != "" {
 		lang = s.I18n.Pick(locale, lang)
+	}
+	names := map[int64]string{}
+	for _, sg := range v.Signers {
+		names[sg.ID] = sg.Name
+		if sg.Role == SignerSurveyor && s.I18n != nil {
+			names[sg.ID] = s.I18n.T(lang, "report.signcopy.stamp.surveyor", map[string]any{"Name": sg.Name}, nil)
+		}
 	}
 	c := SignedCopy{Lang: lang, Location: s.zone(), Made: s.Now(), DocID: v.ID, Title: v.Title, SHA256: v.SHA256,
 		State: v.State, CreatedAt: v.CreatedAt, CompletedAt: v.CompletedAt, Signers: len(v.Signers)}

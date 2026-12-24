@@ -399,7 +399,9 @@ const allShots = [
       await page.waitForTimeout(300)
     } },
   { name: 'admin-meeting-sends', path: '/admin/meetings/2', who: 'admin', size: desktop,
-    act: meetingTab(4, (page) => page.getByTestId('send-1')) },
+    act: meetingTab(5, (page) => page.getByTestId('send-1')) },
+  { name: 'admin-meeting-protocol', path: '/admin/meetings/2', who: 'admin', size: desktop,
+    act: meetingTab(4, (page) => page.getByTestId('protocol-pdf')) },
   // The same voting for an owner: their vote and the count, the answers, the sheet to sign.
   { name: 'cabinet-meeting', path: '/my/meetings/2', who: 'resident', size: phone,
     act: async (page) => {

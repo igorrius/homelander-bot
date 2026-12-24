@@ -11,6 +11,7 @@ import { errorText } from '../../../lib/errors'
 import { formatDateTime } from '../../../lib/format'
 import { premiseLabel } from '../../../lib/premises'
 import { BallotForm } from './BallotForm'
+import { CountersignCard } from './CountersignCard'
 
 function BallotDetails({ m, b, onClose }: { m: Meeting; b: Ballot; onClose(): void }) {
   const { t, i18n } = useTranslation()
@@ -25,6 +26,7 @@ function BallotDetails({ m, b, onClose }: { m: Meeting; b: Ballot; onClose(): vo
     [t('meetings.ballot.signedOn'), formatDay(b.signedOn, i18n.language) || '—'],
     [t('meetings.voters.weight'), formatArea(b.weight, i18n.language)],
     [t('meetings.ballot.enteredAt'), formatDateTime(b.createdAt, i18n.language)],
+    ...(b.electronic && !b.annulledAt && !b.invalid ? [[t('meetings.countersign.title'), t(`meetings.countersign.status.${b.countersign || 'none'}`)] as [string, string]] : []),
     ...(b.signer ? [[t('meetings.ballot.signer'), b.signer] as [string, string]] : []),
     ...(b.document ? [[t('meetings.ballot.document'), b.document] as [string, string]] : []),
     ...(b.note ? [[t('meetings.ballot.note'), b.note] as [string, string]] : []),
@@ -101,6 +103,7 @@ export function BallotsTab({ m }: { m: Meeting }) {
     : b.way === 'sheet' && !b.electronic && b.files.length === 0 ? ['yellow', t('meetings.ballot.status.noScan')] : ['teal', t('meetings.ballot.status.counted')]
   return (
     <Stack>
+      <CountersignCard m={m} />
       <Group justify="space-between" gap="sm" align="flex-end">
         <Group gap="sm" style={{ flex: '1 1 auto' }}>
           <TextInput value={q} onChange={(e) => { setQ(e.currentTarget.value); setPage(1) }} leftSection={<IconSearch size={16} />} w={{ base: '100%', sm: 280 }}

@@ -123,6 +123,7 @@ type meetingBallotOut struct {
 	Scans       int                  `json:"scans"`
 	Annulled    bool                 `json:"annulled"`
 	AnnulReason string               `json:"annul_reason"`
+	Countersign string               `json:"countersign" jsonschema:"the surveyor's signature under an electronic sheet: valid, checking, confirm, rejected; empty: none"`
 }
 
 type meetingBallotsOut struct {
@@ -179,7 +180,7 @@ func fileRefs(ids []int64) []domain.StoredFile {
 func ballotOut(b domain.MeetingBallot, numbers map[int64]int) meetingBallotOut {
 	out := meetingBallotOut{ID: b.ID, Way: b.Way, Electronic: b.SignDocID != 0, SignedOn: b.SignedOn, Signer: b.Signer, Document: b.Document, Shares: []meetingBallotShare{},
 		Weight: b.Weight(), Answers: map[string]string{}, Invalid: b.Invalid, Note: b.Note, Scans: len(b.Files), Annulled: b.AnnulledAt != nil,
-		AnnulReason: b.AnnulReason}
+		AnnulReason: b.AnnulReason, Countersign: b.Countersign}
 	for _, s := range b.Shares {
 		out.Shares = append(out.Shares, meetingBallotShare{OwnershipID: s.OwnershipID, PremiseID: s.PremiseID, Owner: s.OwnerName,
 			Share: s.Share.String(), Premise: s.Number})
@@ -220,6 +221,7 @@ func (in meetingBallotAddIn) input(m domain.Meeting) (domain.BallotInput, error)
 
 func (t tools) addMeetingVotes(s *mcp.Server) {
 	t.addMeetingSends(s)
+	t.addMeetingProtocol(s)
 	d := t.d.Meetings
 	mcp.AddTool(s, &mcp.Tool{Name: "meeting_results", Description: "Count a voting that started: votes for and against each " +
 		"question, what they are measured against (area: hundredths of m² of all premises; owners: all co-owners; present: those who " +

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -574,6 +575,15 @@ func (s *MeetingService) countLate(ctx context.Context, id int64) error {
 		meetingSigning{s}.Tell(ctx, e.DocumentID)
 	}
 	return nil
+}
+
+// CountersignPath is the voting's page in the panel.
+func (x meetingSigning) CountersignPath(ctx context.Context, docID int64) string {
+	e, err := x.s.R.Meetings.ESheet(ctx, docID)
+	if err != nil {
+		return ""
+	}
+	return "/admin/meetings/" + strconv.FormatInt(e.MeetingID, 10)
 }
 
 // Path is the voting's page in the cabinet.
