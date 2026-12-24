@@ -62,6 +62,8 @@ type Deps struct {
 	Life *domain.CommunityLifeService
 	// Requests serves the requests_* tools (nil: none of them).
 	Requests *domain.RequestService
+	// Meetings serves the meeting_* tools (nil: none of them).
+	Meetings *domain.MeetingService
 	// Roles serves the role tools (nil: none of them); PermissionTexts names the core permissions in
 	// permission_catalog (the panel's English texts).
 	Roles           *domain.RoleService
@@ -107,6 +109,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - You can only write drafts of pages. An admin previews and publishes them in the admin panel; give them the admin_url you get back.
 - Deleting a data item or a label, leaving a chat, making a data item more visible (admins → residents → public), deleting a premise or an entrance, and applying floor rules that remove premises are proposals: nothing changes until an admin applies them in the panel. Such a tool answers with a proposal and its admin_url; give it to the admin, and read the decision later with proposal_get or proposal_list.
 - Roles (named sets of permissions an admin gives to people) are read with role_list, role_get and permission_catalog. Creating a role, renaming it, narrowing it (role_save) and taking a role from a phone the admin gives you (role_unassign) happen at once. Adding permissions to a role in use (role_save), deleting a role someone holds (role_delete) and giving a role to a phone (role_assign, always) are proposals. You never see people: only how many hold a role, and role_assign answers the same whether or not anyone has the phone. The Administrator role is never changed through you. Residents (key resident) is held by every resident automatically: only its permissions change (modules' ordinary ones), and it is never given, taken or deleted.
+- General meetings of co-owners (the formal vote by area on signed sheets, the Meetings module; not a poll): list and read them with meeting_list and meeting_get, prepare a draft with meeting_create, meeting_save and meeting_file_upload, and look at the sheet people fill in with meeting_sheet. Starting, cancelling and deleting (meeting_start, meeting_cancel, meeting_delete) are proposals. With the personal scope, meeting_voters lists the owners who vote and meeting_voter_sheet gives an owner's filled-in sheet.
 - A person who registered twice (two phones, two accounts): with the personal scope, person_merge proposes to merge the duplicate account into the one to keep, by the two phones the admin gave you. An admin sees both people and what moves in the panel and applies it; you never learn who has the phones.
 - Phone numbers in the data space (phone values and phone columns) are masked for you unless the admin gave you the personal permission: every digit but the last two is •. Never write a masked number back; leave those cells out and they stay as they are.
 - Everything you change is recorded in the audit log as the admin, via MCP; read it with audit_list (this_agent: true for your own changes) to check or explain what was done.
@@ -169,6 +172,9 @@ func New(d Deps) http.Handler {
 			t.addRequestDeadlines(s)
 			t.addRequestRules(s)
 			t.addRequestProjects(s)
+		}
+		if d.Meetings != nil {
+			t.addMeetings(s)
 		}
 		if d.Projects != nil {
 			t.addProjects(s)

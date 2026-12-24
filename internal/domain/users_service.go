@@ -89,6 +89,8 @@ type Repos struct {
 	Requests RequestRepo
 	// Signatures stores the documents for signature (#464).
 	Signatures SignRepo
+	// Meetings are the general meetings, their questions and voters (#109).
+	Meetings MeetingRepo
 	// Fields are the custom fields admins define and their values (#382).
 	Fields FieldRepo
 	// JoinRequests are the pending requests to join accepted chats (#389); nil: none are kept.

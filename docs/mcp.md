@@ -297,6 +297,9 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `project_expense_save`, `project_expense_delete` | record a bill's rows as [expenses](guide/projects.md#expenses), each on its estimate line, with the bill attached, correct one with a reason, delete one with a reason; needs `settings` |
 | `person_merge` | propose to [merge a duplicate account](guide/people.md#merge) into the one to keep, by the two phones the admin gives; always a proposal, the answer never names the people; needs `personal` |
 | `requests_process_publish` | publish a process draft as a new version, optionally moving open requests with a step mapping: a [proposal](#proposals); needs `settings` |
+| `meeting_list`, `meeting_get`, `meeting_create`, `meeting_save`, `meeting_file_upload`, `meeting_sheet` | prepare a [general meeting](guide/meetings.md): its texts, agenda, settings and files, and look at the voting sheet people get; changing one needs `pages` |
+| `meeting_start`, `meeting_cancel`, `meeting_delete` | start or cancel a voting, delete a draft: always a [proposal](#proposals); needs `pages` |
+| `meeting_voters`, `meeting_voter_sheet` | who votes with their shares and weights, and one owner's filled-in sheet; needs `personal` |
 | `label_list`, `label_save`, `label_delete` | read [labels](guide/chats.md#labels) with the chats and topics they hang on, create and rename them; deleting one is a [proposal](#proposals). Labels with `status_id` are [kept by the system per residency status](guide/chats.md#labels-by-residency-status): they cannot be renamed or deleted |
 | `notifications_save` | choose who gets one kind of the system's notices (new applications, withdrawn consents, module problems): nobody, every admin, or some labels |
 | `chat_list` | read the chats and channels the bot is or was in, with their state, the bot's rights, topics and labels; never messages or members |

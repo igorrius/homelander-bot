@@ -309,6 +309,9 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `project_expense_save`, `project_expense_delete` | записати рядки рахунку [витратами](guide/projects.md#expenses), кожну на свій рядок кошторису, з самим рахунком, виправити витрату з причиною, видалити з причиною; потрібен `settings` |
 | `person_merge` | запропонувати [об'єднати дубль акаунта](guide/people.md#merge) з акаунтом, який лишається, за двома телефонами від адміна; завжди пропозиція, відповідь ніколи не називає людей; потрібен `personal` |
 | `requests_process_publish` | опублікувати чернетку процесу як нову версію, за потреби перенісши відкриті звернення за зіставленням кроків: [пропозиція](#proposals); потрібен `settings` |
+| `meeting_list`, `meeting_get`, `meeting_create`, `meeting_save`, `meeting_file_upload`, `meeting_sheet` | підготувати [загальні збори](guide/meetings.md): тексти, порядок денний, налаштування й файли, і подивитися на листок, який отримають люди; для змін потрібен `pages` |
+| `meeting_start`, `meeting_cancel`, `meeting_delete` | почати або скасувати голосування, видалити чернетку: завжди [пропозиція](#proposals); потрібен `pages` |
+| `meeting_voters`, `meeting_voter_sheet` | хто голосує, з частками й вагою голосу, і заповнений листок одного власника; потрібен `personal` |
 | `label_list`, `label_save`, `label_delete` | читає [мітки](guide/chats.md#labels) з чатами й темами, де вони висять, створює й перейменовує їх; видалення — [пропозиція](#proposals). Мітки зі `status_id` [веде система за статусом проживання](guide/chats.md#labels-by-residency-status): їх не можна перейменувати чи видалити |
 | `notifications_save` | обирає, хто отримує один вид системних сповіщень (нові заявки, відкликані згоди, проблеми модулів): нікому, усім адмінам або міткам |
 | `chat_list` | читає чати й канали, де бот є чи був: стан, права бота, теми й мітки; ніколи не повідомлення чи учасників |

@@ -47,6 +47,8 @@ type API struct {
 	Requests *domain.RequestService
 	// Signatures is the documents for signature module (#464); nil: off.
 	Signatures *domain.SignatureService
+	// Meetings is the general meetings module (#109); nil: off.
+	Meetings *domain.MeetingService
 	// CommunityReports builds the register and coverage reports.
 	CommunityReports *domain.CommunityReportService
 	// Life builds the admin Overview's "Community life" cards; nil serves none of it.

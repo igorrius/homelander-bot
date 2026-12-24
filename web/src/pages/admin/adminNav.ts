@@ -1,4 +1,4 @@
-import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconSignature, IconTags, IconTool, IconUserShield, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
+import { IconBell, IconBuildingBank, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconSignature, IconTags, IconTool, IconUserShield, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
 import { pickText } from '../../api/installedModules'
 import type { MyPage } from '../../api/modulePages'
 import type { Summary } from '../../api/types'
@@ -79,6 +79,7 @@ export const workGroups: AdminNavGroup[] = [
       { to: '/admin/modules/penalties', icon: IconGavel, label: 'admin.nav.penalties', badge: 'openAppeals', module: 'penalties' },
       { to: '/admin/modules/vehicles', icon: IconCar, label: 'admin.nav.vehicles', module: 'vehicles' },
       { to: '/admin/signatures', icon: IconSignature, label: 'admin.nav.signatures', badge: 'signaturesToConfirm', module: 'signatures' },
+      { to: '/admin/meetings', icon: IconBuildingBank, label: 'admin.nav.meetings', module: 'meetings' },
     ],
   },
 ]

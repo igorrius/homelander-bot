@@ -1197,6 +1197,9 @@
       "role_delete": "delete the role «{{.role}}»",
       "role_assign": "give the role «{{.role}}» to {{.phone}}",
       "person_merge": "merge the account with {{.from}} into the account with {{.into}}",
+      "meeting_start": "start the voting \"{{.title}}\": its agenda and list of owners will not change any more",
+      "meeting_cancel": "cancel the voting \"{{.title}}\"",
+      "meeting_delete": "delete the draft of the meeting \"{{.title}}\"",
       "requests_rule": "turn on or change the rule \"{{.name}}\" that opens requests from events",
       "requests_process_publish": "publish version {{.version}} of the requests process \"{{.process}}\" (open requests moved: {{.moved}})"
     },
@@ -1232,5 +1235,51 @@
     "unavailable": "This poll isn't available.",
     "notYours": "The poll “{{.Title}}” is for other residents, not you.",
     "tooMany": "Too many links in a short time. Try again in a few minutes."
+  },
+  "meeting": {
+    "answer": {
+      "for": "For",
+      "against": "Against"
+    },
+    "sample": {
+      "owner": "John Sample"
+    },
+    "sheet": {
+      "yes": "yes",
+      "no": "no",
+      "title": "Voting sheet",
+      "subtitle": "for co-owners who did not vote at the general meeting",
+      "of": "{{.Organisation}}, {{.Date}}",
+      "ofNoDate": "{{.Organisation}}",
+      "survey": "The survey runs from {{.From}} to {{.To}} inclusive",
+      "filledOn": "Filled in on: ____ ______________ 20____",
+      "draft": "Draft, not for voting",
+      "page": "Page {{.N}} of {{.Of}}",
+      "pagePremise": "Premise No. ___________",
+      "pagePremiseOf": "Premise: {{.Label}}",
+      "premise": "Flat or non-residential premise No.",
+      "area": "Total area, m²",
+      "share": "Share of ownership",
+      "owner": "Co-owner (full name or company)",
+      "weight": "Weight of the vote, m²",
+      "rep": "Representative (full name) and the paper that lets them vote, if it is not the co-owner who votes",
+      "repBy": "{{.Name}}, power of attorney of {{.From}}",
+      "repUntil": "{{.Name}}, power of attorney of {{.From}}, valid until {{.To}}",
+      "howTitle": "How to fill in",
+      "how": "Next to each question write one word by hand: {{.Words}}, and sign. If any question has no answer, or another word is written, the sheet is not valid.",
+      "or": "or",
+      "agenda": "Agenda",
+      "question": "Question and draft resolution",
+      "answer": "Answer",
+      "sign": "Signature",
+      "continued": "Question {{.N}}, continued",
+      "resolution": "Draft resolution.",
+      "withdrawn": "The question is withdrawn from the vote",
+      "files": "Attached: {{.Files}}",
+      "surveyor": "The survey is run by",
+      "surveyorLine": "Full name",
+      "signature": "Signature",
+      "date": "Date"
+    }
   }
 }

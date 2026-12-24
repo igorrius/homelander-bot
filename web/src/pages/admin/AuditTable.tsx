@@ -49,6 +49,7 @@ function ModuleActor({ code, names }: { code: string; names?: Record<string, str
     feed: '/admin/modules/feed', penalties: '/admin/modules/penalties', polls: '/admin/modules/polls',
     questionnaires: '/admin/modules/questionnaires', projects: '/admin/modules/projects', vehicles: '/admin/modules/vehicles',
     pages: '/admin/modules/pages', requests: '/admin/requests', property: '/admin/property', signatures: '/admin/signatures',
+    meetings: '/admin/meetings',
   }
   const path = builtIn[code] ?? (names ? `/admin/modules/installed/${encodeURIComponent(code)}` : '')
   const label = t('admin.audit.moduleActor', { name })

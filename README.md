@@ -206,7 +206,7 @@ in English and Ukrainian. Its source is the [`docs/`](docs) folder:
   [penalties](docs/guide/penalties.md), [polls](docs/guide/polls.md),
   [advanced polls](docs/guide/questionnaires.md), [reports](docs/guide/reports.md),
   [projects](docs/guide/projects.md), [vehicles](docs/guide/vehicles.md), [requests](docs/guide/requests.md),
-  [documents for signature](docs/guide/signatures.md), [site](docs/guide/site.md),
+  [documents for signature](docs/guide/signatures.md), [general meetings](docs/guide/meetings.md), [site](docs/guide/site.md),
   [cabinet](docs/guide/cabinet.md), [bot commands](docs/guide/bot-commands.md),
   [personal data](docs/guide/privacy.md)
 - **For residents:** [the cabinet and the bot](docs/residents.md)
