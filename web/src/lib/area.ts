@@ -17,6 +17,12 @@ export function formatArea(hundredths: number | null | undefined, lang: string):
   return `${formatAreaNumber(hundredths, lang)}\u00a0${lang === 'uk' ? 'м²' : 'm²'}`
 }
 
+/** A part of a whole as a percentage, cut rather than rounded: 49.998 % must not read as the half it is not. */
+export function formatPart(n: number, of: number, lang: string): string {
+  const p = of > 0 ? Math.floor((n * 10000) / of) / 100 : 0
+  return `${formatter(lang).format(p)}\u00a0%`
+}
+
 /** For a NumberInput: 4550 → 45.5; not known → ''. */
 export function areaToNumber(hundredths: number | null | undefined): number | '' {
   return hundredths == null ? '' : hundredths / 100

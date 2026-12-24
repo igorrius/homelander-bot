@@ -6,12 +6,13 @@ It is off by default; turn it on in **Modules and integrations → Modules**. It
 module: only confirmed ownership gives a vote.
 
 ::: info Being built
-This version prepares a meeting and prints its sheets. Entering paper votes and counting them, voting with a signature
-in the cabinet, reports and the minutes come in the next versions.
+This version prepares a meeting, prints its sheets and counts the votes given on paper and at the meeting. Voting with a
+signature in the cabinet, reports in chats and the minutes come in the next versions.
 :::
 
 The **General meetings** permission (`meetings.manage`, in **Community work**) lets a person do all of this. It is
-[sensitive](people.md#sensitive): they see the owners' names and shares.
+[sensitive](people.md#sensitive): they see the owners' names and shares, the totals and which premises voted. How each
+person voted is seen only with **Votes of general meetings** (`meetings.votes`), which also lets a person enter votes.
 
 ## Prepare a meeting {#prepare}
 
@@ -40,8 +41,8 @@ mark such as `${name}` left in a text. Each line leads to the place where it is 
 - **Ownership record fields on the sheet**: for example the number of the ownership record, from
   [your own fields](property.md).
 - **If an owner has several premises**: a sheet for each, or one for all of them.
-- **While people vote**: whether a vote may be changed, and who sees interim results and which premises voted. These
-  take effect once votes can be entered.
+- **While people vote**: whether a person may change their vote by signing a new sheet, and who will see interim results
+  and which premises voted. Residents see them once voting in the cabinet arrives; until then only the admin panel does.
 
 ## The sheet {#sheet}
 
@@ -69,8 +70,46 @@ Premises without a confirmed owner still count towards the total area, and their
 changes in the ownership register no longer affect this voting. A voting with a mistake can be cancelled with a reason
 and copied into a new draft.
 
+## Enter votes {#votes}
+
+Once the voting started, **Votes → Enter a vote** takes the signed sheets one by one. **Save and enter the next** keeps
+the date for the rest of the pile.
+
+1. Choose **Paper sheet**, or **At the meeting itself** for people who voted there. The questions decided at the meeting
+   are asked only in the second case.
+2. Type the number of the premise or a part of the name and choose the owner. If the owner is not in the list, choose
+   **The owner is not in the list**, type their name and share, and write down which document you checked.
+3. Enter the date on the sheet and an answer to every question. A date outside the survey is refused.
+4. Add a scan, now or later. The **Without a scan** filter shows the sheets that still need one.
+
+A sheet with a missing answer, other words or no signature is not a vote. Tick **The sheet is invalid** and choose why:
+it is kept but not counted, and the owner may give a new one.
+
+One share votes on a question once, whether on paper or at the meeting, and the shares of a premise never add up to more
+than the whole. Where the settings let people change their vote, a new sheet annuls the earlier one. A vote entered by
+mistake is annulled with a reason and entered again. Nothing is deleted: annulled votes stay in the list.
+
+## Results and turnout {#results}
+
+**Results** shows for each question how much is for and against, where the majority begins and how much is missing.
+Percentages are cut, not rounded, so 49.99% never looks like a half.
+
+- **By area**: 100% is the area of all premises that vote, not only of those who took part.
+- **One owner, one vote**: 100% is all co-owners. If the register doesn't have them all, enter their number. When an
+  owner of several premises answered differently, the sheet with the latest date counts.
+- **One owner, one vote, for a question not printed on the sheet**: decided by those who voted on it at the meeting, as
+  when the chair is elected. If your charter says otherwise, count such a question separately.
+
+**Turnout** lists which premises voted, in full or only a part of their area, without saying how.
+
+## Close the voting {#close}
+
+**Close the voting** makes the results final: each question is then accepted or not accepted, and votes can't be entered
+or annulled. If a sheet was forgotten, **Reopen the voting** brings entering back. Both are written to the action log.
+
 ## Through an agent {#mcp}
 
 An agent with the `pages` scope can prepare a meeting with the [`meeting_*` tools](../mcp.md) and look at its sheet.
-Starting, cancelling and deleting are proposals an administrator approves. Owners' names and filled-in sheets need the
-`personal` scope.
+Starting, closing, cancelling and deleting are proposals an administrator approves. The totals and the turnout can be read
+with the `read` scope. Owners' names, filled-in sheets, how people voted and entering sheets, for example from their
+scans, need the `personal` scope.

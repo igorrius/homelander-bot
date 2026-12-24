@@ -1,6 +1,10 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"net/url"
+	"strconv"
+)
 
 type demoMeetingText struct {
 	title, organisation, place, intro, surveyor string
@@ -34,20 +38,51 @@ var demoMeetingTexts = map[string]demoMeetingText{
 	},
 }
 
-// meetings turns the General meetings module on with a draft: the first question was decided at the meeting itself, the
-// fourth is withdrawn from the vote.
+// demoVoterNames are invented owners of the flats whose ownership nobody confirmed yet: their paper sheets are entered
+// by hand.
+var demoVoterNames = map[string][]string{
+	"uk": {"Савчук Олег", "Мельник Галина", "Кравець Юрій", "Литвин Оксана", "Гнатюк Роман", "Поліщук Віра", "Ткачук Андрій",
+		"Марченко Лідія", "Романюк Степан", "Шевчук Наталія", "Бойчук Тарас", "Клименко Ольга"},
+	"en": {"Oleh Savchuk", "Halyna Melnyk", "Yurii Kravets", "Oksana Lytvyn", "Roman Hnatiuk", "Vira Polishchuk", "Andrii Tkachuk",
+		"Lidiia Marchenko", "Stepan Romaniuk", "Nataliia Shevchuk", "Taras Boichuk", "Olha Klymenko"},
+}
+
+var demoVoteDocuments = map[string]string{"uk": "Витяг із реєстру прав № 100", "en": "Register extract No. 100"}
+
+// meetings turns the General meetings module on with two meetings of the same agenda: a draft, and a voting that runs
+// with votes in it. The first question was decided at the meeting itself, the fourth is withdrawn from the vote.
 func (s *seeder) meetings(cookie string) {
 	if s.err != nil {
 		return
 	}
 	t := demoMeetingTexts[s.t.lang]
 	s.call("PUT", "/api/v1/admin/modules/meetings", cookie, map[string]any{"enabled": true}, nil)
-	var m struct {
-		ID       int64          `json:"id"`
-		Rev      int            `json:"rev"`
-		Settings map[string]any `json:"settings"`
+	s.meeting(cookie, t, false)
+	if m := s.meeting(cookie, t, true); s.err == nil {
+		s.call("POST", fmt.Sprintf("/api/v1/admin/meetings/%d/start", m.ID), cookie, map[string]any{"rev": m.Rev}, nil)
+		s.meetingVotes(cookie, m)
 	}
+}
+
+type demoMeeting struct {
+	ID        int64          `json:"id"`
+	Rev       int            `json:"rev"`
+	Settings  map[string]any `json:"settings"`
+	Questions []struct {
+		ID int64 `json:"id"`
+	} `json:"questions"`
+}
+
+// meeting saves the demo's agenda; a running one votes with the flats of the first house, whose areas are known.
+func (s *seeder) meeting(cookie string, t demoMeetingText, running bool) demoMeeting {
+	var m demoMeeting
 	s.call("POST", "/api/v1/admin/meetings", cookie, map[string]any{"title": t.title, "from": 0}, &m)
+	if s.err != nil {
+		return m
+	}
+	if running {
+		m.Settings["types"], m.Settings["houseIds"] = []string{"apartment"}, []int64{1}
+	}
 	var qs []map[string]any
 	for i, q := range t.questions {
 		counting := "area"
@@ -59,5 +94,53 @@ func (s *seeder) meetings(cookie string) {
 	}
 	s.call("PUT", fmt.Sprintf("/api/v1/admin/meetings/%d", m.ID), cookie, map[string]any{"rev": m.Rev, "title": t.title,
 		"organisation": t.organisation, "heldOn": "2026-12-12", "heldAt": "18:00", "place": t.place, "surveyFrom": "2026-12-13",
-		"surveyTo": "2027-01-20", "intro": t.intro, "surveyor": t.surveyor, "settings": m.Settings, "questions": qs}, nil)
+		"surveyTo": "2027-01-20", "intro": t.intro, "surveyor": t.surveyor, "settings": m.Settings, "questions": qs}, &m)
+	return m
+}
+
+// meetingVotes enters votes for two flats of three: some at the meeting, the rest on sheets, one of them invalid.
+func (s *seeder) meetingVotes(cookie string, m demoMeeting) {
+	at := fmt.Sprintf("/api/v1/admin/meetings/%d", m.ID)
+	names := demoVoterNames[s.t.lang]
+	for n := 1; n <= 42 && s.err == nil; n++ {
+		if n%3 == 0 {
+			continue
+		}
+		var found struct {
+			Items []struct {
+				PremiseID int64  `json:"premiseId"`
+				Number    string `json:"number"`
+				Voters    []struct {
+					OwnershipID int64 `json:"ownershipId"`
+				} `json:"voters"`
+			} `json:"items"`
+		}
+		s.call("GET", at+"/find-voters?q="+url.QueryEscape(strconv.Itoa(n)), cookie, nil, &found)
+		if len(found.Items) == 0 || found.Items[0].Number != strconv.Itoa(n) {
+			continue
+		}
+		p := found.Items[0]
+		share := map[string]any{"premiseId": p.PremiseID, "ownerName": names[n%len(names)], "share": "1"}
+		body := map[string]any{"way": "sheet", "signedOn": fmt.Sprintf("2026-12-%d", 13+n%8), "document": demoVoteDocuments[s.t.lang] + strconv.Itoa(n)}
+		if len(p.Voters) > 0 {
+			share, body["document"] = map[string]any{"ownershipId": p.Voters[0].OwnershipID}, ""
+		}
+		body["shares"] = []any{share}
+		answer := func(q int) map[string]any {
+			a := "for"
+			if (n+q)%(q+3) == 0 {
+				a = "against"
+			}
+			return map[string]any{"questionId": m.Questions[q].ID, "answer": a}
+		}
+		as := []any{answer(1), answer(2), answer(4)}
+		if n%7 == 1 {
+			body["way"], as = "meeting", append(as, answer(0))
+		}
+		if n == 20 {
+			body["invalid"], as = "words", nil
+		}
+		body["answers"] = as
+		s.call("POST", at+"/ballots", cookie, body, nil)
+	}
 }

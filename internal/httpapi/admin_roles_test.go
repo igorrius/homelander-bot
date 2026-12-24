@@ -144,7 +144,7 @@ func TestPermissionCatalogEndpointModules(t *testing.T) {
 			t.Errorf("core entry %+v", p)
 		}
 	}
-	open, cams := list[38], list[39]
+	open, cams := list[39], list[40]
 	if open.Key != "module:gate.open" || open.Group != "module" || open.Module != "gate" ||
 		open.Name["en"] != "Open the barrier" || open.ModuleName["en"] != "Gate" || open.Risk ||
 		open.Implies == nil || len(open.Implies) != 0 {

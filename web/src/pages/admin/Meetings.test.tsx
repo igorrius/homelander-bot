@@ -10,7 +10,7 @@ import { renderApp } from '../../test/render'
 const on = feedModule({ code: 'meetings', nameKey: 'modules.meetings.name', descriptionKey: 'modules.meetings.description', defaultEnabled: false })
 const draft: Meeting = {
   id: 7, title: 'Збори 2026', state: 'draft', heldOn: '2026-12-12', surveyFrom: '2026-12-13', surveyTo: '2027-01-20', questionCount: 1,
-  startedAt: null, cancelledAt: null, updatedAt: '2026-12-10T10:00:00Z', organisation: 'ОСББ', heldAt: '18:00', place: '', intro: '', surveyor: '',
+  startedAt: null, cancelledAt: null, closedAt: null, updatedAt: '2026-12-10T10:00:00Z', organisation: 'ОСББ', heldAt: '18:00', place: '', intro: '', surveyor: '',
   cancelReason: '', rev: 3, ready: false,
   settings: { answers: { for: 'За', against: 'Проти', abstain: '' }, sheet: 'each', revote: false, results: 'residents', turnout: 'residents',
     houseIds: [], types: ['apartment'], fieldIds: [] },
@@ -51,4 +51,54 @@ describe('MeetingPage', () => {
     await user.click(screen.getByTestId('meeting-save'))
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/meetings/7')[0]?.body).toMatchObject({ settings: { answers: { for: a.for, against: a.against } } }))
   }, 15000)
+})
+
+describe('A running voting', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+  const open: Meeting = { ...draft, state: 'open', startedAt: '2026-12-13T10:00:00Z', issues: [],
+    questions: [draft.questions[0], { ...draft.questions[0], id: 6, title: 'Ремонт' }] }
+  const results = {
+    questions: [
+      { questionId: 5, number: 1, base: 'area', majority: 50, for: 24999, against: 0, abstain: 0, total: 50000, missing: 2, verdict: 'waiting' },
+      { questionId: 6, number: 2, base: 'area', majority: 50, for: 30000, against: 0, abstain: 0, total: 50000, missing: 0, verdict: 'accepted' },
+    ],
+    turnout: { premises: 10, full: 6, part: 0, area: 50000, voted: 30000, owners: 6, sheets: 6, atMeeting: 0, noScan: 0, invalid: 0, annulled: 0 },
+    ownersTotal: 0, ownersKnown: false, needOwners: false,
+  }
+  const voter = { ownershipId: 9, ownerId: 3, name: 'Олена Тест', rep: '', share: '1/1', weight: 5000, voted: '', ballotId: 0, sheetDone: false }
+  const votes = {
+    ...routes, 'GET /admin/meetings/7': { body: open }, 'GET /admin/meetings/7/results': { body: results },
+    'GET /admin/meetings/7/ballots': { body: { items: [], total: 0 } },
+    'GET /admin/meetings/7/find-voters': { body: { items: [{ premiseId: 2, house: '', number: '17', type: 'apartment', area: 5000, voters: [voter], free: '1/1' }] } },
+  }
+
+  it('never rounds a missing vote up to the half', async () => {
+    mockApi(votes)
+    renderApp('/admin/meetings/7')
+    const q = await screen.findByTestId('result-1')
+    expect(q).toHaveTextContent('49,99')
+    expect(q).toHaveTextContent(uk.meetings.results.verdict.waiting)
+    expect(screen.getByTestId('result-2')).toHaveTextContent(uk.meetings.results.verdict.accepted)
+  })
+
+  it('saves a sheet only when every question is answered', async () => {
+    const { calls } = mockApi({ ...votes, 'POST /admin/meetings/7/ballots': { status: 201, body: {} } })
+    const { user } = renderApp('/admin/meetings/7')
+    await user.click(await screen.findByRole('tab', { name: new RegExp(uk.meetings.tabs.ballots) }))
+    await user.click(await screen.findByTestId('ballot-add'))
+    const form = await screen.findByRole('dialog')
+    await user.type(within(form).getByPlaceholderText(uk.meetings.voters.search), '17')
+    await user.click(await within(form).findByText('Олена Тест'))
+    await user.type(within(form).getByLabelText(new RegExp(uk.meetings.ballot.signedOn)), '14.12.2026')
+    await user.click(within(within(form).getByTestId('answer-1')).getByRole('button', { name: 'За' }))
+    expect(screen.getByTestId('ballot-next')).toBeDisabled()
+    await user.click(within(within(form).getByTestId('answer-2')).getByRole('button', { name: 'Проти' }))
+    await user.click(screen.getByTestId('ballot-next'))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/meetings/7/ballots')[0]?.body).toMatchObject({
+      way: 'sheet', signedOn: '2026-12-14', shares: [{ ownershipId: 9 }], invalid: '', replace: false,
+      answers: [{ questionId: 5, answer: 'for' }, { questionId: 6, answer: 'against' }],
+    }))
+  }, 20000)
 })

@@ -11,7 +11,7 @@ import { PageLink } from '../../components/PageLink'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { ModuleGate } from './ModuleOff'
 
-const stateColor: Record<MeetingState, string> = { draft: 'gray', open: 'green', cancelled: 'red' }
+const stateColor: Record<MeetingState, string> = { draft: 'gray', open: 'green', closed: 'blue', cancelled: 'red' }
 
 export function MeetingStateBadge({ state }: { state: MeetingState }) {
   const { t } = useTranslation()

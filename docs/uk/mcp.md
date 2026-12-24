@@ -310,8 +310,12 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `person_merge` | запропонувати [об'єднати дубль акаунта](guide/people.md#merge) з акаунтом, який лишається, за двома телефонами від адміна; завжди пропозиція, відповідь ніколи не називає людей; потрібен `personal` |
 | `requests_process_publish` | опублікувати чернетку процесу як нову версію, за потреби перенісши відкриті звернення за зіставленням кроків: [пропозиція](#proposals); потрібен `settings` |
 | `meeting_list`, `meeting_get`, `meeting_create`, `meeting_save`, `meeting_file_upload`, `meeting_sheet` | підготувати [загальні збори](guide/meetings.md): тексти, порядок денний, налаштування й файли, і подивитися на листок, який отримають люди; для змін потрібен `pages` |
-| `meeting_start`, `meeting_cancel`, `meeting_delete` | почати або скасувати голосування, видалити чернетку: завжди [пропозиція](#proposals); потрібен `pages` |
+| `meeting_start`, `meeting_close`, `meeting_cancel`, `meeting_delete` | почати, завершити або скасувати голосування, видалити чернетку: завжди [пропозиція](#proposals); потрібен `pages` |
 | `meeting_voters`, `meeting_voter_sheet` | хто голосує, з частками й вагою голосу, і заповнений листок одного власника; потрібен `personal` |
+| `meeting_results`, `meeting_turnout` | підсумки голосування і які приміщення взяли участь (але не як голосували) |
+| `meeting_owners_total` | вказати кількість співвласників для питань «один власник, один голос»; потрібен `pages` |
+| `meeting_find_voters`, `meeting_ballots` | чий це листок і які голоси внесено; потрібен `personal` |
+| `meeting_scan_upload`, `meeting_ballot_add`, `meeting_ballot_scans`, `meeting_ballot_annul` | внести паперовий листок зі сканом або анулювати помилковий голос; потрібен `personal` |
 | `label_list`, `label_save`, `label_delete` | читає [мітки](guide/chats.md#labels) з чатами й темами, де вони висять, створює й перейменовує їх; видалення — [пропозиція](#proposals). Мітки зі `status_id` [веде система за статусом проживання](guide/chats.md#labels-by-residency-status): їх не можна перейменувати чи видалити |
 | `notifications_save` | обирає, хто отримує один вид системних сповіщень (нові заявки, відкликані згоди, проблеми модулів): нікому, усім адмінам або міткам |
 | `chat_list` | читає чати й канали, де бот є чи був: стан, права бота, теми й мітки; ніколи не повідомлення чи учасників |
