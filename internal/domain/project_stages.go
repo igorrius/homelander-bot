@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"slices"
 	"strings"
 )
 
@@ -13,18 +14,21 @@ const (
 )
 
 // StageInput is what changes in a stage (or in a project's own collection); nil fields
-// stay as they are. Target 0 clears the target.
+// stay as they are. Target 0 clears the target. TargetFromEstimate makes the target the total of the stage's
+// estimate; off, the target stays the same number unless Target gives another.
 type StageInput struct {
-	Title          *string
-	Status         *ProjectStatus
-	Target         *int64
-	CollectionOpen *bool
-	Suggest        *SuggestMode
+	Title              *string
+	Status             *ProjectStatus
+	Target             *int64
+	CollectionOpen     *bool
+	Suggest            *SuggestMode
+	TargetFromEstimate *bool
 }
 
 // onlyStatus reports whether the input changes nothing but the status (the "Work" tick).
 func (in StageInput) onlyStatus() bool {
-	return in.Status != nil && in.Title == nil && in.Target == nil && in.CollectionOpen == nil && in.Suggest == nil
+	return in.Status != nil && in.Title == nil && in.Target == nil && in.CollectionOpen == nil && in.Suggest == nil &&
+		in.TargetFromEstimate == nil
 }
 
 func (in StageInput) apply(st *ProjectStage) map[string]fieldChange {
@@ -39,7 +43,11 @@ func (in StageInput) apply(st *ProjectStage) map[string]fieldChange {
 		changed["status"] = fieldChange{st.Status, *in.Status}
 		st.Status = *in.Status
 	}
-	if in.Target != nil {
+	if in.TargetFromEstimate != nil && *in.TargetFromEstimate != st.TargetFromEstimate {
+		changed["targetFromEstimate"] = fieldChange{st.TargetFromEstimate, *in.TargetFromEstimate}
+		st.TargetFromEstimate = *in.TargetFromEstimate
+	}
+	if in.Target != nil && !st.TargetFromEstimate {
 		var t *int64
 		if *in.Target != 0 {
 			t = ptrTo(*in.Target)
@@ -88,10 +96,13 @@ func checkStage(st ProjectStage, all []ProjectStage) error {
 
 // moneyChanged refuses a change of a stage's collection settings while the project has no collection (§4.3).
 func moneyChanged(p Project, changed map[string]fieldChange) error {
+	if c, ok := changed["targetFromEstimate"]; ok && c.To == true && !p.EstimateOn {
+		return &ValidationError{Fields: map[string]string{"targetFromEstimate": "estimate_off"}}
+	}
 	if p.CollectionOn {
 		return nil
 	}
-	for _, k := range []string{"target", "collectionOpen", "suggest"} {
+	for _, k := range []string{"target", "targetFromEstimate", "collectionOpen", "suggest"} {
 		if _, ok := changed[k]; ok {
 			return &ValidationError{Fields: map[string]string{"collection": "off"}}
 		}
@@ -269,8 +280,8 @@ func (s *ProjectService) UpdateStage(ctx context.Context, id, stageID int64, in 
 }
 
 // DeleteStage removes a stage; the project's last stage becomes its hidden stage again.
-// A stage whose collection is open is not deleted, nor one with contributions or live expenses (but the last
-// stage, which keeps them as the project's own). Its closing record and photos go with it.
+// A stage whose collection is open is not deleted, nor one with contributions, live expenses or
+// estimate lines (but the last stage, which keeps them as the project's own). Its closing record and photos go with it.
 func (s *ProjectService) DeleteStage(ctx context.Context, id, stageID int64, u User, a Actor) error {
 	var dropped []string
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -295,6 +306,13 @@ func (s *ProjectService) DeleteStage(ctx context.Context, id, stageID int64, u U
 				return err
 			} else if used {
 				return &ValidationError{Fields: map[string]string{"stage": "has_expenses"}}
+			}
+			lines, err := s.R.Estimates.List(ctx, p.ID)
+			if err != nil {
+				return err
+			}
+			if slices.ContainsFunc(lines, func(l EstimateLine) bool { return l.StageID == st.ID }) {
+				return &ValidationError{Fields: map[string]string{"stage": "has_estimate"}}
 			}
 		}
 		if dropped, err = s.dropStageFiles(ctx, p.ID, []int64{st.ID}, "stage deleted", a); err != nil {

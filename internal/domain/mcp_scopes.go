@@ -13,7 +13,7 @@ const (
 	ScopeData     = "data"     // data space writes and image uploads
 	ScopePages    = "pages"    // site, simple page, news post and questionnaire drafts
 	ScopeStock    = "stock"    // housing stock: houses, entrances, premises and their rules
-	ScopeSettings = "settings" // community settings: the site's texts, residency statuses, modules
+	ScopeSettings = "settings" // community settings: the site's texts, residency statuses, modules, projects' estimates and expenses
 	ScopeModules  = "modules"  // build, test and propose modules (an admin installs them)
 	// ScopeRoles lets an agent read roles, make and narrow them, and propose wider rights. It is never in the default
 	// set and never granted because an agent asks (ParseScopes drops it): only an Administrator's tick on the consent

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"encoding/xml"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -12,6 +13,12 @@ import (
 // WriteXLSX writes rows as a minimal Excel workbook with one sheet: every cell an inline string, the first row
 // bold and frozen. Enough for exports people open in Excel, LibreOffice or Google Sheets.
 func WriteXLSX(w io.Writer, sheet string, rows [][]string) error {
+	return WriteXLSXNumbers(w, sheet, rows)
+}
+
+// WriteXLSXNumbers is WriteXLSX with the cells of the columns in numbers (from 0) that read as numbers ("1250.50")
+// written as numbers, so the sheet can add them up.
+func WriteXLSXNumbers(w io.Writer, sheet string, rows [][]string, numbers ...int) error {
 	zw := zip.NewWriter(w)
 	files := []struct{ name, body string }{
 		{"[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -86,6 +93,10 @@ func WriteXLSX(w io.Writer, sheet string, rows [][]string) error {
 		}
 		for ci, c := range r {
 			if c == "" {
+				continue
+			}
+			if _, err := strconv.ParseFloat(c, 64); err == nil && ri > 0 && slices.Contains(numbers, ci) {
+				b.WriteString(`<c r="` + xlsxColumn(ci) + rn + `" s="0"><v>` + c + `</v></c>`)
 				continue
 			}
 			b.WriteString(`<c r="` + xlsxColumn(ci) + rn + `" t="inlineStr" s="` + style + `"><is><t xml:space="preserve">` + xmlText(c) + `</t></is></c>`)

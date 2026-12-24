@@ -104,6 +104,7 @@ func newReportEnv(t *testing.T) *reportEnv {
 		community := &domain.CommunityReportService{R: e.r, Now: now, Modules: re.modules, I18n: tr, DefaultLocale: locale, Location: time.UTC}
 		re.render = &fakeRenderer{real: report.New(tr)}
 		e.deps.Reports = &domain.ReportLibrary{R: e.r, Now: now, Polls: re.polls, Projects: re.projects, Community: community, DefaultLocale: locale}
+		e.deps.Projects = re.projects
 		e.deps.Render = re.render
 		e.deps.Health = newTelemetry(t)
 		e.deps.Fields.Property = &domain.PropertyService{R: e.r, Now: now, Modules: re.modules, Location: time.UTC,

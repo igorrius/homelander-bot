@@ -190,6 +190,8 @@ type ProjectInput struct {
 	LabelIDs *[]int64
 	// CollectionOn and ExpensesOn switch the parts of the project (§4.3).
 	CollectionOn, ExpensesOn *bool
+	// EstimateOn and ShowEstimate switch the estimate and its place in the residents' cabinet.
+	EstimateOn, ShowEstimate *bool
 	// Progress sets the team's percentage (0–100) for a project without stages; ClearProgress removes it.
 	Progress      *int
 	ClearProgress bool
@@ -305,6 +307,8 @@ func (in ProjectInput) apply(p *Project) map[string]fieldChange {
 	flag("showBalance", in.ShowBalance, &p.ShowBalance)
 	flag("collectionOn", in.CollectionOn, &p.CollectionOn)
 	flag("expensesOn", in.ExpensesOn, &p.ExpensesOn)
+	flag("estimateOn", in.EstimateOn, &p.EstimateOn)
+	flag("showEstimate", in.ShowEstimate, &p.ShowEstimate)
 	str("sitePage", in.SitePage, &p.SitePage)
 	if next := in.Progress; next != nil || in.ClearProgress {
 		if !equalPtr(next, p.Progress) {
@@ -859,6 +863,11 @@ func (s *ProjectService) Update(ctx context.Context, id int64, in ProjectInput, 
 		}
 		if c, ok := changed["collectionOn"]; ok && c.To == false {
 			if err := s.closeCollection(ctx, p, a); err != nil {
+				return err
+			}
+		}
+		if c, ok := changed["estimateOn"]; ok && c.To == false {
+			if err := s.freezeTargets(ctx, p, a); err != nil {
 				return err
 			}
 		}

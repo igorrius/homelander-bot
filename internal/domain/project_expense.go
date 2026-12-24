@@ -32,6 +32,8 @@ type Expense struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	DeletedAt *time.Time
+	// LineID is the estimate line the expense pays for; nil: outside the estimate.
+	LineID *int64
 	// Files are its receipts (filled by the service, not stored on the row): live ones, oldest first.
 	Files []ProjectFile
 }
@@ -44,6 +46,7 @@ type ExpenseSnapshot struct {
 	Day     string       `json:"day"`
 	State   ExpenseState `json:"state"`
 	FileIDs []int64      `json:"fileIds"`
+	LineID  *int64       `json:"estimateLineId,omitempty"`
 }
 
 // Snapshot returns the expense's fields for its history.
@@ -52,7 +55,7 @@ func (e Expense) Snapshot() ExpenseSnapshot {
 	for _, f := range e.Files {
 		ids = append(ids, f.ID)
 	}
-	return ExpenseSnapshot{StageID: e.StageID, What: e.What, Amount: e.Amount, Day: e.Day, State: e.State, FileIDs: ids}
+	return ExpenseSnapshot{StageID: e.StageID, What: e.What, Amount: e.Amount, Day: e.Day, State: e.State, FileIDs: ids, LineID: e.LineID}
 }
 
 // ExpenseEvent is one version of an expense: what happened, who did it, when and why.
@@ -66,14 +69,15 @@ type ExpenseEvent struct {
 	Reason    string
 }
 
-// ProjectFile is a file of the projects module: a receipt of an expense or a photo / act of a stage's closing
-// (exactly one of ExpenseID and StageID): a file of the file store (owner "project") tied to it (design §7).
+// ProjectFile is a file of the projects module: a receipt of an expense, a photo / act of a stage's closing or
+// a contractor's quote of the estimate (exactly one of ExpenseID, StageID and Estimate): a file of the file store (owner "project") tied to it (design §7).
 type ProjectFile struct {
 	ID           int64
 	FileID       int64
 	ProjectID    int64
 	ExpenseID    *int64
 	StageID      *int64
+	Estimate     bool
 	FileName     string
 	ContentType  string
 	Size         int64
@@ -128,7 +132,7 @@ type ExpenseRepo interface {
 	// StageInUse reports whether a stage has live expenses.
 	StageInUse(ctx context.Context, stageID int64) (bool, error)
 
-	// CreateFile ties f.FileID to its expense or stage and sets f.ID.
+	// CreateFile ties f.FileID to its expense, stage or the estimate and sets f.ID.
 	CreateFile(ctx context.Context, f *ProjectFile) error
 	File(ctx context.Context, id int64) (ProjectFile, error)
 	// Files returns a project's live files, oldest first.

@@ -36,6 +36,13 @@ func (h handlerCtx) expenseRoutes() map[string]http.HandlerFunc {
 		"GET /{id}/files/{fid}":             h.projectFile,
 		"GET /{id}/contributions.csv":       h.exportContributions,
 		"GET /{id}/expenses.csv":            h.exportExpenses,
+		"GET /{id}/estimate":                h.projectEstimate,
+		"POST /{id}/estimate/lines":         h.addEstimateLine,
+		"PATCH /{id}/estimate/lines/{lid}":  h.editEstimateLine,
+		"DELETE /{id}/estimate/lines/{lid}": h.deleteEstimateLine,
+		"POST /{id}/estimate/files":         h.addEstimateFiles,
+		"GET /{id}/estimate/history":        h.estimateHistory,
+		"GET /{id}/estimate.xlsx":           h.exportProjectEstimate,
 	}
 }
 
@@ -98,12 +105,15 @@ type expenseDTO struct {
 	CreatedAt *time.Time          `json:"createdAt,omitempty"`
 	UpdatedAt *time.Time          `json:"updatedAt,omitempty"`
 	DeletedAt *time.Time          `json:"deletedAt,omitempty"`
+	// LineID is the estimate line it pays for, for the Money and Project team and admins; absent: outside the estimate.
+	LineID *int64 `json:"estimateLineId,omitempty"`
 }
 
 func toExpense(r *http.Request, n *namer, e domain.Expense, full bool) expenseDTO {
 	out := expenseDTO{ID: e.ID, StageID: e.StageID, What: e.What, Amount: e.Amount, Day: e.Day, State: e.State, Files: fileDTOs(r, e.Files)}
 	if full {
 		out.Reason, out.CreatedBy, out.UpdatedBy, out.DeletedBy = e.Reason, n.name(r, e.CreatedBy), n.name(r, e.UpdatedBy), n.name(r, e.DeletedBy)
+		out.LineID = e.LineID
 		out.CreatedAt, out.UpdatedAt, out.DeletedAt = &e.CreatedAt, &e.UpdatedAt, e.DeletedAt
 	}
 	return out
@@ -179,6 +189,13 @@ func expenseInput(r *http.Request, files []domain.UploadFile) (domain.ExpenseInp
 			v["stageId"] = "invalid"
 		}
 		in.StageID = id
+	}
+	if raw := r.FormValue("estimateLineId"); raw != "" { // "0": outside the estimate; absent: as it is
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id < 0 {
+			v["estimateLineId"] = "invalid"
+		}
+		in.LineID = &id
 	}
 	if raw := strings.TrimSpace(r.FormValue("amount")); raw != "" {
 		a, err := strconv.ParseInt(raw, 10, 64)
@@ -340,7 +357,7 @@ func (h handlerCtx) closeStage(w http.ResponseWriter, r *http.Request) {
 	h.reloadProject(w, r, id, http.StatusOK)
 }
 
-// deleteProjectFile deletes a closing photo or act (receipts are removed by editing their expense).
+// deleteProjectFile deletes a closing photo or act or a file of the estimate (receipts are removed by editing their expense).
 func (h handlerCtx) deleteProjectFile(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r, "id")
 	if err != nil {

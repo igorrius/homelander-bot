@@ -1,0 +1,19 @@
+.money {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage {
+  background: var(--mantine-color-default-hover);
+}
+
+.stage > td {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+/* On a phone every line is a small card of the same two halves: plan on the left, fact on the right. */
+.item {
+  border-top: 1px solid var(--mantine-color-default-border);
+  padding-block: var(--mantine-spacing-xs);
+}

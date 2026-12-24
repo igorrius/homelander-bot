@@ -111,6 +111,9 @@ type Project struct {
 	CollectionOn bool
 	// ExpensesOn: the project keeps expenses (§4.3, §7), independent of the collection.
 	ExpensesOn bool
+	// EstimateOn: the project keeps an estimate (#460); ShowEstimate: residents see its lines, plan and fact.
+	EstimateOn   bool
+	ShowEstimate bool
 	// Progress is the team's percentage (0–100) for a project without stages; nil = not set.
 	Progress *int
 	// SitePage is a custom page an agent built for the project: a site path or an https address.
@@ -131,15 +134,17 @@ func (p Project) Published() bool { return p.PublishedAt != nil }
 // ProjectStage is a stage of a project; a project without stages has one Hidden stage.
 // Target is in minor units (kopecks); nil = no target.
 type ProjectStage struct {
-	ID             int64
-	ProjectID      int64
-	Position       int
-	Hidden         bool
-	Title          string
-	Status         ProjectStatus
-	Target         *int64
-	CollectionOpen bool
-	Suggest        SuggestMode
+	ID        int64
+	ProjectID int64
+	Position  int
+	Hidden    bool
+	Title     string
+	Status    ProjectStatus
+	Target    *int64
+	// TargetFromEstimate: Target is the total of the stage's estimate, computed on every read, never typed.
+	TargetFromEstimate bool
+	CollectionOpen     bool
+	Suggest            SuggestMode
 	// The closing record (§7): set when the status becomes Done; kept when the stage is reopened.
 	ClosedNote string
 	ClosedBy   *int64
