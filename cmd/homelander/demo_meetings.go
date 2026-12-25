@@ -9,6 +9,7 @@ import (
 
 type demoMeetingText struct {
 	title, organisation, place, intro, surveyor string
+	chair, clerk, course                        string
 	questions                                   [][2]string
 }
 
@@ -16,7 +17,8 @@ var demoMeetingTexts = map[string]demoMeetingText{
 	"uk": {
 		title: "Загальні збори, грудень 2026", organisation: "ОСББ «Сонячний двір»", place: "Хол першого під'їзду",
 		intro:    "Збори скликало правління. Письмове опитування проводиться серед співвласників, які не голосували на зборах.",
-		surveyor: "Коваленко Ірина Петрівна, голова правління",
+		surveyor: "Коваленко Ірина Петрівна, голова правління", chair: "Коваленко Ірина Петрівна", clerk: "Мельник Олег Іванович",
+		course: "Збори відкрила голова правління. Вона розповіла, з чого складається кошторис і чому внесок на утримання зростає.\n\nСпіввласники запитали:\n\n- чи можна замінити двері без ремонтного фонду. Відповідь: ні, грошей на утримання для цього замало;\n- коли почнуть роботи. Відповідь: навесні, коли правління обере підрядника.\n\nПитання про шлагбаум зняли з голосування: спершу правління погодить проєкт із містом.",
 		questions: [][2]string{
 			{"Про обрання голови зборів", "Обрати головою зборів голову правління."},
 			{"Про затвердження кошторису на 2027 рік", "Затвердити кошторис на 2027 рік. Внески з **01 січня 2027 року**:\n\n- на утримання будинку: **12,50 грн** за 1 м² на місяць;\n- до ремонтного фонду: **3,00 грн** за 1 м² на місяць.\n\nВнески сплачуються до 20 числа місяця, наступного за звітним."},
@@ -28,7 +30,8 @@ var demoMeetingTexts = map[string]demoMeetingText{
 	"en": {
 		title: "General meeting, December 2026", organisation: "Sunny Yard Homeowners Association", place: "The hall of entrance 1",
 		intro:    "The board called the meeting. The written survey is for co-owners who did not vote at the meeting.",
-		surveyor: "Iryna Kovalenko, chair of the board",
+		surveyor: "Iryna Kovalenko, chair of the board", chair: "Iryna Kovalenko", clerk: "Oleh Melnyk",
+		course: "The chair of the board opened the meeting. She explained what the budget is made of and why the maintenance fee grows.\n\nThe co-owners asked:\n\n- whether the doors can be replaced without the repair fund. Answer: no, the maintenance money is not enough;\n- when the works start. Answer: in spring, once the board has chosen a contractor.\n\nThe question about the barrier was withdrawn: the board will agree the project with the city first.",
 		questions: [][2]string{
 			{"Electing the chair of the meeting", "Elect the chair of the board as the chair of the meeting."},
 			{"Approving the budget for 2027", "Approve the budget for 2027. Fees from **1 January 2027**:\n\n- building maintenance: **UAH 12.50** per m² a month;\n- repair fund: **UAH 3.00** per m² a month.\n\nFees are paid by the 20th of the next month."},
@@ -66,6 +69,8 @@ func (s *seeder) meetings(cookie string, residents int64) {
 		s.call("POST", fmt.Sprintf("/api/v1/admin/meetings/%d/start", m.ID), cookie, map[string]any{"rev": m.Rev}, nil)
 		s.meetingVotes(cookie, m)
 		s.meetingSends(cookie, m, residents)
+		s.call("PUT", fmt.Sprintf("/api/v1/admin/meetings/%d/protocol", m.ID), cookie, map[string]any{"number": "3", "date": demoDay(0),
+			"chair": t.chair, "secretary": t.clerk, "course": t.course}, nil)
 	}
 }
 

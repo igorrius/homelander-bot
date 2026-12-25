@@ -1,17 +1,20 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Meeting } from '../../api/meetings'
 import { i18n } from '../../i18n'
+import { openKeyFile } from '../../lib/kep/client'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
 import { adminRoutes, feedModule } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
+vi.mock('../../lib/kep/client', () => ({ openKeyFile: vi.fn() }))
+const noProtocol = { number: '', date: '', chair: '', secretary: '', course: '', documentId: 0 }
 const on = feedModule({ code: 'meetings', nameKey: 'modules.meetings.name', descriptionKey: 'modules.meetings.description', defaultEnabled: false })
 const draft: Meeting = {
   id: 7, title: 'Збори 2026', state: 'draft', heldOn: '2026-12-12', surveyFrom: '2026-12-13', surveyTo: '2027-01-20', questionCount: 1, trial: false,
   startedAt: null, cancelledAt: null, closedAt: null, updatedAt: '2026-12-10T10:00:00Z', organisation: 'ОСББ', heldAt: '18:00', place: '', intro: '', surveyor: '',
-  cancelReason: '', rev: 3, ready: false, tell: 0,
+  cancelReason: '', rev: 3, ready: false, tell: 0, protocol: noProtocol,
   settings: { answers: { for: 'За', against: 'Проти', abstain: '' }, sheet: 'each', revote: false, results: 'residents', turnout: 'residents',
     houseIds: [], types: ['apartment'], fieldIds: [], trial: false, tell: 'voters', labelIds: [] },
   questions: [{ id: 5, title: 'Кошторис', resolution: '', counting: 'area', majority: 50, onSheet: true, withdrawn: false, files: [] }],
@@ -64,7 +67,7 @@ describe('A running voting', () => {
       { questionId: 5, number: 1, base: 'area', majority: 50, for: 24999, against: 0, abstain: 0, total: 50000, missing: 2, verdict: 'waiting' },
       { questionId: 6, number: 2, base: 'area', majority: 50, for: 30000, against: 0, abstain: 0, total: 50000, missing: 0, verdict: 'accepted' },
     ],
-    turnout: { premises: 10, full: 6, part: 0, area: 50000, voted: 30000, owners: 6, sheets: 6, atMeeting: 0, electronic: 2, checking: 1, noScan: 0, invalid: 0, annulled: 0 },
+    turnout: { premises: 10, full: 6, part: 0, area: 50000, voted: 30000, owners: 6, sheets: 6, atMeeting: 0, electronic: 2, checking: 1, unsigned: 0, noScan: 0, invalid: 0, annulled: 0 },
     ownersTotal: 0, ownersKnown: false, needOwners: false,
     reminders: { people: 3, invitedAt: '2026-12-13T10:00:00Z', remindedAt: null },
   }
@@ -156,4 +159,69 @@ describe('A running voting', () => {
     expect(within(dialog).getByText(uk.meetings.ballot.copy).closest('a')).toHaveAttribute('href', expect.stringContaining('/admin/meetings/7/ballots/4/copy'))
     expect(within(dialog).queryByText(uk.meetings.ballot.scan)).not.toBeInTheDocument()
   }, 20000)
+})
+
+describe('The end of a voting', () => {
+  beforeEach(async () => {
+    vi.mocked(openKeyFile).mockReset()
+    await i18n.changeLanguage('uk')
+  })
+  const closed: Meeting = { ...draft, state: 'closed', startedAt: '2026-12-13T10:00:00Z', closedAt: '2027-01-21T10:00:00Z', issues: [] }
+  const signatures = feedModule({ code: 'signatures', nameKey: 'modules.signatures.name', descriptionKey: 'modules.signatures.description' })
+  const cs = { sheets: 4, signed: 1, waiting: 0, confirmDoc: 0, left: [{ ballotId: 11, reason: '' }, { ballotId: 12, reason: '' }, { ballotId: 13, reason: '' }],
+    surveyor: 'Коваленко О. П.', certName: '' }
+  const base = { ...routes, 'GET /admin/modules': { body: [feedModule(), on, signatures] }, 'GET /admin/meetings/7': { body: closed },
+    'GET /admin/meetings/7/ballots': { body: { items: [], total: 0 } } }
+  const url = (n: number) => `/admin/meetings/7/countersign/${n}`
+
+  async function openKey(name: string, replies: Record<number, unknown>) {
+    let left = cs.left
+    const api = mockApi({ ...base, 'GET /admin/meetings/7/countersign': () => ({ body: { ...cs, signed: 4 - left.length, left } }),
+      ...Object.fromEntries(cs.left.flatMap(({ ballotId: n }) => [[`GET ${url(n)}/document`, { body: `sheet ${n}` }],
+        [`POST ${url(n)}`, () => { left = left.filter((x) => x.ballotId !== n); return { status: 201, body: replies[n] ?? { status: 'valid' } } }]])) })
+    const sign = vi.fn(async () => new Uint8Array([1, 2]))
+    const close = vi.fn()
+    vi.mocked(openKeyFile).mockResolvedValue({ sign, close, certs: [{ keyId: 'A', name, organisation: '', issuer: 'Надавач', validFrom: '2020-01-01T00:00:00Z',
+      validTo: '2090-01-01T00:00:00Z', qualified: true, qscd: false }] })
+    const { user } = renderApp('/admin/meetings/7')
+    await user.click(await screen.findByRole('tab', { name: new RegExp(uk.meetings.tabs.ballots) }))
+    await user.click(await screen.findByTestId('countersign-open'))
+    await user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, new File(['key'], 'key.jks'))
+    await user.type(screen.getByTestId('key-password'), 'secret')
+    await user.click(screen.getByTestId('key-open'))
+    await screen.findByTestId('key-cert-facts')
+    return { ...api, user, sign, close }
+  }
+  const sent = (calls: Parameters<typeof callsTo>[0]) => cs.left.map(({ ballotId: n }) => callsTo(calls, `POST ${url(n)}`).length)
+
+  it('signs every sheet with a key opened once', async () => {
+    const { calls, user, sign, close } = await openKey('КОВАЛЕНКО ОЛЕНА', {})
+    expect(screen.queryByText(/видано на ім/)).not.toBeInTheDocument()
+    await user.click(screen.getByTestId('key-sign'))
+    expect(await screen.findByText(uk.meetings.countersign.done)).toBeInTheDocument()
+    expect(sent(calls)).toEqual([1, 1, 1])
+    expect(sign).toHaveBeenCalledTimes(3)
+    expect(openKeyFile).toHaveBeenCalledTimes(1)
+    expect(close).toHaveBeenCalled()
+  }, 15000)
+
+  it('stops at a refused signature and warns about another name', async () => {
+    const { calls, user } = await openKey('ІНШИЙ ПЕТРО', { 12: { status: 'rejected', reason: 'revoked' } })
+    expect(screen.getByText(/видано на ім’я ІНШИЙ ПЕТРО/)).toBeInTheDocument()
+    await user.click(screen.getByTestId('key-sign'))
+    expect(await screen.findByText(new RegExp(uk.signatures.reason.revoked))).toBeInTheDocument()
+    expect(sent(calls)).toEqual([1, 1, 0])
+  }, 15000)
+
+  it('saves the protocol and offers to send it once it is saved', async () => {
+    const saved = { ...closed, protocol: { ...noProtocol, chair: 'Коваленко' } }
+    const { calls } = mockApi({ ...base, 'PUT /admin/meetings/7/protocol': { body: saved } })
+    const { user } = renderApp('/admin/meetings/7')
+    await user.click(await screen.findByRole('tab', { name: uk.meetings.tabs.protocol }))
+    await user.type(await screen.findByLabelText(uk.meetings.protocol.chair), 'Коваленко')
+    expect(screen.getByTestId('protocol-send-open')).toBeDisabled()
+    await user.click(screen.getByTestId('protocol-save'))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/meetings/7/protocol')[0]?.body).toMatchObject({ chair: 'Коваленко' }))
+    await waitFor(() => expect(screen.getByTestId('protocol-send-open')).toBeEnabled())
+  }, 15000)
 })

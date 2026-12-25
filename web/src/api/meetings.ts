@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import type { PickedFile } from '../lib/files'
 import { api, type ApiError } from './client'
+import type { Signature, SignatureStatus } from './signatures'
 import type { PremiseType } from './types'
 
 /** General meetings of co-owners: the agenda, the voting's settings, the sheet people fill in and who votes. */
@@ -88,6 +89,17 @@ export interface Meeting extends MeetingRow, MeetingDraft {
   ready: boolean
   /** How many people the bot will invite when a draft starts. */
   tell: number
+  protocol: MeetingProtocol
+}
+
+/** What the board writes in the protocol; documentId is the document for signature made of it, 0 for none. */
+export interface MeetingProtocol {
+  number: string
+  date: string
+  chair: string
+  secretary: string
+  course: string
+  documentId: number
 }
 
 export interface MeetingVoter {
@@ -229,6 +241,8 @@ export interface MeetingTurnout {
   electronic: number
   /** Signed in the cabinet, but the signature is still being checked. */
   checking: number
+  /** Signed in the cabinet, without the surveyor's signature yet. */
+  unsigned: number
   noScan: number
   invalid: number
   annulled: number
@@ -289,6 +303,8 @@ export interface Ballot {
   createdAt: string
   annulledAt: string | null
   annulReason: string
+  /** The surveyor's signature under a sheet signed in the cabinet, '' for none. */
+  countersign: SignatureStatus | ''
 }
 
 export interface NewBallot {
@@ -371,6 +387,51 @@ export const useRemindVoters = (id: number) =>
 export const ballotCopyURL = (id: number, ballot: number, lang: string) =>
   `/api/v1/admin/meetings/${id}/ballots/${ballot}/copy?lang=${encodeURIComponent(lang)}`
 export const ballotBundleURL = (id: number, ballot: number) => `/api/v1/admin/meetings/${id}/ballots/${ballot}/bundle`
+
+// ---- the surveyor's signature and the protocol ----
+
+export interface Countersigns {
+  sheets: number
+  signed: number
+  waiting: number
+  /** The document whose certificate waits for an admin, 0 for none: until then nobody signs on. */
+  confirmDoc: number
+  left: { ballotId: number; reason: string }[]
+  surveyor: string
+  /** The caller's own certificate name an admin confirmed before, '' for none. */
+  certName: string
+}
+
+export const useCountersigns = (id: number, enabled: boolean) =>
+  useQuery({ queryKey: [...votesKey(id), 'countersign'], enabled, queryFn: () => api<Countersigns>(`/admin/meetings/${id}/countersign`) })
+
+/** Reads the votes again after signatures were sent one by one. */
+export function useVotesChanged(id: number) {
+  const qc = useQueryClient()
+  return () => qc.invalidateQueries({ queryKey: votesKey(id) })
+}
+
+/** The sheet the surveyor signs. */
+export async function countersignPDF(id: number, ballot: number): Promise<Uint8Array> {
+  const res = await fetch(`/api/v1/admin/meetings/${id}/countersign/${ballot}/document`, { credentials: 'same-origin' })
+  if (!res.ok) throw new Error(`sheet: HTTP ${res.status}`)
+  return new Uint8Array(await res.arrayBuffer())
+}
+
+export function sendCountersign(id: number, ballot: number, signature: Uint8Array): Promise<Signature> {
+  const body = new FormData()
+  body.set('file', new File([signature as Uint8Array<ArrayBuffer>], `sheet-${ballot}.pdf.p7s`, { type: 'application/pkcs7-signature' }))
+  return api(`/admin/meetings/${id}/countersign/${ballot}`, { method: 'POST', body })
+}
+
+export const useSaveProtocol = (id: number) =>
+  useMeetingAction<MeetingProtocol>(id, (p) => api(`/admin/meetings/${id}/protocol`, json('PUT', p)))
+export const useSendProtocol = (id: number) =>
+  useMeetingAction<{ userIds: number[]; lang: string }>(id, (v) => api(`/admin/meetings/${id}/protocol/send`, json('POST', v)))
+
+/** The protocol, and the list of who voted how: opening the list is journalled. */
+export const protocolURL = (id: number, lang: string) => `/api/v1/admin/meetings/${id}/protocol?lang=${encodeURIComponent(lang)}`
+export const voteListURL = (id: number, lang: string) => `/api/v1/admin/meetings/${id}/protocol/votes?lang=${encodeURIComponent(lang)}`
 
 // ---- the cabinet ----
 

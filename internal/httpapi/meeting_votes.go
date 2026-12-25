@@ -28,6 +28,7 @@ func registerMeetingVotes(h handlerCtx, routes map[string]adminRoute) {
 	routes["GET /api/v1/admin/meetings/{id}/ballots/{ballot}/bundle"] = adminRoute{votes, h.meetingBallotSigned(true)}
 	routes["POST /api/v1/admin/meetings/{id}/remind"] = adminRoute{manage, h.remindMeeting}
 	registerMeetingReports(h, routes)
+	registerMeetingProtocol(h, routes)
 	routes["POST /api/v1/admin/meetings/scans"] = adminRoute{votes, h.uploadMeetingScan}
 }
 
@@ -216,6 +217,8 @@ type ballotDTO struct {
 	CreatedAt   time.Time         `json:"createdAt"`
 	AnnulledAt  *time.Time        `json:"annulledAt"`
 	AnnulReason string            `json:"annulReason"`
+	// Countersign is the status of the surveyor's signature under an electronic sheet, "" for none.
+	Countersign string `json:"countersign"`
 }
 
 func toBallotShare(s domain.BallotShare) ballotShareDTO {
@@ -226,7 +229,7 @@ func toBallotShare(s domain.BallotShare) ballotShareDTO {
 func (h handlerCtx) toBallot(r *http.Request, b domain.MeetingBallot) ballotDTO {
 	out := ballotDTO{ID: b.ID, Way: b.Way, Electronic: b.SignDocID != 0, SignedOn: b.SignedOn, Signer: b.Signer, Document: b.Document, Shares: []ballotShareDTO{},
 		Weight: b.Weight(), Answers: []ballotAnswerDTO{}, Invalid: b.Invalid, Note: b.Note, Files: []meetingFileDTO{}, CreatedAt: b.CreatedAt,
-		AnnulledAt: b.AnnulledAt, AnnulReason: b.AnnulReason}
+		AnnulledAt: b.AnnulledAt, AnnulReason: b.AnnulReason, Countersign: b.Countersign}
 	for _, s := range b.Shares {
 		out.Shares = append(out.Shares, toBallotShare(s))
 	}

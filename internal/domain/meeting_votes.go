@@ -118,6 +118,9 @@ type MeetingBallot struct {
 	AnnulledBy  *int64
 	AnnulledAt  *time.Time
 	AnnulReason string
+	// Countersign is the status of the surveyor's signature under an electronic sheet that counts, "" for none (only in
+	// the list for the panel).
+	Countersign string
 }
 
 // Counts reports whether the ballot is in the count.
@@ -183,6 +186,8 @@ type MeetingTurnout struct {
 	Checking   int `json:"checking"`
 	Invalid    int `json:"invalid"`
 	Annulled   int `json:"annulled"`
+	// Unsigned are the electronic sheets that wait for the surveyor's signature.
+	Unsigned int `json:"unsigned"`
 }
 
 // MeetingResults is the count of a voting.

@@ -93,8 +93,8 @@ func (r Signatures) DocumentsOf(ctx context.Context, userID int64) ([]domain.Sig
 
 // AddSigner inserts a signer.
 func (r Signatures) AddSigner(ctx context.Context, s *domain.SignSigner) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO sign_signers (document_id, user_id, name, added_at) VALUES (?, ?, ?, ?)`,
-		s.DocumentID, nullInt(s.UserID), s.Name, fmtTime(s.AddedAt))
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO sign_signers (document_id, user_id, name, added_at, role) VALUES (?, ?, ?, ?, ?)`,
+		s.DocumentID, nullInt(s.UserID), s.Name, fmtTime(s.AddedAt), s.Role)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -109,7 +109,7 @@ func (r Signatures) RemoveSigner(ctx context.Context, id int64) error {
 
 // Signers lists a document's signers in the order they were added.
 func (r Signatures) Signers(ctx context.Context, documentID int64) ([]domain.SignSigner, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT id, document_id, user_id, name, added_at FROM sign_signers
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT id, document_id, user_id, name, added_at, role FROM sign_signers
 		WHERE document_id = ? ORDER BY id`, documentID)
 	if err != nil {
 		return nil, mapErr(err)
@@ -122,7 +122,7 @@ func (r Signatures) Signers(ctx context.Context, documentID int64) ([]domain.Sig
 			user  sql.NullInt64
 			added string
 		)
-		if err := rows.Scan(&s.ID, &s.DocumentID, &user, &s.Name, &added); err != nil {
+		if err := rows.Scan(&s.ID, &s.DocumentID, &user, &s.Name, &added, &s.Role); err != nil {
 			return nil, mapErr(err)
 		}
 		s.UserID, s.AddedAt = intPtr(user), parseTime(added)

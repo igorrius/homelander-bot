@@ -3580,7 +3580,8 @@
     "one_owner": "All premises must belong to one owner",
     "already_voted": "This vote is already counted",
     "before_last": "Earlier than this person’s last sheet",
-    "shares_over": "With the votes already entered, the shares exceed the whole premise"
+    "shares_over": "With the votes already entered, the shares exceed the whole premise",
+    "wait_confirm": "An admin has to confirm your certificate first"
   },
   "qr": {
     "title": "QR code"
@@ -4020,7 +4021,10 @@
         "vote_annul": "Annulled a vote",
         "vote_scan": "Added a scan of a sheet",
         "remind": "Reminded those who had not voted",
-        "sends": "Changed how the voting's reports are sent"
+        "sends": "Changed how the voting's reports are sent",
+        "countersign": "Signed a sheet as the surveyor",
+        "protocol": "Changed a meeting’s minutes",
+        "vote_list": "Opened the list of who voted how"
       }
     }
   },
@@ -6121,7 +6125,8 @@
       "ballots": "Votes",
       "turnout": "Turnout",
       "report": "Report",
-      "sends": "Sending"
+      "sends": "Sending",
+      "protocol": "Minutes"
     },
     "form": {
       "title": "Title",
@@ -6304,7 +6309,8 @@
       "done": "The voting was closed on {{at}}. The results are final.",
       "reopen": "Reopen the voting",
       "reopenConfirm": "The results become interim again until you close the voting once more.",
-      "checking": "Signatures still being checked: {{count}}. These votes will not count."
+      "checking": "Signatures still being checked: {{count}}. These votes will not count.",
+      "unsigned": "Electronic sheets without the surveyor’s signature: {{count}}. They can be signed after closing too."
     },
     "results": {
       "running": "Interim results: they change with every sheet you enter.",
@@ -6507,6 +6513,55 @@
       "now": "Send now",
       "nowConfirm": "The report goes to this rule's chats at once. The schedule stays as it is.",
       "delete": "Delete"
+    },
+    "countersign": {
+      "title": "The surveyor’s signature",
+      "hint": "Sheets signed in the cabinet need your signature too. Open your key once and the system signs all of them. Paper sheets are signed by hand.",
+      "progress": "{{signed}} of {{count}} signed",
+      "waiting": "Being checked: {{count}}",
+      "button_one": "Sign {{count}} sheet",
+      "button_few": "Sign {{count}} sheets",
+      "button_many": "Sign {{count}} sheets",
+      "button_other": "Sign {{count}} sheets",
+      "first": "This is the first time you sign here with this key. After the first sheet an admin confirms once that the certificate is yours, and then you sign the rest.",
+      "otherName": "The sheets say the survey is run by {{surveyor}}, but the certificate was issued to {{name}}. Check that this is the right key.",
+      "otherKey": "A certificate issued to {{name}} was confirmed for you before. This one has another name, so an admin will have to confirm it again.",
+      "running": "Signing sheet {{n}} of {{of}}. Keep this window open.",
+      "stop": "Stop",
+      "stopped": "Stopped. The signed sheets are saved.",
+      "done": "All sheets are signed.",
+      "confirm": "An admin has to confirm the certificate. After that you can sign the remaining sheets.",
+      "confirmLink": "Go to the confirmation",
+      "rejected": "The signature was not accepted: {{reason}}.",
+      "lastRejected": "Signatures not accepted: {{count}}. Sign those sheets again.",
+      "status": {
+        "none": "Not yet",
+        "checking": "Being checked",
+        "confirm": "Certificate waits for confirmation",
+        "valid": "Signed",
+        "rejected": "Not accepted"
+      }
+    },
+    "protocol": {
+      "hint": "The system fills in the results, the agenda and the dates. Add what it can’t know.",
+      "number": "Number of the minutes",
+      "date": "Date of the minutes",
+      "chair": "Chair of the meeting",
+      "secretary": "Secretary",
+      "emptyHint": "An empty field becomes a line to write on.",
+      "course": "How the meeting went",
+      "courseHint": "Who spoke and what they proposed. May be left empty.",
+      "pdf": "Minutes",
+      "list": "Who voted how",
+      "unsaved": "Only saved changes get into the PDF.",
+      "draft": "While the voting runs, the minutes show interim results and are marked as a draft.",
+      "listNote": "The “Who voted how” attachment has the owners’ names and answers. Every opening is recorded in the action log.",
+      "send": "Send for signature",
+      "sendHint": "The minutes become a document for electronic signature and can’t be changed any more. Choose who signs them, usually the chair and the secretary.",
+      "who": "Who signs",
+      "sent": "The minutes were sent for signature.",
+      "open": "Open the document",
+      "again": "Send again"
     }
   }
 }

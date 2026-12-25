@@ -1,12 +1,12 @@
 import { Alert, Anchor, Button, Card, Group, List, Loader, Modal, SimpleGrid, Stack, Tabs, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
-import { IconCircleCheck, IconFileText, IconBuildingBank, IconChartBar, IconChecklist, IconHome, IconListNumbers, IconPlayerPlay, IconReportAnalytics, IconSend, IconSettings, IconTrash, IconUsers, IconX } from '@tabler/icons-react'
+import { IconCircleCheck, IconFileText, IconGavel, IconBuildingBank, IconChartBar, IconChecklist, IconHome, IconListNumbers, IconPlayerPlay, IconReportAnalytics, IconSend, IconSettings, IconTrash, IconUsers, IconX } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import {
-  useCancelMeeting, useCloseMeeting, useDeleteMeeting, useMeetingResults, useReopenMeeting, useMeeting, useSaveMeeting, useStartMeeting, type Meeting, type MeetingDraft, type MeetingIssue,
+  useCancelMeeting, useCloseMeeting, useDeleteMeeting, useMeetingResults, useReopenMeeting, useMeeting, useSaveMeeting, useStartMeeting, type Meeting, type MeetingDraft, type MeetingIssue, type MeetingProtocol,
 } from '../../api/meetings'
 import { useMeetingSends, type MeetingSend } from '../../api/meetingReports'
 import { formatDay } from '../../api/property'
@@ -23,6 +23,7 @@ import { useCan } from '../../lib/permissions'
 import { BallotsTab } from './meetings/BallotsTab'
 import { MarkdownArea } from './meetings/MarkdownArea'
 import { withKey, type EditedQuestion } from './meetings/editedQuestion'
+import { ProtocolTab } from './meetings/ProtocolTab'
 import { QuestionsTab } from './meetings/QuestionsTab'
 import { ReportTab } from './meetings/ReportTab'
 import { ResultsTab } from './meetings/ResultsTab'
@@ -33,7 +34,7 @@ import { VotersTab } from './meetings/VotersTab'
 import { MeetingStateBadge, TrialBadge } from './MeetingsAdminPage'
 import { ModuleGate } from './ModuleOff'
 
-type Tab = 'meeting' | 'questions' | 'settings' | 'sheet' | 'voters' | 'results' | 'ballots' | 'turnout' | 'report' | 'sends'
+type Tab = 'meeting' | 'questions' | 'settings' | 'sheet' | 'voters' | 'results' | 'ballots' | 'turnout' | 'report' | 'protocol' | 'sends'
 type Edited = Omit<MeetingDraft, 'questions'> & { questions: EditedQuestion[] }
 
 const edited = (m: Meeting): Edited => ({
@@ -150,6 +151,7 @@ function Editor({ m }: { m: Meeting }) {
   const [d, setD] = useState<Edited>(() => edited(m))
   const rules = useMeetingSends(m.id).data?.length ?? 0
   const [sends, setSends] = useState<MeetingSend[] | null>(null)
+  const [protocol, setProtocol] = useState<MeetingProtocol | null>(null)
   const [tab, setTab] = useState<Tab>(m.state === 'draft' ? 'meeting' : 'results')
   const [opened, setOpened] = useState<string | null>(null)
   const [cancelling, cancelModal] = useDisclosure(false)
@@ -210,6 +212,7 @@ function Editor({ m }: { m: Meeting }) {
                   <Text>{t('meetings.close.confirm')}</Text>
                   {surveyRuns && <Text c="orange">{t('meetings.close.early', { day: formatDay(m.surveyTo, i18n.language) })}</Text>}
                   {!!turnout?.checking && <Text c="orange">{t('meetings.close.checking', { count: turnout.checking })}</Text>}
+                  {!!turnout?.unsigned && <Text c="orange">{t('meetings.close.unsigned', { count: turnout.unsigned })}</Text>}
                   {!!turnout?.noScan && <Text c="orange">{t('meetings.close.noScan', { count: turnout.noScan })}</Text>}
                 </Stack>
               }>{t('meetings.close.button')}</ConfirmButton>
@@ -234,6 +237,7 @@ function Editor({ m }: { m: Meeting }) {
           {started && <Tabs.Tab value="turnout" leftSection={<IconHome size={16} />}
             rightSection={!!turnout && turnout.full + turnout.part > 0 && <CountBadge n={turnout.full + turnout.part} variant="light" />}>{t('meetings.tabs.turnout')}</Tabs.Tab>}
           {started && m.state !== 'cancelled' && <Tabs.Tab value="report" leftSection={<IconReportAnalytics size={16} />}>{t('meetings.tabs.report')}</Tabs.Tab>}
+          {started && m.state !== 'cancelled' && <Tabs.Tab value="protocol" leftSection={<IconGavel size={16} />}>{t('meetings.tabs.protocol')}</Tabs.Tab>}
           {started && m.state !== 'cancelled' && sendsTab}
           <Tabs.Tab value="meeting" leftSection={<IconFileText size={16} />} color={wrong('meeting') ? 'red' : undefined}>{t('meetings.tabs.meeting')}</Tabs.Tab>
           <Tabs.Tab value="questions" leftSection={<IconListNumbers size={16} />} color={wrong('questions') ? 'red' : undefined}
@@ -248,6 +252,7 @@ function Editor({ m }: { m: Meeting }) {
         {started && seesVotes && <Tabs.Panel value="ballots"><BallotsTab m={m} /></Tabs.Panel>}
         {started && <Tabs.Panel value="turnout"><Turnout id={m.id} plain={m.trial} /></Tabs.Panel>}
         {started && m.state !== 'cancelled' && <Tabs.Panel value="report"><ReportTab m={m} /></Tabs.Panel>}
+        {started && m.state !== 'cancelled' && <Tabs.Panel value="protocol"><ProtocolTab m={m} edited={protocol} onEdit={setProtocol} /></Tabs.Panel>}
         {m.state !== 'cancelled' && <Tabs.Panel value="sends"><SendsTab m={m} edited={sends} onEdit={setSends} /></Tabs.Panel>}
         <Tabs.Panel value="meeting">
           <Card withBorder>

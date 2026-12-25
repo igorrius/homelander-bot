@@ -302,6 +302,8 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `meeting_voters`, `meeting_voter_sheet` | who votes with their shares and weights, and one owner's filled-in sheet; needs `personal` |
 | `meeting_results`, `meeting_turnout` | the count of a voting, and which premises took part (never how they voted) |
 | `meeting_remind` | have the bot remind those who can vote in the cabinet and have not yet, once a day at most; needs `pages` |
+| `meeting_protocol_get`, `meeting_protocol_save` | the [minutes](guide/meetings.md#protocol) as a PDF or what the board wrote in them, and filling them in; saving needs `pages` |
+| `meeting_vote_list` | the PDF with who voted and how; needs `personal`, every one is recorded |
 | `meeting_sends_get`, `meeting_sends_save`, `meeting_send_now` | which of a voting's reports go to which chats and when; changing the rules and sending now are always [proposals](#proposals) and need `pages` |
 | `meeting_owners_total` | say how many co-owners there are, for questions counted one owner, one vote; needs `pages` |
 | `meeting_find_voters`, `meeting_ballots` | who a sheet belongs to, and the votes entered; needs `personal` |

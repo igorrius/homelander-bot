@@ -73,10 +73,37 @@ func TestMCPMeetings(t *testing.T) {
 	if out := ok(t, s, "meeting_sends_get", map[string]any{"id": id}); len(out["rules"].([]any)) != 0 {
 		t.Fatal("an agent changed where reports go")
 	}
+	if res := call(t, s, "meeting_protocol_save", map[string]any{"id": id, "chair": "Хтось"}); !res.IsError {
+		t.Fatal("a draft has a protocol")
+	}
 	if p := ok(t, s, "meeting_delete", map[string]any{"id": id}); p["id"] == nil && p["proposal_id"] == nil {
 		t.Fatalf("delete = %v", p)
 	}
 	if l := ok(t, s, "meeting_list", nil)["meetings"].([]any); len(l) != 1 {
 		t.Fatal("an agent deleted a draft")
+	}
+	at, err := e.r.Meetings.Get(ctx, int64(id.(float64)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	at.State, at.StartedAt = domain.MeetingOpen, &now
+	if err := e.r.Meetings.Update(ctx, &at); err != nil {
+		t.Fatal(err)
+	}
+	ok(t, s, "meeting_protocol_save", map[string]any{"id": id, "chair": "Олена Тестова", "number": "3"})
+	if p := ok(t, s, "meeting_protocol_save", map[string]any{"id": id, "date": "2026-12-24"}); p["chair"] != "Олена Тестова" || p["number"] != "3" || p["date"] != "2026-12-24" {
+		t.Fatalf("a field left out changed: %v", p)
+	}
+	if res := call(t, s, "meeting_protocol_get", map[string]any{"id": id, "format": "pdf"}); res.IsError {
+		t.Fatalf("protocol = %s", text(res))
+	}
+	if res := call(t, s, "meeting_vote_list", map[string]any{"id": id}); !res.IsError {
+		t.Fatal("who voted how without the personal scope")
+	}
+	scopes := []string{domain.ScopeRead, domain.ScopePersonal}
+	s = e.session(e.tokenWith(e.admin, strings.Join(scopes, " "), scopes))
+	if res := call(t, s, "meeting_vote_list", map[string]any{"id": id}); res.IsError {
+		t.Fatalf("vote list = %s", text(res))
 	}
 }

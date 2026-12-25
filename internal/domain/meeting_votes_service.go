@@ -105,6 +105,15 @@ func (s *MeetingService) Results(ctx context.Context, id int64) (MeetingResults,
 			out.Turnout.Checking++
 		}
 	}
+	if err != nil {
+		return out, err
+	}
+	cs, err := s.R.Meetings.Countersigns(ctx, id)
+	for _, c := range cs {
+		if c.left() {
+			out.Turnout.Unsigned++
+		}
+	}
 	return out, err
 }
 
@@ -196,7 +205,14 @@ func (s *MeetingService) Ballots(ctx context.Context, id int64, f BallotFilter) 
 	bs := slices.DeleteFunc(x.ballots, func(b MeetingBallot) bool { return !f.has(b) })
 	slices.Reverse(bs)
 	out := page(bs, f.Limit, f.Offset)
+	cs, err := s.R.Meetings.Countersigns(ctx, id)
+	if err != nil {
+		return nil, 0, err
+	}
 	for i := range out {
+		if j := slices.IndexFunc(cs, func(c MeetingCountersign) bool { return c.BallotID == out[i].ID }); j >= 0 {
+			out[i].Countersign = cs[j].Status
+		}
 		if err := s.ballotFiles(ctx, &out[i]); err != nil {
 			return nil, 0, err
 		}
@@ -717,6 +733,7 @@ func (s *MeetingService) Close(ctx context.Context, id int64, a Actor) (MeetingV
 func (s *MeetingService) Reopen(ctx context.Context, id int64, a Actor) (MeetingView, error) {
 	if _, err := s.change(ctx, id, MeetingClosed, ActMeetingReopen, a, func(m *Meeting) map[string]any {
 		m.State, m.ClosedAt, m.ClosedBy = MeetingOpen, nil, nil
+		m.Protocol.DocumentID = 0 // a protocol sent for signature says what the count was then
 		return map[string]any{}
 	}); err != nil {
 		return MeetingView{}, err

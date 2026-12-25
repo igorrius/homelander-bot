@@ -23,7 +23,7 @@ build: web ## Build the binary with the web app embedded
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o $(BINARY) ./cmd/homelander
 
 test: web/node_modules ## Run Go and web tests
-	go test -race ./...
+	go test -race -timeout 20m ./...
 	cd web && npm test
 
 lint: web/node_modules ## Run linters and the type check

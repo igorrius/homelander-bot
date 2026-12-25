@@ -44,15 +44,31 @@ func (s *SignatureService) docLink(ctx context.Context, d SignDocument, panel bo
 	return base + "/my/signatures/" + strconv.FormatInt(id, 10)
 }
 
+// signerLink is where a signer sees their signature: the document, or for a surveyor the page of all the sheets.
+func (s *SignatureService) signerLink(ctx context.Context, d SignDocument, surveyor bool) string {
+	if src := s.Sources[d.Source]; surveyor && src != nil {
+		p := src.CountersignPath(ctx, d.ID)
+		if s.PublicURL == "" || p == "" {
+			return ""
+		}
+		return strings.TrimRight(s.PublicURL, "/") + p
+	}
+	return s.docLink(ctx, d, false)
+}
+
 func (s *SignatureService) message(ctx context.Context, loc, key string, d SignDocument, panel bool, data map[string]any) OutMessage {
+	return s.linked(loc, key, d, s.docLink(ctx, d, panel), data)
+}
+
+func (s *SignatureService) linked(loc, key string, d SignDocument, link string, data map[string]any) OutMessage {
 	if data == nil {
 		data = map[string]any{}
 	}
 	data["Title"] = html.EscapeString(d.Title)
 	var b strings.Builder
 	b.WriteString(s.I18n.T(loc, "notify.signatures."+key, data, nil))
-	if l := s.docLink(ctx, d, panel); l != "" {
-		b.WriteString("\n\n<a href=\"" + html.EscapeString(l) + "\">" + s.I18n.T(loc, "notify.signatures.open", nil, nil) + "</a>")
+	if link != "" {
+		b.WriteString("\n\n<a href=\"" + html.EscapeString(link) + "\">" + s.I18n.T(loc, "notify.signatures.open", nil, nil) + "</a>")
 	}
 	return OutMessage{Text: b.String(), HTML: true}
 }
@@ -75,7 +91,8 @@ func (s *SignatureService) tellSigner(ctx context.Context, userID int64, d SignD
 
 // tellResult tells the signer how a signature that was not settled at once ended.
 func (s *SignatureService) tellResult(ctx context.Context, signer SignSigner, d SignDocument, g SignSignature) {
-	if signer.UserID == nil || (d.Source != "" && g.Status == SigValid) { // the source tells what came of it
+	surveyor := signer.Role == SignerSurveyor
+	if signer.UserID == nil || (d.Source != "" && g.Status == SigValid && !surveyor) { // the source tells what came of it
 		return
 	}
 	key := "valid"
@@ -90,7 +107,7 @@ func (s *SignatureService) tellResult(ctx context.Context, signer SignSigner, d 
 		if g.Reason != "" {
 			reason = s.I18n.T(loc, "notify.signatures.reason."+g.Reason, nil, nil)
 		}
-		return s.message(ctx, loc, key, d, false, map[string]any{"Reason": html.EscapeString(reason)})
+		return s.linked(loc, key, d, s.signerLink(ctx, d, surveyor), map[string]any{"Reason": html.EscapeString(reason)})
 	})
 }
 

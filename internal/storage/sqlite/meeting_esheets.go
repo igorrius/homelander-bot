@@ -77,3 +77,20 @@ func (r Meetings) SetTold(ctx context.Context, id int64, invited, reminded *time
 	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE meetings SET invited_at = coalesce(?, invited_at),
 		reminded_at = coalesce(?, reminded_at) WHERE id = ?`, fmtTimePtr(invited), fmtTimePtr(reminded), id))
 }
+
+// Countersigns lists the counted sheets signed in the cabinet, each with the best of the surveyor's signatures under it.
+func (r Meetings) Countersigns(ctx context.Context, meetingID int64) ([]domain.MeetingCountersign, error) {
+	out := []domain.MeetingCountersign{}
+	err := r.each(ctx, `SELECT b.id, e.document_id, coalesce(g.status, ''), coalesce(g.reason, '') FROM meeting_ballots b
+		JOIN meeting_esheets e ON e.ballot_id = b.id
+		LEFT JOIN sign_signatures g ON g.id = (SELECT x.id FROM sign_signatures x JOIN sign_signers s ON s.id = x.signer_id
+			WHERE x.document_id = e.document_id AND s.role = 'surveyor' ORDER BY x.status = 'rejected', x.id DESC LIMIT 1)
+		WHERE b.meeting_id = ? AND b.invalid = '' AND b.annulled_at IS NULL ORDER BY b.id`,
+		meetingID, func(s scanner) error {
+			var c domain.MeetingCountersign
+			err := s.Scan(&c.BallotID, &c.DocumentID, &c.Status, &c.Reason)
+			out = append(out, c)
+			return err
+		})
+	return out, err
+}

@@ -5,11 +5,6 @@ system builds the voting sheet, knows who votes and with what weight, and freeze
 It is off by default; turn it on in **Modules and integrations → Modules**. It needs the [Property](property.md)
 module: only confirmed ownership gives a vote.
 
-::: info Being built
-This version prepares a meeting, prints its sheets and counts the votes given in the cabinet, on paper and at the
-meeting, and sends reports to chats. The minutes come in the next version.
-:::
-
 The **General meetings** permission (`meetings.manage`, in **Community work**) lets a person do all of this. It is
 [sensitive](people.md#sensitive): they see the owners' names and shares, the totals and which premises voted. How each
 person voted is seen only with **Votes of general meetings** (`meetings.votes`), which also lets a person enter votes.
@@ -146,6 +141,23 @@ One share votes on a question once, in the cabinet, on paper or at the meeting, 
 than the whole. Where the settings let people change their vote, a new sheet annuls the earlier one. A vote entered by
 mistake is annulled with a reason and entered again. Nothing is deleted: annulled votes stay in the list.
 
+## The surveyor's signature {#countersign}
+
+Besides the co-owner's signature, every sheet needs the signature of whoever runs the survey. Paper sheets are signed by
+hand, and those signed in the cabinet are signed all together:
+
+1. Open **Votes**. The card at the top shows how many electronic sheets are signed and how many still wait.
+2. Press **Sign**, choose your [key file](signatures.md#key-file) and enter its password. The key never leaves your device.
+3. The system signs the sheets one after another. Keep the window open. You can stop and go on later.
+
+- It needs the **Votes of general meetings** permission (`meetings.votes`), as a sheet shows how a person voted.
+- The first time you sign, someone who may manage documents for signature confirms once, after the first sheet, that the
+  certificate is yours. The rest are signed after that.
+- If the meeting's settings name one person and the key belongs to another, the system warns you but lets you sign.
+- You can sign while people vote and after the voting is closed. This signature does not change the results; before
+  closing, the system tells you how many sheets are still without it.
+- The stamped copy of a sheet shows both signatures, and its bundle has both files.
+
 ## Results and turnout {#results}
 
 **Results** shows for each question how much is for and against, where the majority begins and how much is missing.
@@ -205,10 +217,31 @@ nothing goes to chats.
 **Close the voting** makes the results final: each question is then accepted or not accepted, and votes can't be entered
 or annulled. If a sheet was forgotten, **Reopen the voting** brings entering back. Both are written to the action log.
 
+## The minutes {#protocol}
+
+![The Minutes tab of a general meeting](/screenshots/en/admin-meeting-protocol-light.webp){.shot .light-only}
+![The Minutes tab of a general meeting](/screenshots/en/admin-meeting-protocol-dark.webp){.shot .dark-only}
+
+The **Minutes** tab builds the minutes from what the system already knows: the dates, the agenda, the draft decisions, how
+many voted for and against at the meeting and in the survey, and what was accepted. You add the number and date, the chair,
+the secretary and, if you want, **How the meeting went**. An empty field becomes a line to write on.
+
+- **Minutes** opens the PDF. While the voting runs it has interim results and is marked as a draft. It does not name the
+  co-owners.
+- **Who voted how** opens the attachment: the premise, area, name, way of voting and answers. It needs `meetings.votes`, and
+  every opening is recorded in the action log.
+- **Send for signature** appears once the voting is closed: the minutes become a [document for signature](signatures.md)
+  for the people you choose. It also needs the permission to manage documents for signature. A sent document never
+  changes; if you correct something, send the minutes again and cancel the old document.
+
+Check with a lawyer that this form suits your charter.
+
 ## Through an agent {#mcp}
 
 An agent with the `pages` scope can prepare a meeting with the [`meeting_*` tools](../mcp.md) and look at its sheet.
 Starting, closing, cancelling and deleting are proposals an administrator approves. The totals and the turnout can be read
 with the `read` scope, and `meeting_remind` (`pages`) reminds those who have not voted. Reports come from `report_data` and `report_file`, kind
 `meeting`; changing the rules that send them and sending one now are proposals. Owners' names, filled-in sheets, how people voted and entering sheets, for example from their
-scans, need the `personal` scope.
+scans, need the `personal` scope. An agent reads and fills in the minutes with `meeting_protocol_get` and
+`meeting_protocol_save`; the list of who voted how (`meeting_vote_list`) needs `personal` too. An agent can't sign anything: that
+takes a person's key.

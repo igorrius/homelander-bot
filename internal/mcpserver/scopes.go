@@ -80,6 +80,7 @@ var toolScopes = map[string]string{
 	"meeting_find_voters": domain.ScopePersonal, "meeting_ballots": domain.ScopePersonal, "meeting_ballot_add": domain.ScopePersonal,
 	"meeting_ballot_scans": domain.ScopePersonal, "meeting_ballot_annul": domain.ScopePersonal, "meeting_scan_upload": domain.ScopePersonal,
 	"meeting_voters": domain.ScopePersonal, "meeting_voter_sheet": domain.ScopePersonal,
+	"meeting_protocol_get": domain.ScopeRead, "meeting_protocol_save": domain.ScopePages, "meeting_vote_list": domain.ScopePersonal,
 	// Projects' estimates and expenses (#460): the lines are only for the team, so even reading
 	// them needs a scope an admin ticks.
 	"project_list": domain.ScopeRead, "project_estimate_get": domain.ScopeSettings,

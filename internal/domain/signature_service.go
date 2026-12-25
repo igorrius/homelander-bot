@@ -98,7 +98,7 @@ func (s *SignatureService) Documents(ctx context.Context) ([]SignDocSummary, err
 	}
 	docs, err := s.R.Signatures.Documents(ctx)
 	// A module's own documents show here only while a first certificate waits for its check.
-	return slices.DeleteFunc(docs, func(d SignDocSummary) bool { return d.Source != "" && (d.Confirm == 0 || d.State != SignDocOpen) }), err
+	return slices.DeleteFunc(docs, func(d SignDocSummary) bool { return d.Source != "" && d.Confirm == 0 }), err
 }
 
 func cleanSignTexts(v validation, title, note string) (string, string) {
@@ -406,11 +406,11 @@ func (s *SignatureService) Review(ctx context.Context, sigID int64, confirm bool
 		if doc, err = s.R.Signatures.Document(ctx, g.DocumentID); err != nil {
 			return err
 		}
-		if g.Status != SigConfirm || doc.State != SignDocOpen {
-			return ErrConflict
-		}
 		if signer, err = s.signer(ctx, g.DocumentID, g.SignerID); err != nil {
 			return err
+		}
+		if g.Status != SigConfirm || !takesSignature(doc, signer) {
+			return ErrConflict
 		}
 		if signer.UserID == nil {
 			return ErrConflict
@@ -501,7 +501,7 @@ func (s *SignatureService) settleWaiting(ctx context.Context, userID, except int
 		return
 	}
 	for _, d := range docs {
-		if d.State != SignDocOpen || d.Confirm == 0 {
+		if d.Confirm == 0 {
 			continue
 		}
 		sigs, err := s.R.Signatures.Signatures(ctx, d.ID)
@@ -538,7 +538,7 @@ func (s *SignatureService) rematch(ctx context.Context, sigID int64) error {
 		if signer, err = s.signer(ctx, g.DocumentID, g.SignerID); err != nil {
 			return err
 		}
-		if g.Status != SigConfirm || doc.State != SignDocOpen || signer.UserID == nil {
+		if g.Status != SigConfirm || !takesSignature(doc, signer) || signer.UserID == nil {
 			return ErrConflict
 		}
 		id, err := s.R.Signatures.Identity(ctx, *signer.UserID)
@@ -734,7 +734,7 @@ func (s *SignatureService) myDoc(ctx context.Context, u User, id int64) (SignDoc
 		return v, SignSigner{}, err
 	}
 	for _, sg := range v.Signers {
-		if sg.UserID != nil && *sg.UserID == u.ID && v.State != SignDocCancelled {
+		if sg.Role == "" && sg.UserID != nil && *sg.UserID == u.ID && v.State != SignDocCancelled {
 			return v, sg, nil
 		}
 	}
@@ -747,9 +747,16 @@ func (s *SignatureService) MyDocument(ctx context.Context, u User, id int64) (My
 	if err != nil {
 		return MySignDoc{}, err
 	}
-	out := MySignDoc{SignDocument: v.SignDocument, File: v.File, Signers: len(v.Signers), Signatures: []SignSignature{}}
+	out := MySignDoc{SignDocument: v.SignDocument, File: v.File, Signatures: []SignSignature{}}
+	asked := map[int64]bool{}
+	for _, sg := range v.Signers {
+		asked[sg.ID] = sg.Role == ""
+		if sg.Role == "" {
+			out.Signers++
+		}
+	}
 	for _, g := range v.Signatures {
-		if g.Status == SigValid {
+		if g.Status == SigValid && asked[g.SignerID] {
 			out.Signed++
 		}
 		if g.SignerID == me.ID {
@@ -772,6 +779,15 @@ func (s *SignatureService) MyPDF(ctx context.Context, u User, id int64) (SignFil
 // MaxSignatureSize bounds an uploaded signature file (a detached one is a few KB; one with the PDF inside is larger).
 const MaxSignatureSize = MaxDocumentSize + 1<<20
 
+// takesSignature reports whether a signature of the signer can still be settled: an open document takes everyone's, and
+// a surveyor signs once the voters did.
+func takesSignature(d SignDocument, sg SignSigner) bool {
+	if sg.Role == SignerSurveyor {
+		return d.State == SignDocSigned
+	}
+	return d.State == SignDocOpen
+}
+
 // Sign takes the person's signature of the document and checks it at once. The answer is the signature as checked:
 // valid, waiting for an admin to confirm the certificate is theirs, still checking, or rejected with a reason.
 func (s *SignatureService) Sign(ctx context.Context, u User, id int64, in UploadFile) (SignSignature, error) {
@@ -792,6 +808,39 @@ func (s *SignatureService) Sign(ctx context.Context, u User, id int64, in Upload
 			return SignSignature{}, err
 		}
 	}
+	return s.take(ctx, u, v, me, in)
+}
+
+// Countersign takes the surveyor's signature under a module's document its signer has signed. The module says who may.
+// One such signature stands on a document.
+func (s *SignatureService) Countersign(ctx context.Context, u User, id int64, in UploadFile) (SignSignature, error) {
+	v, err := s.View(ctx, id)
+	if err != nil {
+		return SignSignature{}, err
+	}
+	if v.Source == "" || v.State != SignDocSigned {
+		return SignSignature{}, ErrConflict
+	}
+	me := SignSigner{DocumentID: id, UserID: &u.ID, Name: personName(u), Role: SignerSurveyor}
+	for _, sg := range v.Signers {
+		if sg.Role != SignerSurveyor {
+			continue
+		}
+		if sg.UserID != nil && *sg.UserID == u.ID {
+			me = sg
+		}
+		for _, g := range v.Signatures {
+			if g.SignerID == sg.ID && g.Status != SigRejected {
+				return SignSignature{}, &ValidationError{Fields: map[string]string{"file": "already_" + g.Status}}
+			}
+		}
+	}
+	return s.take(ctx, u, v, me, in)
+}
+
+// take checks a signature file and keeps it with what the check found. me is stored when it is not yet (ID 0).
+func (s *SignatureService) take(ctx context.Context, u User, v SignDocView, me SignSigner, in UploadFile) (SignSignature, error) {
+	id := v.ID
 	if s.Privacy != nil {
 		if err := s.Privacy.Require(ctx, u.ID, PurposeSigning, s.userLoc(ctx, u)); err != nil {
 			return SignSignature{}, err
@@ -825,7 +874,7 @@ func (s *SignatureService) Sign(ctx context.Context, u User, id int64, in Upload
 	now := s.Now()
 	f := SignFile{Kind: SignFileSignature, FileName: name, ContentType: ctype, Size: int64(len(in.Data)),
 		SHA256: hex.EncodeToString(sum[:]), UploadedBy: &u.ID, UploadedAt: now}
-	g := SignSignature{DocumentID: id, SignerID: me.ID, UploadedBy: &u.ID, UploadedAt: now}
+	g := SignSignature{DocumentID: id, UploadedBy: &u.ID, UploadedAt: now}
 	doc := v.SignDocument
 	completed := false
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -833,9 +882,16 @@ func (s *SignatureService) Sign(ctx context.Context, u User, id int64, in Upload
 		if doc, err = s.R.Signatures.Document(ctx, id); err != nil {
 			return err
 		}
-		if doc.State != SignDocOpen {
+		if !takesSignature(doc, me) {
 			return ErrConflict
 		}
+		if me.ID == 0 {
+			me.AddedAt = now
+			if err := s.R.Signatures.AddSigner(ctx, &me); err != nil {
+				return err
+			}
+		}
+		g.SignerID = me.ID
 		if err := s.storeFile(ctx, &f, id, in.Data); err != nil {
 			return err
 		}
@@ -991,7 +1047,7 @@ func (s *SignatureService) recheck(ctx context.Context, g SignSignature) error {
 		}
 		g = cur
 		switch {
-		case doc.State != SignDocOpen:
+		case !takesSignature(doc, signer):
 			g.Status, g.Reason, g.NextCheckAt = SigRejected, SigReasonClosed, nil
 		case signer.UserID == nil:
 			g.Status, g.Reason, g.NextCheckAt = SigRejected, SigReasonOtherPerson, nil
@@ -1011,7 +1067,7 @@ func (s *SignatureService) recheck(ctx context.Context, g SignSignature) error {
 	if err != nil {
 		return err
 	}
-	if g.Status != SigChecking {
+	if g.Status != SigChecking && signer.Role != SignerSurveyor { // a surveyor signs many at once and sees them all in the panel
 		s.tellResult(ctx, signer, doc, g)
 	}
 	if g.Status == SigConfirm {
@@ -1077,9 +1133,7 @@ func (s *SignatureService) ConfirmCount(ctx context.Context, u User) (int, error
 	}
 	n := 0
 	for _, d := range docs {
-		if d.State == SignDocOpen {
-			n += d.Confirm
-		}
+		n += d.Confirm
 	}
 	return n, nil
 }

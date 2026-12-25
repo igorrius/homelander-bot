@@ -314,6 +314,8 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `meeting_voters`, `meeting_voter_sheet` | хто голосує, з частками й вагою голосу, і заповнений листок одного власника; потрібен `personal` |
 | `meeting_results`, `meeting_turnout` | підсумки голосування і які приміщення взяли участь (але не як голосували) |
 | `meeting_remind` | бот нагадує тим, хто може проголосувати в кабінеті, але ще не голосував, не частіше ніж раз на добу; потрібен `pages` |
+| `meeting_protocol_get`, `meeting_protocol_save` | [протокол](guide/meetings.md#protocol) у PDF або те, що вписало правління, і заповнення його; для збереження потрібен `pages` |
+| `meeting_vote_list` | PDF зі списком, хто як голосував; потрібен `personal`, кожне відкриття записується |
 | `meeting_sends_get`, `meeting_sends_save`, `meeting_send_now` | які звіти голосування йдуть у які чати й коли; змінити правила або надіслати зараз: завжди [пропозиція](#proposals), потрібен `pages` |
 | `meeting_owners_total` | вказати кількість співвласників для питань «один власник, один голос»; потрібен `pages` |
 | `meeting_find_voters`, `meeting_ballots` | чий це листок і які голоси внесено; потрібен `personal` |

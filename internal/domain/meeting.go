@@ -165,6 +165,7 @@ type Meeting struct {
 	// InvitedAt is when the bot invited the voters, RemindedAt when it last reminded those who had not voted.
 	InvitedAt  *time.Time
 	RemindedAt *time.Time
+	Protocol   MeetingProtocol
 	Questions  []MeetingQuestion
 }
 
@@ -319,6 +320,8 @@ type MeetingRepo interface {
 	Sends(ctx context.Context, meetingID int64) ([]MeetingSend, error)
 	SaveSends(ctx context.Context, meetingID int64, xs []MeetingSend) error
 	MarkSend(ctx context.Context, x MeetingSend) error
+	// Countersigns returns the sheets signed in the cabinet that count, in the order they were signed.
+	Countersigns(ctx context.Context, meetingID int64) ([]MeetingCountersign, error)
 }
 
 // Audit actions.
@@ -338,6 +341,11 @@ const (
 	ActMeetingScan   = "meetings.vote_scan"
 	ActMeetingRemind = "meetings.remind"
 	ActMeetingSends  = "meetings.sends"
+	// ActMeetingCountersign is the surveyor's signature under one voting sheet.
+	ActMeetingCountersign = "meetings.countersign"
+	ActMeetingProtocol    = "meetings.protocol"
+	// ActMeetingVoteList is taking the list of who voted how.
+	ActMeetingVoteList = "meetings.vote_list"
 )
 
 // MeetingTarget is the audit target of a meeting.
@@ -404,4 +412,6 @@ type SheetDrawer interface {
 	SheetPDF(ctx context.Context, s VotingSheet) ([]byte, error)
 	// SheetPreview draws the pages as PNG pictures.
 	SheetPreview(ctx context.Context, s VotingSheet) ([][]byte, error)
+	// ProtocolPDF draws the protocol, or the list of who voted how when the protocol carries one.
+	ProtocolPDF(ctx context.Context, p ProtocolDoc) ([]byte, error)
 }
