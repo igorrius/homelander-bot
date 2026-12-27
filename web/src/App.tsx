@@ -1,3 +1,4 @@
+import { ModuleTracePage } from './pages/admin/ModuleTracePage'
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
@@ -201,6 +202,7 @@ export default function App() {
           <Route path="pages" element={<Navigate to="/admin/site?tab=pages" replace />} />
           <Route path="pages/:id" element={<PagePreviewPage />} />
           <Route path="modules" element={<ModulesPage />} />
+          <Route path="modules/trace" element={<ModuleTracePage />} />
           <Route path="modules/installed/:code" element={<InstalledModulePage />} />
           <Route path="service-accounts" element={<ServiceAccountsPage />} />
           <Route path="modules/service-accounts" element={<Navigate to="/admin/service-accounts" replace />} />
