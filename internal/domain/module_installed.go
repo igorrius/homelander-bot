@@ -70,13 +70,15 @@ type QueuedModuleEvent struct {
 	// Private is what the core keeps beside the event and never hands to the
 	// module, such as who wrote a group message (see msg.tag_members); empty
 	// for most events.
-	Private   json.RawMessage
-	Hops      int // how many module runs led to it (a loop guard, see ModuleMaxHops)
-	Attempts  int
-	State     string
-	NextAt    time.Time
-	LastError string
-	CreatedAt time.Time
+	Private json.RawMessage
+	Hops    int // how many module runs led to it (a loop guard, see ModuleMaxHops)
+	// Trace, Step and Parent are its place in the event trace: the chain, this delivery, and the one that caused it.
+	Trace, Step, Parent string
+	Attempts            int
+	State               string
+	NextAt              time.Time
+	LastError           string
+	CreatedAt           time.Time
 }
 
 // ModuleLogEntry is one line of a module's log.
@@ -150,6 +152,15 @@ type InstalledModuleRepo interface {
 	Logs(ctx context.Context, module string, before int64, limit int) ([]ModuleLogEntry, error)
 	// PruneLogs keeps each module's newest keep lines and drops lines older than t.
 	PruneLogs(ctx context.Context, keep int, before time.Time) (int, error)
+
+	// TraceSave writes a step of the event trace, replacing what an earlier attempt of it wrote.
+	TraceSave(ctx context.Context, s ModuleTraceStep) error
+	// TraceHeads returns the first steps of the chains f picks (ID and Trace only), newest first.
+	TraceHeads(ctx context.Context, f ModuleTraceFilter) ([]ModuleTraceStep, error)
+	// TraceSteps returns a chain's steps, first first, at most limit.
+	TraceSteps(ctx context.Context, trace string, limit int) ([]ModuleTraceStep, error)
+	// PruneTrace keeps each module's newest keep steps and drops steps older than t.
+	PruneTrace(ctx context.Context, keep int, before time.Time) (int, error)
 
 	// DraftGet returns ErrNotFound for a code without a draft.
 	DraftGet(ctx context.Context, code string) (ModuleDraft, error)

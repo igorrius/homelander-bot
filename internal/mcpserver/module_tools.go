@@ -150,6 +150,36 @@ type (
 	moduleLogsOut struct {
 		Lines []moduleLogLine `json:"lines" jsonschema:"newest first"`
 	}
+	moduleTraceIn struct {
+		Code   string `json:"code,omitempty" jsonschema:"only chains this installed module took part in; none: every module"`
+		Failed bool   `json:"failed,omitempty" jsonschema:"only chains with a step that failed for good"`
+		Trace  string `json:"trace,omitempty" jsonschema:"one chain by its trace"`
+		Before int64  `json:"before,omitempty" jsonschema:"chains with an id below this (the last id of the previous page); none: from the newest"`
+		Limit  int    `json:"limit,omitempty" jsonschema:"1..100, default 20"`
+	}
+	moduleTraceStep struct {
+		Step       string                  `json:"step"`
+		Parent     string                  `json:"parent,omitempty" jsonschema:"the step whose run caused this one; none: it started the chain"`
+		Module     string                  `json:"module"`
+		Event      string                  `json:"event" jsonschema:"what the module got, such as webhook:meter or bus:power.low"`
+		At         time.Time               `json:"at" jsonschema:"when the event came"`
+		DurationMS float64                 `json:"duration_ms" jsonschema:"of the last attempt"`
+		Attempts   int                     `json:"attempts"`
+		State      string                  `json:"state" jsonschema:"ok, retrying (another attempt comes) or failed"`
+		Error      string                  `json:"error,omitempty"`
+		Did        []domain.ModuleTraceDid `json:"did,omitempty" jsonschema:"what it changed or sent: the host call, the data key, topic or host, and how many times"`
+	}
+	moduleTraceChain struct {
+		ID    int64             `json:"id"`
+		Trace string            `json:"trace"`
+		At    time.Time         `json:"at"`
+		State string            `json:"state" jsonschema:"ok, retried (ok after a retry), retrying or failed"`
+		Steps []moduleTraceStep `json:"steps" jsonschema:"in the order they ran"`
+	}
+	moduleTraceOut struct {
+		Chains []moduleTraceChain `json:"chains" jsonschema:"newest first"`
+		More   bool               `json:"more" jsonschema:"there may be older chains: pass the last id as before"`
+	}
 	moduleKVIn struct {
 		Code   string `json:"code" jsonschema:"the installed module"`
 		Key    string `json:"key,omitempty" jsonschema:"one key to read with its value; none: list the keys"`
@@ -348,6 +378,30 @@ func (t tools) addModules(s *mcp.Server) {
 			out := moduleLogsOut{Lines: make([]moduleLogLine, 0, len(lines))}
 			for _, l := range lines {
 				out.Lines = append(out.Lines, moduleLogLine{ID: l.ID, At: l.At, Level: l.Level, RunID: l.RunID, Message: l.Message, Attrs: nonEmpty(l.Attrs)})
+			}
+			return out, err
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "module_trace", Description: "Follow events across installed modules, newest first: what started each chain (a webhook, a schedule, a data change, an action, a system event), which modules got it, which event of one module reached another, what each did, how long it took and where it failed. Use it when several modules work together; module_logs has one module's own lines. Payloads are not kept; errors are masked. Kept 7 days."},
+		handler(t, func(ctx context.Context, _ domain.Actor, in moduleTraceIn) (moduleTraceOut, error) {
+			out := moduleTraceOut{Chains: []moduleTraceChain{}}
+			if in.Limit < 0 || in.Limit > domain.ModuleTraceMaxPage {
+				return out, inputError("limit must be 1..100")
+			}
+			if in.Code != "" {
+				if _, err := d.Runtime.Get(ctx, in.Code); err != nil {
+					return out, err
+				}
+			}
+			chains, more, err := d.Runtime.Traces(ctx, domain.ModuleTraceFilter{Module: in.Code, Failed: in.Failed, Trace: in.Trace, Before: in.Before, Limit: in.Limit})
+			out.More = more
+			for _, c := range chains {
+				steps := make([]moduleTraceStep, 0, len(c.Steps))
+				for _, x := range c.Steps {
+					steps = append(steps, moduleTraceStep{Step: x.Step, Parent: x.Parent, Module: x.Module, Event: x.Kind, At: x.At,
+						DurationMS: x.DurationMS, Attempts: x.Attempts, State: x.State, Error: x.Error, Did: x.Did})
+				}
+				out.Chains = append(out.Chains, moduleTraceChain{ID: c.ID, Trace: c.Trace, At: c.At, State: c.State, Steps: steps})
 			}
 			return out, err
 		}))

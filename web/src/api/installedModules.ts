@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
 import type { Visibility } from './types'
 
@@ -196,6 +196,7 @@ export const qki = {
   list: ['admin', 'installed-modules'] as const,
   one: (code: string) => ['admin', 'installed-modules', code] as const,
   logs: (code: string, before: number) => ['admin', 'installed-modules', code, 'logs', before] as const,
+  traces: (module: string, failed: boolean) => ['admin', 'module-traces', module, failed] as const,
   metrics: (code: string) => ['admin', 'installed-modules', code, 'metrics'] as const,
   version: (code: string, v: string) => ['admin', 'installed-modules', code, 'versions', v] as const,
   kv: (code: string, prefix: string, after: string) => ['admin', 'installed-modules', code, 'kv', prefix, after] as const,
@@ -252,6 +253,44 @@ export function useModuleLogs(code: string, before: number) {
     queryKey: qki.logs(code, before),
     queryFn: () => api<{ items: ModuleLogLine[]; more: boolean }>(`${base}/${code}/logs?limit=100${before ? `&before=${before}` : ''}`),
     placeholderData: keepPreviousData,
+  })
+}
+
+export type ModuleTraceState = 'ok' | 'retried' | 'retrying' | 'failed'
+
+/** One delivery of an event to one module, its retries included. */
+export interface ModuleTraceStep {
+  step: string
+  /** The step that caused it; empty when it started the chain. */
+  parent: string
+  module: string
+  event: string
+  at: string
+  durationMs: number
+  attempts: number
+  state: Exclude<ModuleTraceState, 'retried'>
+  error: string
+  /** What it changed or sent: the host call, the data key, topic or host. */
+  did: { call: string; on?: string; times: number }[]
+}
+
+/** Everything one event led to, first step first. */
+export interface ModuleTrace {
+  id: number
+  trace: string
+  at: string
+  state: ModuleTraceState
+  steps: ModuleTraceStep[]
+}
+
+/** Chains of module runs, newest first; module "" is every module. */
+export function useModuleTraces(module: string, failed: boolean) {
+  return useInfiniteQuery({
+    queryKey: qki.traces(module, failed),
+    queryFn: ({ pageParam }) => api<{ items: ModuleTrace[]; more: boolean }>(`/admin/module-traces?${new URLSearchParams({
+      limit: '20', ...(module && { module }), ...(failed && { failed: '1' }), ...(pageParam && { before: String(pageParam) }) }).toString()}`),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.more ? last.items.at(-1)?.id : undefined),
   })
 }
 

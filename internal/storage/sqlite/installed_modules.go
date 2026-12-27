@@ -252,9 +252,9 @@ func (r InstalledModules) Enqueue(ctx context.Context, e *domain.QueuedModuleEve
 	if e.State == "" {
 		e.State = domain.ModuleEventPending
 	}
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_events (module, kind, payload, private, hops, attempts, state, next_at, last_error, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, e.Module, e.Kind, string(e.Payload), string(e.Private), e.Hops, e.Attempts, e.State,
-		fmtTime(e.NextAt), e.LastError, fmtTime(e.CreatedAt))
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_events (module, kind, payload, private, hops, attempts, state, next_at, last_error, created_at, trace, step, parent)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, e.Module, e.Kind, string(e.Payload), string(e.Private), e.Hops, e.Attempts, e.State,
+		fmtTime(e.NextAt), e.LastError, fmtTime(e.CreatedAt), e.Trace, e.Step, e.Parent)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -264,7 +264,7 @@ func (r InstalledModules) Enqueue(ctx context.Context, e *domain.QueuedModuleEve
 
 // Due returns pending events whose time has come.
 func (r InstalledModules) Due(ctx context.Context, now time.Time, limit int) ([]domain.QueuedModuleEvent, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT id, module, kind, payload, private, hops, attempts, state, next_at, last_error, created_at
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT id, module, kind, payload, private, hops, attempts, state, next_at, last_error, created_at, trace, step, parent
 		FROM module_events WHERE state = 'pending' AND next_at <= ? ORDER BY next_at, id LIMIT ?`, fmtTime(now), limit)
 	if err != nil {
 		return nil, err
@@ -276,7 +276,8 @@ func (r InstalledModules) Due(ctx context.Context, now time.Time, limit int) ([]
 			e                                 domain.QueuedModuleEvent
 			payload, private, next, createdAt string
 		)
-		if err := rows.Scan(&e.ID, &e.Module, &e.Kind, &payload, &private, &e.Hops, &e.Attempts, &e.State, &next, &e.LastError, &createdAt); err != nil {
+		if err := rows.Scan(&e.ID, &e.Module, &e.Kind, &payload, &private, &e.Hops, &e.Attempts, &e.State, &next, &e.LastError, &createdAt,
+			&e.Trace, &e.Step, &e.Parent); err != nil {
 			return nil, err
 		}
 		e.Payload, e.NextAt, e.CreatedAt = json.RawMessage(payload), parseTime(next), parseTime(createdAt)
@@ -310,6 +311,9 @@ func (r InstalledModules) Fail(ctx context.Context, id int64, attempts int, last
 
 // DropPending removes a module's pending events.
 func (r InstalledModules) DropPending(ctx context.Context, module string) (int, error) {
+	if _, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE module_trace SET state = 'failed' WHERE module = ? AND state = 'retrying'`, module); err != nil {
+		return 0, err
+	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_events WHERE module = ? AND state = 'pending'`, module)
 	if err != nil {
 		return 0, err

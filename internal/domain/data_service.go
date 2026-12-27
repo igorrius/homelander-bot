@@ -44,7 +44,7 @@ func (s *DataService) changed(ctx context.Context, it DataItem, op DataOp) {
 	if s.Bus == nil {
 		return
 	}
-	e := DataChanged{Key: it.Key, Kind: it.Kind, Owner: it.Owner, Visibility: it.Visibility, Op: op, At: s.Now(), Hops: moduleHops(ctx)}
+	e := DataChanged{Key: it.Key, Kind: it.Kind, Owner: it.Owner, Visibility: it.Visibility, Op: op, At: s.Now(), Hops: moduleHops(ctx), Trace: traceOf(ctx)}
 	storage.AfterCommit(ctx, func() { bus.Publish(s.Bus, e) })
 }
 

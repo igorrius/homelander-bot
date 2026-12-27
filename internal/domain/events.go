@@ -46,6 +46,8 @@ type DataChanged struct {
 	// Hops is how many module runs led to the change (0: a person or the
 	// core made it); see ModuleMaxHops.
 	Hops int
+	// Trace is the module run that made the change, for the event trace.
+	Trace TraceRef
 }
 
 // Subject is data.changed.<key>, such as data.changed.house.address; a
