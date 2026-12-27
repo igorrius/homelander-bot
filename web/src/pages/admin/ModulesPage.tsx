@@ -149,6 +149,7 @@ function InstalledModules() {
       <Group justify="space-between" align="flex-start">
         <Title order={2} size="h3">{t('admin.installed.title')}</Title>
         <Group gap="xs">
+          <Button component={Link} to="/admin/modules/map" variant="default" size="xs">{t('admin.map.title')}</Button>
           <Button component={Link} to="/admin/modules/trace" variant="default" size="xs">{t('admin.trace.title')}</Button>
           <Button component={Link} to="/admin/service-accounts" variant="default" size="xs">{t('admin.services.title')}</Button>
         </Group>

@@ -196,6 +196,7 @@ export const qki = {
   list: ['admin', 'installed-modules'] as const,
   one: (code: string) => ['admin', 'installed-modules', code] as const,
   logs: (code: string, before: number) => ['admin', 'installed-modules', code, 'logs', before] as const,
+  map: ['admin', 'module-map'] as const,
   traces: (module: string, failed: boolean) => ['admin', 'module-traces', module, failed] as const,
   metrics: (code: string) => ['admin', 'installed-modules', code, 'metrics'] as const,
   version: (code: string, v: string) => ['admin', 'installed-modules', code, 'versions', v] as const,
@@ -281,6 +282,39 @@ export interface ModuleTrace {
   at: string
   state: ModuleTraceState
   steps: ModuleTraceStep[]
+}
+
+/** event: from publishes on, to listens. data: from writes on, to reads it. call: from calls on, to answers. */
+export interface ModuleMapLink {
+  kind: 'event' | 'data' | 'call'
+  /** A module's code, a rule's id ("rule:3") or "core". */
+  from: string
+  to: string
+  /** The topic, the data key or the method. */
+  on: string
+  /** missing: nobody offers it; off: the module that should is off or paused. */
+  problem?: 'missing' | 'off'
+}
+
+export interface ModuleMapModule {
+  code: string
+  name: Record<string, string>
+  version: string
+  state: 'on' | 'off' | 'paused'
+  http: string[]
+  webhooks: string[]
+}
+
+/** Which installed module depends on which. */
+export interface ModuleMap {
+  modules: ModuleMapModule[]
+  /** The rules that open requests, those that are on. */
+  rules: { id: string; name: string }[]
+  links: ModuleMapLink[]
+}
+
+export function useModuleMap() {
+  return useQuery({ queryKey: qki.map, queryFn: () => api<ModuleMap>('/admin/module-map') })
 }
 
 /** Chains of module runs, newest first; module "" is every module. */

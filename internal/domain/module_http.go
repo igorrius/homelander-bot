@@ -213,6 +213,21 @@ func (run *moduleRun) httpFetch(ctx context.Context, args []json.RawMessage) (js
 	if run.fetches >= moduleFetchPerRun {
 		return nil, modrt.Refuse("limit", "at most %d requests per event", moduleFetchPerRun)
 	}
+	if run.dry {
+		ln, err := run.rt.LocalNetwork(ctx)
+		if err != nil {
+			return nil, err
+		}
+		// A device may act on any request, a site only on one that is not a read.
+		_, local, err := allowedURL(run.mod.Manifest, ln.Hosts, req.URL)
+		if err != nil {
+			return nil, err
+		}
+		if local || (req.Method != http.MethodGet && req.Method != http.MethodHead) {
+			run.blocked = req.Method + " " + u.Host
+			return nil, modrt.Refuse("shadow", "called from shadow mode or a test: %s was not sent", run.blocked)
+		}
+	}
 	run.fetches++
 	if run.test != nil {
 		if mock, found := run.test.mock(req.Method, u.String()); found {

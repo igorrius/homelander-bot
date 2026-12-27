@@ -72,26 +72,30 @@ type ModuleInstallPayload struct {
 // ModuleInstallPreview is what an admin reviews: what the module may do, its
 // code and how its last test went.
 type ModuleInstallPreview struct {
-	Code        string             `json:"code"`
-	Version     string             `json:"version"`
-	Previous    string             `json:"previous,omitempty"`
-	Name        map[string]string  `json:"name"`
-	Description map[string]string  `json:"description,omitempty"`
-	Events      []string           `json:"events"`
-	Publishes   []string           `json:"publishes"`
-	Webhooks    []string           `json:"webhooks"`
-	Own         []string           `json:"own"`
-	Read        []string           `json:"read"`
-	HTTP        []string           `json:"http"`
-	Settings    []string           `json:"settings"`
-	Messages    []string           `json:"messages"`
-	Actions     []string           `json:"actions"`
-	Fields      []string           `json:"fields"`
-	Requests    []string           `json:"requests"`
-	Source      string             `json:"source"`
-	Lines       int                `json:"lines"`
-	Test        *ModuleTestSummary `json:"test"`
-	Hash        string             `json:"hash"`
+	Code        string            `json:"code"`
+	Version     string            `json:"version"`
+	Previous    string            `json:"previous,omitempty"`
+	Name        map[string]string `json:"name"`
+	Description map[string]string `json:"description,omitempty"`
+	Events      []string          `json:"events"`
+	Publishes   []string          `json:"publishes"`
+	Webhooks    []string          `json:"webhooks"`
+	Own         []string          `json:"own"`
+	Read        []string          `json:"read"`
+	HTTP        []string          `json:"http"`
+	Settings    []string          `json:"settings"`
+	Messages    []string          `json:"messages"`
+	Actions     []string          `json:"actions"`
+	Fields      []string          `json:"fields"`
+	Requests    []string          `json:"requests"`
+	Methods     []string          `json:"methods"`
+	Calls       []string          `json:"calls"`
+	// CallsInfo warns about its calls and methods.
+	CallsInfo ModuleCallsPreview `json:"callsInfo"`
+	Source    string             `json:"source"`
+	Lines     int                `json:"lines"`
+	Test      *ModuleTestSummary `json:"test"`
+	Hash      string             `json:"hash"`
 	// Added are the permissions an update has that the installed version
 	// lacks, and Diff its code change (both only for an update).
 	Added *ModulePermissions `json:"added,omitempty"`
@@ -136,9 +140,12 @@ func InstalledModuleProposalKinds(r *ModuleRuntime, tr *i18n.Bundle) map[string]
 				p := ModuleInstallPreview{Code: d.Code, Version: d.Version, Name: m.Name, Description: m.Description,
 					Events: perm.Events, Publishes: perm.Publishes, Webhooks: perm.Webhooks, Own: perm.Own, Read: perm.Read,
 					HTTP: perm.HTTP, Settings: perm.Settings, Messages: perm.Messages, Actions: perm.Actions, Fields: perm.Fields,
-					Requests: perm.Requests, Source: d.Source,
+					Requests: perm.Requests, Methods: perm.Methods, Calls: perm.Calls, Source: d.Source,
 					Lines: strings.Count(d.Source, "\n") + 1, Test: d.Test, Hash: d.Hash}
 				if p.RolePermissions, err = modulePermissionPreview(ctx, r.R, m); err != nil {
+					return nil, "", err
+				}
+				if p.CallsInfo, err = r.callsPreview(ctx, m); err != nil {
 					return nil, "", err
 				}
 				if prev != nil {

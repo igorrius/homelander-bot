@@ -136,6 +136,34 @@ func (d DB) InTx(ctx context.Context, fn func(ctx context.Context) error) (err e
 	return nil
 }
 
+var _ storage.Nester = DB{}
+
+// Nested runs fn in a savepoint of the transaction in ctx: an error from fn undoes only what fn wrote.
+func (d DB) Nested(ctx context.Context, fn func(ctx context.Context) error) error {
+	tx, ok := ctx.Value(txKey{}).(*sql.Tx)
+	if !ok {
+		return d.InTx(ctx, fn)
+	}
+	if _, err := tx.ExecContext(ctx, `SAVEPOINT nested`); err != nil {
+		return fmt.Errorf("nested: %w", err)
+	}
+	inner, keep := storage.NestCommitHooks(ctx)
+	if err := fn(inner); err != nil {
+		if _, rerr := tx.ExecContext(ctx, `ROLLBACK TO nested`); rerr != nil {
+			return fmt.Errorf("nested: undo: %w", rerr)
+		}
+		if _, rerr := tx.ExecContext(ctx, `RELEASE nested`); rerr != nil {
+			return fmt.Errorf("nested: %w", rerr)
+		}
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `RELEASE nested`); err != nil {
+		return fmt.Errorf("nested: %w", err)
+	}
+	keep()
+	return nil
+}
+
 var _ storage.DryRunner = DB{}
 
 // DryRun runs fn in a transaction that is always rolled back, a savepoint when ctx is already in one: nothing fn
@@ -152,8 +180,8 @@ func (d DB) DryRun(ctx context.Context, fn func(ctx context.Context) error) (err
 			if _, xerr := tx.ExecContext(ctx, `RELEASE dry_run`); rerr == nil {
 				rerr = xerr
 			}
-			if err == nil && rerr != nil {
-				err = fmt.Errorf("dry run: %w", rerr)
+			if rerr != nil { // worse than anything fn said: its writes may still be there
+				err = fmt.Errorf("dry run: undo: %w", rerr)
 			}
 		}()
 		return fn(hooked)

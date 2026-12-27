@@ -117,6 +117,23 @@ export interface ModuleInstallPreview {
   rolePermissions?: ModulePermissionPreview[]
   /** Ids of the request categories it may open and move requests in. */
   requests?: string[]
+  /** What other modules may ask it to do. */
+  methods?: string[]
+  /** The methods of other modules it calls, "code.method". */
+  calls?: string[]
+  callsInfo?: ModuleCallsInfo
+}
+
+/** What to know about a module's calls before installing it. */
+export interface ModuleCallsInfo {
+  /** Calls no installed module answers now. */
+  missing: string[]
+  /** Calls of modules that may see something about people. */
+  people: string[]
+  /** It offers methods and may see something about people itself. */
+  shares: boolean
+  /** Calls of installed modules this version leaves without their method, "caller → code.method". */
+  broken: string[]
 }
 
 /** A permission a module to install declares for roles; key is short. */
@@ -206,6 +223,8 @@ export interface ModulePermissions {
   requests?: string[]
   /** The module's own permissions for roles, "key" or "key (risk)". */
   rolePermissions?: string[]
+  methods?: string[]
+  calls?: string[]
 }
 
 export interface ModuleDiffLine {

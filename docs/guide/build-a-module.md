@@ -169,6 +169,7 @@ Check it like a permission request:
 | **Sites** it calls (`http`), and the webhooks it sends there | Are these the services you expect, and nothing else? Should a webhook be signed? |
 | **Webhooks** | Which device will call them? |
 | **Topics** it publishes, and those open to residents | Nothing about a person may be open to residents. |
+| **Methods** (`methods`) and **calls** (`calls`) | What other modules may ask it to do, and which modules it asks. The proposal warns when a module that may see something about people is involved, when no installed module answers a call yet, and when an update takes away a method others call. A module in shadow mode never makes another one act for real. |
 | **Settings** | What you will set after installing: the chat or labels, the place, the time. |
 | **Test scenarios** | Do they cover the normal day and what goes wrong? |
 

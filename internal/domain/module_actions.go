@@ -465,6 +465,9 @@ func (r *ModuleRuntime) runSync(ctx context.Context, m InstalledModule, kind str
 		if err != nil {
 			return err
 		}
+		if err := run.broke(); err != nil {
+			return err
+		}
 		if out, err = parse(raw); err != nil {
 			return err
 		}
@@ -472,12 +475,13 @@ func (r *ModuleRuntime) runSync(ctx context.Context, m InstalledModule, kind str
 			return err
 		}
 		// Opening a page only reads, and people do it all the time: the trace keeps it only when it fails or does something.
-		if !strings.HasPrefix(kind, ModuleEventView) || len(run.did) > 0 {
+		if !strings.HasPrefix(kind, ModuleEventView) || len(run.did)+len(run.children) > 0 {
 			run.traceStep(ctx, TraceOK, nil, time.Since(start))
+			run.traceChildren(ctx, false)
 		}
 		return nil
 	})
-	if runErr == nil && run.sends > 0 && !m.Shadow {
+	if runErr == nil && run.queuedSends() {
 		r.wakeSends()
 	}
 	r.finishAction(ctx, run, runErr, time.Since(start))
@@ -550,5 +554,7 @@ func (r *ModuleRuntime) finishAction(ctx context.Context, run *moduleRun, runErr
 	r.m.run(ctx, run.mod.Code, eventKind(run.ev.Kind), result, d)
 	if runErr != nil {
 		run.traceStep(ctx, TraceFailed, runErr, d)
+		run.traceChildren(ctx, true)
 	}
+	r.finishCalls(ctx, run, runErr != nil)
 }

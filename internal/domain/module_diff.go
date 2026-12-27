@@ -32,12 +32,18 @@ type ModulePermissions struct {
 	Fields []string `json:"fields"`
 	// Requests are the ids of the request categories it may open and move requests in, as text.
 	Requests []string `json:"requests"`
+	// Methods are what other modules may ask it to do, Calls the methods of others it calls ("code.method").
+	Methods []string `json:"methods"`
+	Calls   []string `json:"calls"`
 }
 
 func permissionsOf(m ModuleManifest) ModulePermissions {
 	p := ModulePermissions{Events: orEmpty(m.Events), Own: orEmpty(m.Data.Own), Read: orEmpty(m.Data.Read), HTTP: orEmpty(m.HTTP),
 		Publishes: []string{}, Webhooks: []string{}, Settings: []string{}, Messages: []string{}, Actions: []string{}, Fields: []string{},
-		RolePermissions: []string{}, Requests: []string{}}
+		RolePermissions: []string{}, Requests: []string{}, Methods: []string{}, Calls: orEmpty(m.Calls)}
+	for _, x := range m.Methods {
+		p.Methods = append(p.Methods, x.Name)
+	}
 	for _, id := range m.Requests.Categories {
 		p.Requests = append(p.Requests, strconv.FormatInt(id, 10))
 	}
@@ -152,13 +158,13 @@ func (next ModulePermissions) added(prev ModulePermissions) ModulePermissions {
 		Publishes: diff(next.Publishes, prev.Publishes), Webhooks: diff(next.Webhooks, prev.Webhooks), HTTP: diff(next.HTTP, prev.HTTP),
 		Settings: diff(next.Settings, prev.Settings), Messages: diff(next.Messages, prev.Messages), Actions: diff(next.Actions, prev.Actions),
 		Fields: diff(next.Fields, prev.Fields), RolePermissions: diff(next.RolePermissions, prev.RolePermissions),
-		Requests: diff(next.Requests, prev.Requests)}
+		Requests: diff(next.Requests, prev.Requests), Methods: diff(next.Methods, prev.Methods), Calls: diff(next.Calls, prev.Calls)}
 }
 
 // Empty reports whether no permission is listed.
 func (p ModulePermissions) Empty() bool {
 	return len(p.Events)+len(p.Own)+len(p.Read)+len(p.Publishes)+len(p.Webhooks)+len(p.HTTP)+len(p.Settings)+len(p.Messages)+len(p.Actions)+len(p.Fields)+
-		len(p.RolePermissions)+len(p.Requests) == 0
+		len(p.RolePermissions)+len(p.Requests)+len(p.Methods)+len(p.Calls) == 0
 }
 
 // ModuleDiffLine is a line of a code change: Op is " " (kept), "+", "-", or

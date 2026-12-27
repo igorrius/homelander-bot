@@ -111,6 +111,23 @@ describe('Agents’ proposals', () => {
     expect(screen.getByText('export function on_event(e) {}')).toBeInTheDocument()
   })
 
+  it('warns about the calls between modules', async () => {
+    const mod = {
+      ...proposal, kind: 'module.install', target: 'module:gate', summary: 'встановити модуль «Gate» 1.0.0, який зібрав агент',
+      preview: { code: 'gate', version: '1.0.0', name: { en: 'Gate' }, events: ['install'], publishes: [], webhooks: [], own: ['gate.*'],
+        read: [], http: [], settings: [], messages: [], source: 'export function on_event(e) {}', lines: 1, hash: 'abc', test: null,
+        methods: ['open'], calls: ['camera.photo', 'people.find'],
+        callsInfo: { shares: false, people: ['people.find'], missing: ['camera.photo'], broken: [] } },
+    }
+    mockApi({ ...adminRoutes, 'GET /admin/proposals/9': { body: { proposal: mod } } })
+    renderApp('/admin/proposals/9')
+    const box = await screen.findByTestId('calls-warning')
+    expect(within(box).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(box).getByText(i18n.t('admin.proposals.module.callsPeople', { list: 'people.find' }))).toBeInTheDocument()
+    expect(within(box).getByText(i18n.t('admin.proposals.module.callsMissing', { list: 'camera.photo' }))).toBeInTheDocument()
+    expect(screen.getByText('camera.photo, people.find')).toBeInTheDocument()
+  })
+
   it('lists the permissions a module to install declares for roles', async () => {
     const mod = {
       ...proposal, kind: 'module.install', target: 'module:gate', summary: 'встановити модуль «Gate» 1.0.0, який зібрав агент',

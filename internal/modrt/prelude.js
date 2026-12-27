@@ -60,6 +60,9 @@
     bus: {
       publish: (topic, payload) => host("bus.publish", [topic, opt(payload)]),
     },
+    modules: {
+      call: (method, input) => host("modules.call", [method, opt(input)]),
+    },
     msg: {
       send: (destination, text, options) => host("msg.send", [destination, text, opt(options)]),
       delete: (ref) => host("msg.delete", [ref]),

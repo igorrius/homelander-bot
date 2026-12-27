@@ -50,6 +50,8 @@ type (
 		Failures    int               `json:"failures" jsonschema:"failed runs in a row"`
 		InstalledAt time.Time         `json:"installed_at"`
 		UpdatedAt   time.Time         `json:"updated_at"`
+		// Methods are what another module may ask it to do.
+		Methods []domain.ModuleMethodInfo `json:"methods,omitempty" jsonschema:"what other modules may ask it to do: list call in their manifest's calls and use homelander.modules.call"`
 	}
 	moduleDraftOut struct {
 		Code      string                    `json:"code"`
@@ -76,14 +78,20 @@ type (
 		Source   string `json:"source"`
 	}
 	draftSaveIn struct {
-		Manifest map[string]any `json:"manifest" jsonschema:"the module's manifest (see module_guide): code, version, api, name, events, publishes, webhooks, data, settings"`
+		Manifest map[string]any `json:"manifest" jsonschema:"the module's manifest (see module_guide): code, version, api, name, events, publishes, methods, calls, webhooks, data, settings"`
 		Source   string         `json:"source" jsonschema:"the module's JavaScript: an ES module that exports on_event(event)"`
 	}
 	moduleTestEventIn struct {
-		Type  string             `json:"type" jsonschema:"an event the manifest listens to: install, upgrade, settings.changed, group.message, bus:<topic>, data.changed:<key>, schedule:<cron>, schedule:$<setting>, button, webhook:<name>; also the module's own action:<name>, message:<name>, view:<page>, call:<page>, form:<form>"`
+		Type  string             `json:"type" jsonschema:"an event the manifest listens to: install, upgrade, settings.changed, group.message, bus:<topic>, data.changed:<key>, schedule:<cron>, schedule:$<setting>, button, webhook:<name>; also the module's own action:<name>, message:<name>, view:<page>, call:<page>, form:<form>, method:<name>"`
 		Data  any                `json:"data,omitempty" jsonschema:"the event's data as the module will get it (see module_guide, Events); install, upgrade and settings.changed get theirs when left out"`
 		After string             `json:"after,omitempty" jsonschema:"how long after the previous event (or the start) it comes, as 90s, 5m or 36h; none: at once"`
 		HTTP  []moduleTestHTTPIn `json:"http,omitempty" jsonschema:"answers to this event's http.fetch requests, tried before the scenario's own: a site that answers differently later"`
+		Calls []moduleTestCallIn `json:"calls,omitempty" jsonschema:"answers to this event's modules.call, tried before the scenario's own"`
+	}
+	moduleTestCallIn struct {
+		Method string         `json:"method" jsonschema:"the called method, as barrier.open"`
+		Result map[string]any `json:"result,omitempty" jsonschema:"what it returns"`
+		Error  string         `json:"error,omitempty" jsonschema:"the code it throws instead: refused, unavailable, failed or timeout"`
 	}
 	moduleTestIn struct {
 		Code     string              `json:"code" jsonschema:"the draft to run"`
@@ -91,6 +99,7 @@ type (
 		Start    *time.Time          `json:"start,omitempty" jsonschema:"the fake clock at the first event (RFC 3339); default now"`
 		Settings map[string]any      `json:"settings,omitempty" jsonschema:"the module's settings for the test, checked by its schema; defaults fill the rest"`
 		HTTP     []moduleTestHTTPIn  `json:"http,omitempty" jsonschema:"answers to the module's http.fetch requests, matched by URL prefix (and method when given); a GET without one goes out for real, other methods need one"`
+		Calls    []moduleTestCallIn  `json:"calls,omitempty" jsonschema:"answers to the module's modules.call; a method without one runs in its installed module, and everything it did is undone"`
 	}
 	moduleTestHTTPIn struct {
 		URL     string            `json:"url" jsonschema:"the start of the request URLs it answers"`
@@ -101,12 +110,13 @@ type (
 	}
 	moduleTestAction struct {
 		Event  int    `json:"event" jsonschema:"index of the event that asked for it"`
-		Call   string `json:"call" jsonschema:"data.set, table.upsert, table.delete, kv.set, bus.publish, msg.send, msg.send_premise, msg.reply, msg.delete, msg.edit, msg.pin, msg.unpin, msg.delete_group, chat.approve, chat.decline, chat.invite, chat.remove, msg.tag_members, msg.tag_user, vehicles.call, requests.create, requests.comment, requests.transition, http.fetch or http.send"`
+		Call   string `json:"call" jsonschema:"data.set, table.upsert, table.delete, kv.set, bus.publish, msg.send, msg.send_premise, msg.reply, msg.delete, msg.edit, msg.pin, msg.unpin, msg.delete_group, chat.approve, chat.decline, chat.invite, chat.remove, msg.tag_members, msg.tag_user, vehicles.call, requests.create, requests.comment, requests.transition, modules.call, http.fetch or http.send"`
 		Args   any    `json:"args"`
 		Result any    `json:"result,omitempty"`
 	}
 	moduleTestLine struct {
 		Event   int    `json:"event"`
+		Module  string `json:"module,omitempty" jsonschema:"the installed module a call ran; none: the tested one"`
 		Level   string `json:"level"`
 		Message string `json:"message"`
 		Attrs   any    `json:"attrs,omitempty"`
@@ -149,6 +159,24 @@ type (
 	}
 	moduleLogsOut struct {
 		Lines []moduleLogLine `json:"lines" jsonschema:"newest first"`
+	}
+	moduleMapModule struct {
+		Code     string            `json:"code"`
+		Name     map[string]string `json:"name"`
+		Version  string            `json:"version"`
+		State    string            `json:"state" jsonschema:"on, off or paused"`
+		Shadow   bool              `json:"shadow,omitempty"`
+		HTTP     []string          `json:"http,omitempty" jsonschema:"hosts it may call"`
+		Webhooks []string          `json:"webhooks,omitempty" jsonschema:"webhooks outside systems call it by"`
+	}
+	moduleMapRule struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	moduleMapOut struct {
+		Modules []moduleMapModule      `json:"modules"`
+		Rules   []moduleMapRule        `json:"rules,omitempty" jsonschema:"rules that open requests from modules' events, those that are on"`
+		Links   []domain.ModuleMapLink `json:"links"`
 	}
 	moduleTraceIn struct {
 		Code   string `json:"code,omitempty" jsonschema:"only chains this installed module took part in; none: every module"`
@@ -210,7 +238,8 @@ type (
 
 func toInstalled(m domain.InstalledModule) installedOut {
 	return installedOut{Code: m.Code, Version: m.Version, Name: m.Manifest.Name, Enabled: m.Enabled, Paused: m.PausedAt != nil,
-		PauseReason: m.PauseReason, Failures: m.Failures, InstalledAt: m.InstalledAt, UpdatedAt: m.UpdatedAt}
+		PauseReason: m.PauseReason, Failures: m.Failures, InstalledAt: m.InstalledAt, UpdatedAt: m.UpdatedAt,
+		Methods: domain.MethodsOf(m.Manifest)}
 }
 
 func toDraft(d domain.ModuleDraft) moduleDraftOut {
@@ -253,6 +282,19 @@ func testHTTP(in []moduleTestHTTPIn) []domain.ModuleTestHTTP {
 			m.Body, _ = json.Marshal(h.Body)
 		}
 		out = append(out, m)
+	}
+	return out
+}
+
+// testCalls turns module_test's answers to modules.call into the scenario's.
+func testCalls(in []moduleTestCallIn) []domain.ModuleTestCall {
+	var out []domain.ModuleTestCall
+	for _, c := range in {
+		x := domain.ModuleTestCall{Method: c.Method, Error: c.Error}
+		if c.Result != nil {
+			x.Result, _ = json.Marshal(c.Result)
+		}
+		out = append(out, x)
 	}
 	return out
 }
@@ -318,9 +360,9 @@ func (t tools) addModules(s *mcp.Server) {
 			if in.Settings != nil {
 				sc.Settings, _ = json.Marshal(in.Settings)
 			}
-			sc.HTTP = testHTTP(in.HTTP)
+			sc.HTTP, sc.Calls = testHTTP(in.HTTP), testCalls(in.Calls)
 			for _, ev := range in.Events {
-				e := domain.ModuleTestEvent{Type: ev.Type, After: ev.After, HTTP: testHTTP(ev.HTTP)}
+				e := domain.ModuleTestEvent{Type: ev.Type, After: ev.After, HTTP: testHTTP(ev.HTTP), Calls: testCalls(ev.Calls)}
 				if ev.Data != nil {
 					e.Data, _ = json.Marshal(ev.Data)
 				}
@@ -343,7 +385,7 @@ func (t tools) addModules(s *mcp.Server) {
 				out.Actions = append(out.Actions, moduleTestAction{Event: a.Event, Call: a.Call, Args: decodeJSON(a.Args), Result: decodeJSON(a.Result)})
 			}
 			for _, l := range res.Log {
-				out.Log = append(out.Log, moduleTestLine{Event: l.Event, Level: l.Level, Message: l.Message, Attrs: nonEmpty(l.Attrs)})
+				out.Log = append(out.Log, moduleTestLine{Event: l.Event, Module: l.Module, Level: l.Level, Message: l.Message, Attrs: nonEmpty(l.Attrs)})
 			}
 			return out, nil
 		}))
@@ -378,6 +420,19 @@ func (t tools) addModules(s *mcp.Server) {
 			out := moduleLogsOut{Lines: make([]moduleLogLine, 0, len(lines))}
 			for _, l := range lines {
 				out.Lines = append(out.Lines, moduleLogLine{ID: l.ID, At: l.At, Level: l.Level, RunID: l.RunID, Message: l.Message, Attrs: nonEmpty(l.Attrs)})
+			}
+			return out, err
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "module_map", Description: "See how the installed modules depend on each other: events, data and calls between them, core events and data they use, and the rules that open requests. Links with a problem are broken: nobody publishes, writes or answers what the other end waits for, or the module that should is off or paused. Read it before changing, turning off or removing a module, and to find what a new one can build on. It is made from the manifests; module_trace shows what really happened."},
+		handler(t, func(ctx context.Context, _ domain.Actor, _ struct{}) (moduleMapOut, error) {
+			m, err := d.Runtime.Map(ctx)
+			out := moduleMapOut{Modules: make([]moduleMapModule, 0, len(m.Modules)), Links: m.Links}
+			for _, x := range m.Modules {
+				out.Modules = append(out.Modules, moduleMapModule(x))
+			}
+			for _, x := range m.Rules {
+				out.Rules = append(out.Rules, moduleMapRule(x))
 			}
 			return out, err
 		}))

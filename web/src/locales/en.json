@@ -2662,7 +2662,14 @@
         "rolePermissionsHint": "Roles can be given these on the roles page; the module learns which of them the person pressing its buttons holds.",
         "risk": "Sensitive",
         "rolesHolding": "Roles that already hold it: {{count}}",
-        "requests": "opens and moves requests in the categories"
+        "requests": "opens and moves requests in the categories",
+        "methods": "Does for other modules",
+        "calls": "Asks other modules",
+        "callsTitle": "Check how it works with other modules",
+        "callsShare": "The module may see something about people, and other modules can ask it. Check in the code what its methods return.",
+        "callsPeople": "It asks modules that may see something about people: {{list}}. What they answer is known to this module too.",
+        "callsMissing": "No installed module answers these calls yet: {{list}}. Until one does, they will fail.",
+        "callsBroken": "Installed modules would lose the methods they call: {{list}}."
       },
       "role": {
         "name": "Role: {{name}}",
@@ -2713,6 +2720,58 @@
         "off": "off"
       }
     },
+    "map": {
+      "title": "Map of links",
+      "description": "Which module depends on which. The map is made from what the modules declare about themselves.",
+      "empty": "No modules yet",
+      "broken": "Broken links: {{n}}",
+      "links": "Links: {{n}}",
+      "version": "version {{v}}",
+      "off": "off",
+      "paused": "paused",
+      "needs": "Depends on",
+      "needsNone": "Nothing",
+      "feeds": "Depend on it",
+      "feedsNone": "Nobody",
+      "outside": "Outside systems",
+      "ifOff": "If you turn it off",
+      "open": "Open the module",
+      "core": "The system",
+      "coreSub": "Homelander's events and data",
+      "rule": "automatic request",
+      "outsideNode": "outside system",
+      "more": "{{list}} and {{n}} more",
+      "kind": {
+        "event": "Event",
+        "call": "Call",
+        "data": "Data",
+        "http": "Outside",
+        "broken": "Broken link"
+      },
+      "outsideKind": {
+        "in": "Sends a signal: {{on}}",
+        "out": "Gets requests"
+      },
+      "none": {
+        "event": "Nobody sends it",
+        "data": "No data yet",
+        "call": "Nobody answers"
+      },
+      "problem": {
+        "event_missing": "“{{who}}” waits for the event {{on}}, but no module sends it.",
+        "data_missing": "“{{who}}” reads the data {{on}}, but nobody writes it.",
+        "call_missing": "“{{who}}” calls {{on}}, but no module answers.",
+        "event_off": "“{{who}}” waits for the event {{on}} from “{{from}}”, which is not running.",
+        "data_off": "“{{who}}” reads the data {{on}} of “{{from}}”, which is not running.",
+        "call_off": "“{{who}}” calls {{on}} of “{{from}}”, which is not running."
+      },
+      "impact": {
+        "event": "“{{who}}” will not get the event {{on}}.",
+        "data": "“{{who}}” will not see new data {{on}}.",
+        "call": "Calls of {{on}} from “{{who}}” will fail.",
+        "rule": "The rule “{{who}}” will not open requests."
+      }
+    },
     "trace": {
       "title": "Event trace",
       "description": "What started the modules, which passed an event to which, and where it failed. Kept for 7 days.",
@@ -2747,7 +2806,8 @@
         "form": "Form sent: “{{on}}”",
         "install": "Module installed",
         "upgrade": "Module updated",
-        "settings": "Module settings changed"
+        "settings": "Module settings changed",
+        "method": "Called by another module: “{{on}}”"
       },
       "did": {
         "data_set": "Wrote data {{on}}",
@@ -2769,7 +2829,10 @@
         "chat_invite": "Made a chat invitation",
         "requests_create": "Opened a request",
         "requests_comment": "Commented on a request",
-        "requests_transition": "Moved a request"
+        "requests_transition": "Moved a request",
+        "modules_call": "Called {{on}}",
+        "undone": "Undone: the calling module failed afterwards",
+        "shadow": "Shadow mode: nothing below was done for real"
       }
     },
     "installed": {

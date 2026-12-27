@@ -139,7 +139,9 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   delivers them one at a time: one run is one transaction, so the event leaves the queue together with
   what the module wrote. A failed run is retried three times (5 s, 30 s, 2 min) and then fails for good;
   ten failed runs in a row pause the module and admins are told in the bot. Every event carries a hop
-  count; past 8 it is dropped, which stops loops between modules. The module log (`module_log`, the
+  count; past 8 it is dropped, which stops loops between modules. A module may also call another one's declared
+  method (`modules.call`, `module_calls.go`): the method runs inside the caller's run, in a savepoint of its
+  transaction (`storage.Nester`), so a failure undoes only the method and a failed caller undoes both. The module log (`module_log`, the
   newest 10 000 lines per module for up to 7 days) is masked (secret settings, e-mails, phones, tokens)
   before it is written; stdout gets only the module, event kind, duration and an error code. Module
   metrics are `homelander_module_*`, and a module's own `metric(name, …)` becomes `module_<code>_<name>`

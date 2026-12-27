@@ -1,5 +1,5 @@
 import { Accordion, Alert, Badge, Box, Button, Card, Group, Loader, Select, Stack, Switch, Text, ThemeIcon } from '@mantine/core'
-import { IconBolt, IconClock, IconDatabase, IconHandClick, IconMessage, IconRobot, IconRoute, IconSettings, IconWebhook, type Icon } from '@tabler/icons-react'
+import { IconArrowRight, IconBolt, IconClock, IconDatabase, IconHandClick, IconMessage, IconRobot, IconRoute, IconSettings, IconWebhook, type Icon } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
@@ -26,6 +26,7 @@ const events: [prefix: string, key: string, icon: Icon][] = [
   ['view:', 'view', IconHandClick],
   ['call:', 'call', IconHandClick],
   ['form:', 'form', IconHandClick],
+  ['method:', 'method', IconArrowRight],
   ['install', 'install', IconRobot],
   ['upgrade', 'upgrade', IconRobot],
   ['settings.changed', 'settings', IconSettings],
