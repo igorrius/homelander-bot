@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/i18n"
 )
@@ -47,6 +48,8 @@ type RoleDeletePayload struct {
 type RoleAssignPayload struct {
 	RoleID int64  `json:"role_id"`
 	Phone  string `json:"phone"`
+	// Until is when the role ends by itself; nil: never. For a person who holds the role it is the new end.
+	Until *time.Time `json:"until,omitempty"`
 }
 
 // RoleSavePreview is what saving a role would do: its names before and after, the permissions added and removed (the
@@ -81,6 +84,7 @@ type RoleAssignPreview struct {
 	RoleName    string            `json:"roleName"`
 	Permissions []Permission      `json:"permissions"`
 	Phone       string            `json:"phone"`
+	Until       *time.Time        `json:"until,omitempty"`
 	Person      *RoleAssignPerson `json:"person"`
 }
 
@@ -204,7 +208,10 @@ func (s *RoleService) checkAssign(ctx context.Context, in RoleAssignPayload) (Ro
 	if err != nil {
 		return RoleAssignPreview{}, err
 	}
-	p := RoleAssignPreview{RoleID: r.ID, RoleName: r.Name, Permissions: r.Permissions, Phone: MaskPhone(phone)}
+	if err := s.checkUntil(r, in.Until); err != nil {
+		return RoleAssignPreview{}, err
+	}
+	p := RoleAssignPreview{RoleID: r.ID, RoleName: r.Name, Permissions: r.Permissions, Phone: MaskPhone(phone), Until: in.Until}
 	if p.Permissions == nil {
 		p.Permissions = []Permission{}
 	}
@@ -324,8 +331,11 @@ func RoleProposalKinds(s *RoleService, tr *i18n.Bundle) map[string]ProposalKind 
 				if err != nil {
 					return nil, "", err
 				}
-				summary := roleSummary(tr, lang, "role_assign", map[string]any{"role": p.RoleName, "phone": p.Phone},
-					ProposalRoleAssign+" "+p.Phone)
+				key, data := "role_assign", map[string]any{"role": p.RoleName, "phone": p.Phone}
+				if p.Until != nil {
+					key, data["until"] = "role_assign_until", p.Until.In(time.Local).Format("02.01.2006 15:04")
+				}
+				summary := roleSummary(tr, lang, key, data, ProposalRoleAssign+" "+p.Phone)
 				return p, summary, nil
 			},
 			// Apply gives the role as the applier, to whoever has the phone now. Nobody, or an erased person, is
@@ -353,7 +363,7 @@ func RoleProposalKinds(s *RoleService, tr *i18n.Bundle) map[string]ProposalKind 
 				if u.ErasedAt != nil {
 					return nil, ErrConflict
 				}
-				if err := s.Assign(ctx, u.ID, r.ID, a); err != nil {
+				if err := s.Assign(ctx, u.ID, r.ID, in.Until, a); err != nil {
 					return nil, err
 				}
 				return map[string]any{"role": r.Key, "assigned": true}, nil

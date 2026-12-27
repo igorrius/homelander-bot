@@ -335,6 +335,24 @@ describe('UserCardPage', () => {
     expect(await screen.findByText(uk.errors.first_admin)).toBeInTheDocument()
   })
 
+  it('gives a role until a time and changes when a held one ends', async () => {
+    const until = new Date('2030-12-31T18:00').toISOString()
+    const editor = { id: 2, key: 'editor', name: 'Editor' }
+    const { calls } = mockApi(routes(userCard({ roles: [] }), { 'POST /admin/users/5/roles': { body: userCard({ roles: [{ ...editor, until }] }) } }))
+    const { user } = renderApp('/admin/users/5')
+    await choose(user, uk.admin.user.addRole, 'Editor')
+    let dialog = await screen.findByRole('dialog')
+    expect(callsTo(calls, 'POST /admin/users/5/roles')).toHaveLength(0)
+    await user.type(within(dialog).getByLabelText(uk.admin.user.until), '31.12.2030 18:00')
+    await user.click(within(dialog).getByRole('button', { name: uk.admin.user.give }))
+    expect(await screen.findByText(/Editor · до 31\.12\./)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.admin.user.untilOf.replace('{{role}}', 'Editor') }))
+    dialog = await screen.findByRole('dialog')
+    await user.clear(within(dialog).getByLabelText(uk.admin.user.until))
+    await user.click(within(dialog).getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/users/5/roles').map((c) => c.body)).toEqual([{ roleId: 2, until }, { roleId: 2 }]))
+  })
+
   it('lists every role held, each with a remove button, and offers the roles not held (never the automatic Residents)', async () => {
     const { calls } = mockApi(routes(userCard({ roles: [adminRole, { id: 2, key: 'editor', name: 'Editor' }] }), {
       'GET /admin/roles': { body: [...roles, residentsRole, { id: 3, key: 'r_polls', name: 'Polls', description: '', system: false, automatic: false, permissions: ['polls.manage'], holders: 0, labelId: null }] },

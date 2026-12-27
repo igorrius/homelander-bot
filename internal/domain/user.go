@@ -67,6 +67,10 @@ type User struct {
 	// keeps only its history; everything else moved to MergedInto.
 	MergedInto *int64
 	MergedAt   *time.Time
+	// AccessEndedAt is when the person's last temporary role ended (#412) and left them with no role and no premise.
+	// Their data is erased AccessEndedKeep later; until then they may apply as a resident. The sweep clears it once
+	// they have a role or a premise again (RoleService.EndDue).
+	AccessEndedAt *time.Time
 	// ApplicationNote is what the person wrote in the form's optional "additional information" field (#407).
 	ApplicationNote string
 }
@@ -102,6 +106,9 @@ type UserFilter struct {
 	Permission Permission
 	// EraseRequested keeps the people who asked to have their data erased and are not erased yet.
 	EraseRequested bool
+	// AccessEndedBefore keeps the people whose temporary access ended at or before it and who still have neither a
+	// role nor a premise (open accounts only).
+	AccessEndedBefore *time.Time
 	// Erased: nil keeps everyone, false the accounts kept only for the history left out (data erased, #394, or merged
 	// into another, #497), true only those: the admin list and its search hide them unless asked.
 	Erased *bool
@@ -120,6 +127,8 @@ type UserRepo interface {
 	List(ctx context.Context, f UserFilter) ([]User, int, error)
 	CountActiveAdmins(ctx context.Context) (int, error)
 	CountByStatus(ctx context.Context, s UserStatus) (int, error)
+	// ClearAccessEnded takes AccessEndedAt off everyone who has a role or a premise again.
+	ClearAccessEnded(ctx context.Context) error
 }
 
 // ChannelRepo stores messenger channels.
@@ -179,7 +188,8 @@ func (u User) FreesAccount() bool {
 }
 
 // MayReapply tells whether the person behind a closed account may apply again themselves: a rejected applicant,
-// or someone who moved out (not blocked, not erased).
+// someone who moved out (not blocked, not erased), or someone whose temporary access ended and who has nothing here
+// now: they may turn out to live here.
 func (u User) MayReapply() bool {
-	return u.Status == StatusRejected || (u.Status == StatusDisabled && u.MovedOutAt != nil && u.ErasedAt == nil)
+	return u.Status == StatusRejected || (u.Status == StatusActive && u.AccessEndedAt != nil && !u.HasRole() && !u.HasResidency) || (u.Status == StatusDisabled && u.MovedOutAt != nil && u.ErasedAt == nil)
 }

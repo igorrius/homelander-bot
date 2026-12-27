@@ -315,10 +315,14 @@ func (s *InvitationService) accept(ctx context.Context, inv Invitation, phone st
 	rs := s.roleService()
 	rolesAdded := false
 	for _, r := range roles {
-		if u.holds(r.Key) {
+		if held, ok := u.role(r.Key); ok {
+			// A role they hold already lasts until the later of the two ends: an invitation never takes anything.
+			if err := rs.setUntil(ctx, u, held, laterUntil(held.Until, inv.AccessUntil), byInviter); err != nil {
+				return acceptance{}, err
+			}
 			continue
 		}
-		if err := rs.assign(ctx, u, r, byInviter); err != nil {
+		if err := rs.assign(ctx, u, r, inv.AccessUntil, byInviter); err != nil {
 			return acceptance{}, err
 		}
 		rolesAdded = true

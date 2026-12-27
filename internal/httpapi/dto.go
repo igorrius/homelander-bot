@@ -58,6 +58,10 @@ type userDTO struct {
 	MovedOutAt *time.Time `json:"movedOutAt,omitempty"`
 	// RejectedAt: the person's last application was rejected (#407); on a pending one, they were turned down before.
 	RejectedAt *time.Time `json:"rejectedAt,omitempty"`
+	// AccessEndedAt: the person's last temporary role ended and left them with nothing (#412); EraseDueAt: when their
+	// data is erased because of it.
+	AccessEndedAt *time.Time `json:"accessEndedAt,omitempty"`
+	EraseDueAt    *time.Time `json:"eraseDueAt,omitempty"`
 	// MergedInto: this duplicate account was merged into that one at MergedAt (#497, admin cards only).
 	MergedInto *int64     `json:"mergedInto,omitempty"`
 	MergedAt   *time.Time `json:"mergedAt,omitempty"`
@@ -245,6 +249,10 @@ func (n *namer) toAdminUser(u domain.User, rs []domain.Residency, hasTelegram bo
 	d.EraseRequestedAt, d.ErasedAt, d.MovedOutAt = u.EraseRequestedAt, u.ErasedAt, u.MovedOutAt
 	d.RejectedAt, d.ApplicationNote = u.RejectedAt, u.ApplicationNote
 	d.MergedInto, d.MergedAt = u.MergedInto, u.MergedAt
+	if u.AccessEndedAt != nil && !u.HasRole() && !u.HasResidency {
+		due := u.AccessEndedAt.Add(domain.AccessEndedKeep)
+		d.AccessEndedAt, d.EraseDueAt = u.AccessEndedAt, &due
+	}
 	return d
 }
 

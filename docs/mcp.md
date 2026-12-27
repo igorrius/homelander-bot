@@ -223,7 +223,9 @@ and those of installed [modules](guide/modules.md#permissions), with risky ones 
   answers the same whether or not anyone has it, and the agent never learns who it is. `proposal_get` shows the phone
   masked and no preview or result, and `audit_list` hides people as targets. The admin sees who has the phone only in
   the panel; once they apply or reject the proposal, its status shows whether someone had that phone. A phone nobody
-  has can only be rejected: a proposal never creates an account.
+  has can only be rejected: a proposal never creates an account. With `until` the role
+  [ends by itself](guide/people.md#temporary-roles) at that time; for someone who holds the role already the proposal
+  changes when it ends.
 - **Taking a role from a phone** (`role_unassign`) happens at once and gives the same answer whether or not anyone has
   that phone or held the role. It is a real change all the same: it is in the audit log with the agent's name, so the admin sees
   every such step. An agent that uses it on the connecting admin's own phone, for a role that admin holds, is refused,

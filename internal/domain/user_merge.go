@@ -195,7 +195,7 @@ func (s *UserService) merge(ctx context.Context, from, into int64, actor Actor) 
 	}
 	now := s.Now()
 	dup.Phone, dup.IsMCP, dup.HasResidency = ErasedPhone(from), false, false
-	dup.EraseRequestedAt, dup.MovedOutAt = nil, nil
+	dup.EraseRequestedAt, dup.MovedOutAt, dup.AccessEndedAt = nil, nil, nil
 	dup.MergedInto, dup.MergedAt = &into, &now
 	if err := s.R.Users.Update(ctx, &dup); err != nil {
 		return MergeReport{}, err

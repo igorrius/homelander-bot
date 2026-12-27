@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
@@ -50,12 +51,14 @@ type roleRefDTO struct {
 	ID   int64  `json:"id"`
 	Key  string `json:"key"`
 	Name string `json:"name"`
+	// Until is when the person stops holding the role by itself; absent: never.
+	Until *time.Time `json:"until,omitempty"`
 }
 
 func toRoleRefs(rs []domain.RoleRef) []roleRefDTO {
 	out := make([]roleRefDTO, 0, len(rs))
 	for _, r := range rs {
-		out = append(out, roleRefDTO{r.ID, r.Key, r.Name})
+		out = append(out, roleRefDTO{r.ID, r.Key, r.Name, r.Until})
 	}
 	return out
 }
@@ -203,7 +206,8 @@ func (h handlerCtx) roleHolders(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, out)
 }
 
-// assignRole gives the person the role of the body {"roleId": …} and answers with their card.
+// assignRole gives the person the role of the body {"roleId": …, "until": …} and answers with their card. Without
+// until (or null) the role has no end; for a role the person holds, only its end changes.
 func (h handlerCtx) assignRole(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r, "id")
 	if err != nil {
@@ -211,7 +215,8 @@ func (h handlerCtx) assignRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		RoleID int64 `json:"roleId"`
+		RoleID int64      `json:"roleId"`
+		Until  *time.Time `json:"until"`
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
@@ -221,7 +226,7 @@ func (h handlerCtx) assignRole(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, &domain.ValidationError{Fields: map[string]string{"roleId": "required"}})
 		return
 	}
-	if err := h.api.Roles.Assign(r.Context(), id, in.RoleID, h.actor(r)); err != nil {
+	if err := h.api.Roles.Assign(r.Context(), id, in.RoleID, in.Until, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}

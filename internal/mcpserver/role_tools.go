@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -78,6 +79,7 @@ type (
 	roleAssignIn struct {
 		Phone  string `json:"phone" jsonschema:"the phone the admin gave you, in international form (+<country code> …)"`
 		RoleID int64  `json:"role_id"`
+		Until  string `json:"until,omitempty" jsonschema:"RFC 3339 time the role ends by itself, for temporary access; omit for a role with no end"`
 		Note   string `json:"note,omitempty" jsonschema:"why, for the admin"`
 	}
 	roleAssignOut struct {
@@ -261,7 +263,7 @@ func (t tools) addRoles(s *mcp.Server) {
 			return roleDeleteOut{Deleted: true}, nil
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "role_assign", Description: "Ask to give a role to the person with a phone the admin gave you. It is always a proposal: an admin sees who has the phone and applies or rejects it in the panel; give them the admin_url. The answer is the same whether or not anyone has the phone, and you never learn who it is."},
+	mcp.AddTool(s, &mcp.Tool{Name: "role_assign", Description: "Ask to give a role to the person with a phone the admin gave you, for good or until a time (until), after which they stop holding it by themselves. For someone who holds the role already it changes when it ends: a new until, or no end without one. It is always a proposal: an admin sees who has the phone and applies or rejects it in the panel; give them the admin_url. The answer is the same whether or not anyone has the phone, and you never learn who it is."},
 		handler(t, func(ctx context.Context, a domain.Actor, in roleAssignIn) (roleAssignOut, error) {
 			// One reading of the phone for the payload and the target: every spelling of it is one proposal.
 			phone, err := domain.NormalizePhone(in.Phone, d.Roles.Region)
@@ -272,11 +274,19 @@ func (t tools) addRoles(s *mcp.Server) {
 			if err != nil {
 				return roleAssignOut{}, err
 			}
+			var until *time.Time
+			if in.Until != "" {
+				at, err := time.Parse(time.RFC3339, in.Until)
+				if err != nil {
+					return roleAssignOut{}, inputError("until must be an RFC 3339 time, such as 2026-12-31T18:00:00+02:00")
+				}
+				until = &at
+			}
 			target, err := d.Roles.AssignTarget(r.ID, phone)
 			if err != nil {
 				return roleAssignOut{}, err
 			}
-			p, err := t.propose(ctx, domain.ProposalRoleAssign, target, domain.RoleAssignPayload{RoleID: r.ID, Phone: phone}, in.Note, a)
+			p, err := t.propose(ctx, domain.ProposalRoleAssign, target, domain.RoleAssignPayload{RoleID: r.ID, Phone: phone, Until: until}, in.Note, a)
 			if err != nil {
 				return roleAssignOut{}, roleError(err)
 			}

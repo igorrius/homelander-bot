@@ -48,6 +48,8 @@ type invitationDTO struct {
 	ExpiresAt    time.Time              `json:"expiresAt"`
 	Status       string                 `json:"status"`
 	AcceptedUser *personRefDTO          `json:"acceptedUser"`
+	// AccessUntil is when the roles it gives end by themselves; absent: never.
+	AccessUntil *time.Time `json:"accessUntil,omitempty"`
 }
 
 // invitationNames turns invitations into their DTOs, with role and people names read once per request.
@@ -69,7 +71,7 @@ func (h handlerCtx) invitationNames(r *http.Request) (*invitationNames, error) {
 			return nil, err
 		}
 		for _, v := range views {
-			out.roles[v.ID] = roleRefDTO{v.ID, v.Key, v.Name}
+			out.roles[v.ID] = roleRefDTO{ID: v.ID, Key: v.Key, Name: v.Name}
 		}
 	}
 	return out, nil
@@ -80,7 +82,7 @@ func (in *invitationNames) dto(r *http.Request, inv domain.Invitation) invitatio
 	d := invitationDTO{ID: inv.ID, FirstName: inv.FirstName, LastName: inv.LastName, Phone: phone,
 		Roles: make([]roleRefDTO, 0, len(inv.RoleIDs)), Premises: make([]invitationPremiseDTO, 0, len(inv.Premises)),
 		CreatedBy: personRefDTO{inv.CreatedBy, in.n.userName(r.Context(), inv.CreatedBy)},
-		CreatedAt: inv.CreatedAt, ExpiresAt: inv.ExpiresAt, Status: string(inv.Status)}
+		CreatedAt: inv.CreatedAt, ExpiresAt: inv.ExpiresAt, Status: string(inv.Status), AccessUntil: inv.AccessUntil}
 	for _, id := range inv.RoleIDs {
 		if role, ok := in.roles[id]; ok {
 			d.Roles = append(d.Roles, role)
@@ -126,6 +128,8 @@ func (h handlerCtx) createInvitation(w http.ResponseWriter, r *http.Request) {
 		RoleIDs   []int64                `json:"roleIds"`
 		Premises  []invitationPremiseDTO `json:"premises"`
 		Days      int                    `json:"days"`
+		// AccessUntil ends the roles by itself; absent or null: never.
+		AccessUntil *time.Time `json:"accessUntil"`
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
@@ -136,7 +140,7 @@ func (h handlerCtx) createInvitation(w http.ResponseWriter, r *http.Request) {
 		premises = append(premises, domain.InvitationPremise{PremiseID: p.PremiseID, StatusID: p.StatusID})
 	}
 	inv, code, err := h.api.Invitations.Create(r.Context(), domain.NewInvitation{FirstName: in.FirstName, LastName: in.LastName,
-		Phone: in.Phone, RoleIDs: in.RoleIDs, Premises: premises, Days: in.Days}, h.actor(r))
+		Phone: in.Phone, RoleIDs: in.RoleIDs, Premises: premises, Days: in.Days, AccessUntil: in.AccessUntil}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return

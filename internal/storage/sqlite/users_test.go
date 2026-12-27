@@ -175,10 +175,10 @@ func TestUserListFilters(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := roles.Assign(ctx, penal.ID, work.ID, &admin.ID); err != nil {
+	if err := roles.Assign(ctx, penal.ID, work.ID, &admin.ID, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := roles.Assign(ctx, poller.ID, polls.ID, nil); err != nil {
+	if err := roles.Assign(ctx, poller.ID, polls.ID, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	check := func(name string, f domain.UserFilter, want ...string) {

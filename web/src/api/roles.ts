@@ -79,11 +79,17 @@ export function useRoleHolders(id: number, enabled = true) {
   return useQuery({ queryKey: qkr.holders(id), queryFn: () => api<RoleHolder[]>(`/admin/roles/${id}/holders`), enabled })
 }
 
-/** Gives the person a role; answers with their card. */
+/** A role to give, until a time or (without one) for good. For a role the person holds, only its end changes. */
+export interface RoleGrant {
+  roleId: number
+  until?: string
+}
+
+/** Gives the person a role, or changes when one they hold ends; answers with their card. */
 export function useAssignRole(userId: number) {
   const qc = useQueryClient()
-  return useMutation<UserCard, ApiError, number>({
-    mutationFn: (roleId) => api<UserCard>(`/admin/users/${userId}/roles`, json('POST', { roleId })),
+  return useMutation<UserCard, ApiError, RoleGrant>({
+    mutationFn: (grant) => api<UserCard>(`/admin/users/${userId}/roles`, json('POST', grant)),
     onSuccess: (card) => {
       cardChanged(qc, card)
       rolesChanged(qc)

@@ -39,6 +39,14 @@ type RoleRef struct {
 	Key    string
 	Name   string
 	System bool
+	// Until is when the person stops holding the role by itself; nil: never. An ended role is never loaded.
+	Until *time.Time
+}
+
+// RoleGrant is a role someone was given until a time.
+type RoleGrant struct {
+	UserID, RoleID int64
+	Until          time.Time
 }
 
 // RoleRepo stores roles, their permissions and who holds them.
@@ -51,8 +59,12 @@ type RoleRepo interface {
 	// Update writes the name, description and permissions (the key and System stay).
 	Update(ctx context.Context, r *Role) error
 	Delete(ctx context.Context, id int64) error
-	// Assign gives the role to the user; giving it again changes nothing.
-	Assign(ctx context.Context, userID, roleID int64, by *int64) error
+	// Assign gives the role to the user until `until` (nil: with no end); giving a role they hold changes nothing.
+	Assign(ctx context.Context, userID, roleID int64, by *int64, until *time.Time) error
+	// SetUntil changes when the role the user holds ends (nil: never).
+	SetUntil(ctx context.Context, userID, roleID int64, until *time.Time) error
+	// Ended returns the roles that ended at or before at and are still stored.
+	Ended(ctx context.Context, at time.Time) ([]RoleGrant, error)
 	Unassign(ctx context.Context, userID, roleID int64) error
 	// CountHolders counts the role's holders, only the active ones with activeOnly. The holders of Residents are the
 	// residents.

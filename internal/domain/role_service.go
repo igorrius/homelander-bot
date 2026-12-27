@@ -3,13 +3,16 @@ package domain
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 // Audit actions of roles given and taken (roles and access, spec §8.4). Details: {"role": key}, and "reason" when
-// the roles went with the account (StripAll).
+// the roles went with the account (StripAll) or ended by themselves (EndDue). A role given until a time also has
+// "until"; ActRoleUntilChanged has "until" and "was", null for no end.
 const (
-	ActRoleAssigned   = "role.assigned"
-	ActRoleUnassigned = "role.unassigned"
+	ActRoleAssigned     = "role.assigned"
+	ActRoleUnassigned   = "role.unassigned"
+	ActRoleUntilChanged = "role.until_changed"
 )
 
 // RoleService gives roles to people and takes them away (roles and access, spec §8). The rules:
@@ -19,6 +22,7 @@ const (
 //   - nobody changes their own roles, but an Administrator, who holds every permission already, so nothing escalates:
 //     they give and take their own roles in the panel, all but Administrator itself (never through an agent);
 //   - the last active Administrator keeps the role (ErrLastAdmin), and so does the first one (ErrFirstAdmin);
+//   - a role may be given until a time (role_until.go), after which nobody holds it any more; Administrator never;
 //   - Residents, the automatic role, is given and taken by nobody: every resident holds it (RoleKeyResident).
 //
 // The system itself (an actor without a user) may do anything but the last two; a module acting by itself never.
@@ -33,6 +37,9 @@ type RoleService struct {
 	Region string
 	// Secret is the app secret, for the HMAC of a phone in a role.assign proposal's target (D3).
 	Secret []byte
+	// Notifier and I18n tell a person in the bot that their temporary role ended (EndDue); without them nobody is told.
+	Notifier *Notifier
+	I18n     Translator
 }
 
 func (s *RoleService) locale(ctx context.Context) string {
@@ -113,9 +120,10 @@ func (s *RoleService) load(ctx context.Context, userID, roleID int64) (User, Rol
 	return u, role, err
 }
 
-// Assign gives the role to the person. Giving a role they hold changes nothing. A disabled or erased person gets no
-// role (ErrConflict); one whose application is pending or who has yet to activate may.
-func (s *RoleService) Assign(ctx context.Context, userID, roleID int64, a Actor) error {
+// Assign gives the role to the person until `until` (nil: with no end). Giving a role they hold changes only when it
+// ends. A disabled or erased person gets no role (ErrConflict); one whose application is pending or who has yet to
+// activate may.
+func (s *RoleService) Assign(ctx context.Context, userID, roleID int64, until *time.Time, a Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		u, role, err := s.load(ctx, userID, roleID)
 		if err != nil {
@@ -127,10 +135,13 @@ func (s *RoleService) Assign(ctx context.Context, userID, roleID int64, a Actor)
 		if u.ErasedAt != nil || u.Status == StatusDisabled {
 			return ErrConflict
 		}
-		if u.holds(role.Key) {
-			return nil
+		if err := s.checkUntil(role, until); err != nil {
+			return err
 		}
-		if err := s.assign(ctx, u, role, a); err != nil {
+		if held, ok := u.role(role.Key); ok {
+			return s.setUntil(ctx, u, held, until, a)
+		}
+		if err := s.assign(ctx, u, role, until, a); err != nil {
 			return err
 		}
 		return SyncRoleLabels(ctx, s.R, s.Now, s.locale(ctx), a)
@@ -138,14 +149,18 @@ func (s *RoleService) Assign(ctx context.Context, userID, roleID int64, a Actor)
 }
 
 // assign gives role to u (checked by the caller) with its audit entry and alert.
-func (s *RoleService) assign(ctx context.Context, u User, role Role, a Actor) error {
-	if err := s.R.Roles.Assign(ctx, u.ID, role.ID, a.UserID); err != nil {
+func (s *RoleService) assign(ctx context.Context, u User, role Role, until *time.Time, a Actor) error {
+	if err := s.R.Roles.Assign(ctx, u.ID, role.ID, a.UserID, until); err != nil {
 		return err
 	}
 	if err := queueMenus(ctx, s.R, u.ID); err != nil {
 		return err
 	}
-	if err := s.audit(ctx, a, ActRoleAssigned, u.ID, map[string]any{"role": role.Key}); err != nil {
+	d := map[string]any{"role": role.Key}
+	if until != nil {
+		d["until"] = untilDetail(until)
+	}
+	if err := s.audit(ctx, a, ActRoleAssigned, u.ID, d); err != nil {
 		return err
 	}
 	if role.Key == RoleKeyAdmin {
@@ -166,7 +181,8 @@ func (s *RoleService) Unassign(ctx context.Context, userID, roleID int64, a Acto
 		if err := s.mayChange(ctx, a, u, role, false); err != nil {
 			return err
 		}
-		if !u.holds(role.Key) {
+		held, ok := u.role(role.Key)
+		if !ok {
 			return nil
 		}
 		if err := s.keepsAdministrator(ctx, u, role); err != nil {
@@ -174,6 +190,11 @@ func (s *RoleService) Unassign(ctx context.Context, userID, roleID int64, a Acto
 		}
 		if err := s.unassign(ctx, u, role, a, nil, true); err != nil {
 			return err
+		}
+		if held.Until != nil { // temporary access taken back early ends as it would have by itself
+			if _, err := s.markAccessEnded(ctx, u.ID); err != nil {
+				return err
+			}
 		}
 		// An Administrator taking a role from themselves keeps every right, so their sessions stay.
 		if a.UserID == nil || *a.UserID != u.ID {

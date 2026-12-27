@@ -79,7 +79,7 @@ func TestSensitiveField(t *testing.T) {
 	role, err := e.roles.Create(ctx, domain.RoleInput{Name: "Property", Permissions: []domain.Permission{domain.PermPropertyManage}}, e.a)
 	e.must(err)
 	clerk := e.mkUser("+380500000096")
-	e.must(e.roles.Assign(ctx, clerk.ID, role.ID, e.a))
+	e.must(e.roles.Assign(ctx, clerk.ID, role.ID, nil, e.a))
 	y, _ := e.exportAs(domain.ExportRequest{Lang: "uk"}, actor(clerk))
 	reg := string(y.files["register.csv"])
 	if strings.Contains(reg, "АА123456") || !strings.Contains(reg, domain.SensitiveMask) {

@@ -118,10 +118,10 @@ func TestAssignNoEscalation(t *testing.T) {
 	boss := e.mkUser("+380500000311", holding("assigner"))
 	target := e.mkUser("+380500000312")
 
-	if err := e.roles.Assign(ctx, target.ID, polls.ID, actor(boss)); !errors.Is(err, domain.ErrForbidden) {
+	if err := e.roles.Assign(ctx, target.ID, polls.ID, nil, actor(boss)); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("assign a wider role = %v", err)
 	}
-	if err := e.roles.Assign(ctx, target.ID, news.ID, actor(boss)); err != nil {
+	if err := e.roles.Assign(ctx, target.ID, news.ID, nil, actor(boss)); err != nil {
 		t.Fatalf("assign a covered role = %v", err)
 	}
 	if !e.holds(target.ID, "news") || e.holds(target.ID, "polls") {
@@ -137,21 +137,21 @@ func TestAssignNoEscalation(t *testing.T) {
 	}
 	// Implied permissions count: polls.manage covers polls.results.view.
 	pollster := e.mkUser("+380500000314", holding("assigner", "polls"))
-	if err := e.roles.Assign(ctx, target.ID, results.ID, actor(pollster)); err != nil {
+	if err := e.roles.Assign(ctx, target.ID, results.ID, nil, actor(pollster)); err != nil {
 		t.Errorf("assign an implied role = %v", err)
 	}
 	// Without roles.assign nobody hands out roles, not even the ones they hold.
 	writer := e.mkUser("+380500000315", holding("news"))
 	fresh := e.mkUser("+380500000316")
-	if err := e.roles.Assign(ctx, fresh.ID, news.ID, actor(writer)); !errors.Is(err, domain.ErrForbidden) {
+	if err := e.roles.Assign(ctx, fresh.ID, news.ID, nil, actor(writer)); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("assign without roles.assign = %v", err)
 	}
 	// Nor a module acting by itself.
-	if err := e.roles.Assign(ctx, target.ID, news.ID, domain.Actor{Service: "mod"}); !errors.Is(err, domain.ErrForbidden) {
+	if err := e.roles.Assign(ctx, target.ID, news.ID, nil, domain.Actor{Service: "mod"}); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("assign by a service account = %v", err)
 	}
 	// A person with more rights than the actor is not theirs to change.
-	if err := e.roles.Assign(ctx, other.ID, news.ID, actor(boss)); !errors.Is(err, domain.ErrForbidden) || e.holds(other.ID, "news") {
+	if err := e.roles.Assign(ctx, other.ID, news.ID, nil, actor(boss)); !errors.Is(err, domain.ErrForbidden) || e.holds(other.ID, "news") {
 		t.Errorf("assign to a wider person = %v", err)
 	}
 }
@@ -170,13 +170,13 @@ func TestAssignAdministratorOnlyByAdministrator(t *testing.T) {
 	almighty := e.mkUser("+380500000322", holding("everything"))
 	target := e.mkUser("+380500000323")
 
-	if err := e.roles.Assign(ctx, target.ID, adminRole.ID, actor(almighty)); !errors.Is(err, domain.ErrForbidden) || e.holds(target.ID, domain.RoleKeyAdmin) {
+	if err := e.roles.Assign(ctx, target.ID, adminRole.ID, nil, actor(almighty)); !errors.Is(err, domain.ErrForbidden) || e.holds(target.ID, domain.RoleKeyAdmin) {
 		t.Errorf("non-administrator assigns admin = %v", err)
 	}
 	if err := e.roles.Unassign(ctx, second.ID, adminRole.ID, actor(almighty)); !errors.Is(err, domain.ErrForbidden) || !e.holds(second.ID, domain.RoleKeyAdmin) {
 		t.Errorf("non-administrator unassigns admin = %v", err)
 	}
-	if err := e.roles.Assign(ctx, target.ID, adminRole.ID, actor(boss)); err != nil || !e.get(target.ID).IsAdministrator() {
+	if err := e.roles.Assign(ctx, target.ID, adminRole.ID, nil, actor(boss)); err != nil || !e.get(target.ID).IsAdministrator() {
 		t.Errorf("administrator assigns admin = %v", err)
 	}
 	if err := e.roles.Unassign(ctx, target.ID, adminRole.ID, actor(boss)); err != nil || e.holds(target.ID, domain.RoleKeyAdmin) {
@@ -185,12 +185,12 @@ func TestAssignAdministratorOnlyByAdministrator(t *testing.T) {
 	// Not even a role that somehow holds the "*" sentinel: Administrator itself is needed.
 	e.mkRole("star", domain.PermAll)
 	star := e.mkUser("+380500000325", holding("star"))
-	if err := e.roles.Assign(ctx, target.ID, adminRole.ID, actor(star)); !errors.Is(err, domain.ErrForbidden) {
+	if err := e.roles.Assign(ctx, target.ID, adminRole.ID, nil, actor(star)); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("a holder of * who is not an Administrator assigns admin = %v", err)
 	}
 	// An administrator who is not active can't act as one.
 	idle := e.mkUser("+380500000324", admin, func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
-	if err := e.roles.Assign(ctx, target.ID, adminRole.ID, actor(idle)); !errors.Is(err, domain.ErrForbidden) {
+	if err := e.roles.Assign(ctx, target.ID, adminRole.ID, nil, actor(idle)); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("inactive administrator assigns admin = %v", err)
 	}
 }
@@ -204,7 +204,7 @@ func TestNoSelfChange(t *testing.T) {
 	boss := m.get(m.mkUser("+380500000330", admin).ID)
 	m.mkUser("+380500000331", admin)
 	// An Administrator gives and takes their own roles: they hold every permission already. Their sessions stay.
-	if err := m.roles.Assign(ctx, boss.ID, news.ID, actor(boss)); err != nil || !m.holds(boss.ID, "news") {
+	if err := m.roles.Assign(ctx, boss.ID, news.ID, nil, actor(boss)); err != nil || !m.holds(boss.ID, "news") {
 		t.Errorf("administrator assigns to self = %v", err)
 	}
 	m.session(boss)
@@ -218,7 +218,7 @@ func TestNoSelfChange(t *testing.T) {
 	if err := m.roles.Unassign(ctx, boss.ID, adminRole.ID, actor(boss)); !errors.Is(err, domain.ErrForbidden) || !m.holds(boss.ID, domain.RoleKeyAdmin) {
 		t.Errorf("unassign Administrator from self = %v", err)
 	}
-	if err := m.roles.Assign(ctx, boss.ID, news.ID, actor(boss)); err != nil {
+	if err := m.roles.Assign(ctx, boss.ID, news.ID, nil, actor(boss)); err != nil {
 		t.Fatal(err)
 	}
 	agent := actor(boss)
@@ -228,7 +228,7 @@ func TestNoSelfChange(t *testing.T) {
 	}
 	// Anyone else who assigns roles changes nobody's roles of their own.
 	lead := m.get(m.mkUser("+380500000332", holding("manager")).ID)
-	if err := m.roles.Assign(ctx, lead.ID, news.ID, actor(lead)); !errors.Is(err, domain.ErrForbidden) || m.holds(lead.ID, "news") {
+	if err := m.roles.Assign(ctx, lead.ID, news.ID, nil, actor(lead)); !errors.Is(err, domain.ErrForbidden) || m.holds(lead.ID, "news") {
 		t.Errorf("non-administrator assigns to self = %v", err)
 	}
 	if err := m.roles.Unassign(ctx, lead.ID, manager.ID, actor(lead)); !errors.Is(err, domain.ErrForbidden) || !m.holds(lead.ID, "manager") {
@@ -259,7 +259,7 @@ func TestUnassignFirstAdmin(t *testing.T) {
 	}
 	// Other roles of the first administrator come and go as anyone's.
 	news := e.mkRole("news", domain.PermFeedPublish)
-	if err := e.roles.Assign(ctx, first.ID, news.ID, actor(second)); err != nil {
+	if err := e.roles.Assign(ctx, first.ID, news.ID, nil, actor(second)); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.roles.Unassign(ctx, first.ID, news.ID, actor(second)); err != nil {
@@ -282,7 +282,7 @@ func TestAdminAlerts(t *testing.T) {
 	res := e.mkUser("+380500000361", func(u *domain.User) { u.FirstName, u.LastName = "New", "Person" })
 	adminRole, manager := e.role(domain.RoleKeyAdmin), e.mkRole("manager", domain.PermPeopleManage)
 
-	if err := e.roles.Assign(ctx, res.ID, adminRole.ID, actor(boss)); err != nil {
+	if err := e.roles.Assign(ctx, res.ID, adminRole.ID, nil, actor(boss)); err != nil {
 		t.Fatal(err)
 	}
 	texts := e.outboxTexts()
@@ -296,7 +296,7 @@ func TestAdminAlerts(t *testing.T) {
 	if len(texts) != 2 || !strings.Contains(texts[1], "New Person") || !strings.Contains(texts[1], "no longer") {
 		t.Fatalf("adminRemoved alerts = %q", texts)
 	}
-	if err := e.roles.Assign(ctx, res.ID, manager.ID, actor(boss)); err != nil {
+	if err := e.roles.Assign(ctx, res.ID, manager.ID, nil, actor(boss)); err != nil {
 		t.Fatal(err)
 	}
 	if got := len(e.outboxTexts()); got != 2 {
@@ -309,7 +309,7 @@ func TestAdminAlerts(t *testing.T) {
 		t.Errorf("role.unassigned details = %q", d)
 	}
 	// Assigning a role again changes nothing and says nothing.
-	if err := e.roles.Assign(ctx, res.ID, manager.ID, actor(boss)); err != nil || e.auditCount(domain.ActRoleAssigned) != 2 {
+	if err := e.roles.Assign(ctx, res.ID, manager.ID, nil, actor(boss)); err != nil || e.auditCount(domain.ActRoleAssigned) != 2 {
 		t.Errorf("assign again: %v, audits %d", err, e.auditCount(domain.ActRoleAssigned))
 	}
 }
@@ -335,7 +335,7 @@ func TestRemovedAdminLosesSessionsAndAgents(t *testing.T) {
 	}
 	// A role other than Administrator ends the sessions too: the rights shrink at once.
 	news := m.mkRole("news", domain.PermFeedPublish)
-	if err := m.roles.Assign(ctx, m.admin.ID, news.ID, actor(other)); err != nil {
+	if err := m.roles.Assign(ctx, m.admin.ID, news.ID, nil, actor(other)); err != nil {
 		t.Fatal(err)
 	}
 	m.session(m.admin)
@@ -518,7 +518,7 @@ func TestRoleLabelFollowsHolders(t *testing.T) {
 		t.Errorf("admin label %+v on %v", al, users)
 	}
 	// Assign and Unassign keep it in step.
-	if err := e.roles.Assign(ctx, plain.ID, manager.ID, actor(boss)); err != nil {
+	if err := e.roles.Assign(ctx, plain.ID, manager.ID, nil, actor(boss)); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.roles.Unassign(ctx, m1.ID, manager.ID, actor(boss)); err != nil {
@@ -658,7 +658,7 @@ func TestAssignRefusesClosedAccounts(t *testing.T) {
 		{"awaiting", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation }, nil},
 	} {
 		u := e.mkUser("+38050000048"+strconv.Itoa(i), c.mod)
-		err := e.roles.Assign(ctx, u.ID, news.ID, actor(boss))
+		err := e.roles.Assign(ctx, u.ID, news.ID, nil, actor(boss))
 		if !errors.Is(err, c.want) || (c.want != nil) == e.holds(u.ID, "news") {
 			t.Errorf("%s: assign = %v, holds %v", c.name, err, e.holds(u.ID, "news"))
 		}
@@ -673,7 +673,7 @@ func TestApproveSyncsRoleLabel(t *testing.T) {
 	boss := e.mkUser("+380500000490", admin)
 	p := e.mkUser("+380500000491", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
 	e.link(p, "491")
-	if err := e.roles.Assign(ctx, p.ID, news.ID, actor(boss)); err != nil {
+	if err := e.roles.Assign(ctx, p.ID, news.ID, nil, actor(boss)); err != nil {
 		t.Fatal(err)
 	}
 	if _, users := e.roleLabel(news); len(users) != 0 {
@@ -697,10 +697,10 @@ func TestAssignUnknown(t *testing.T) {
 	news := e.mkRole("news", domain.PermFeedPublish)
 	boss := e.mkUser("+380500000430", admin)
 	target := e.mkUser("+380500000431")
-	if err := e.roles.Assign(ctx, target.ID, news.ID+100, actor(boss)); !errors.Is(err, domain.ErrNotFound) {
+	if err := e.roles.Assign(ctx, target.ID, news.ID+100, nil, actor(boss)); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("assign unknown role = %v", err)
 	}
-	if err := e.roles.Assign(ctx, target.ID+100, news.ID, actor(boss)); !errors.Is(err, domain.ErrNotFound) {
+	if err := e.roles.Assign(ctx, target.ID+100, news.ID, nil, actor(boss)); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("assign to unknown user = %v", err)
 	}
 }

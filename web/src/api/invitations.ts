@@ -37,6 +37,8 @@ export interface Invitation {
   expiresAt: string
   status: InvitationStatus
   acceptedUser: PersonRef | null
+  /** When the roles it gives end by themselves; absent: never. */
+  accessUntil?: string
 }
 
 /** What the invite dialog sends. */
@@ -47,6 +49,8 @@ export interface NewInvitation {
   roleIds: number[]
   premises: InvitationPremise[]
   days: number
+  /** Ends the roles by itself; absent: never. */
+  accessUntil?: string
 }
 
 /** The answer to a new invitation: the one-time link is shown this once. */

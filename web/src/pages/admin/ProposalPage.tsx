@@ -405,7 +405,7 @@ function RoleDelete({ p }: { p: Proposal }) {
 
 /** Who a role would go to: the person found by the phone (a disabled one can't get it), or a note that nobody has it. */
 function RoleAssign({ p }: { p: Proposal }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const name = usePermissionName()
   const v = p.preview as RoleAssignPreview | null
   if (!v) return null
@@ -413,6 +413,7 @@ function RoleAssign({ p }: { p: Proposal }) {
     <Stack gap="xs">
       <Text size="sm">{t('admin.proposals.role.assignRole', { name: v.roleName })}</Text>
       {(v.permissions ?? []).length > 0 && <Text size="sm" c="dimmed">{(v.permissions ?? []).map(name).join(', ')}</Text>}
+      <Text size="sm">{v.until ? t('admin.proposals.role.until', { at: formatDateTime(v.until, i18n.language) }) : t('admin.proposals.role.noEnd')}</Text>
       <Text size="sm">{t('admin.proposals.role.phone')}: <Code>{v.phone}</Code></Text>
       {v.person ? (
         <Stack gap={2}>

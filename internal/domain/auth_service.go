@@ -411,7 +411,7 @@ func (s *AuthService) bootstrap(ctx context.Context, phone string) (User, error)
 	if err != nil {
 		return User{}, err
 	}
-	if err := s.R.Roles.Assign(ctx, u.ID, role.ID, nil); err != nil {
+	if err := s.R.Roles.Assign(ctx, u.ID, role.ID, nil, nil); err != nil {
 		return User{}, err
 	}
 	if u, err = s.R.Users.Get(ctx, u.ID); err != nil {

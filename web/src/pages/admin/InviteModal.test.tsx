@@ -88,6 +88,25 @@ describe('InviteModal', () => {
     expect(submit()).toBeEnabled()
   })
 
+  it('sends when the roles end, and asks for no end with the Administrator role', async () => {
+    const { calls } = mockApi(routes(admin, { 'POST /admin/invitations': { status: 201, body: { invitation: invitation(), link } } }))
+    const { user } = render()
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(uk.register.firstName), 'Petro')
+    expect(within(dialog).queryByLabelText(uk.admin.invite.until)).toBeNull() // no role yet: nothing ends
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Editor' }))
+    await user.type(within(dialog).getByLabelText(uk.admin.invite.until), '31.12.2030')
+    expect(submit()).toBeDisabled() // not a whole date and time
+    await user.type(within(dialog).getByLabelText(uk.admin.invite.until), ' 18:00')
+    const administrator = within(dialog).getByRole('checkbox', { name: uk.admin.user.administrator })
+    await user.click(administrator)
+    expect(within(dialog).queryByLabelText(uk.admin.invite.until)).toBeNull()
+    await user.click(administrator)
+    await user.click(submit())
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/invitations')[0]?.body)
+      .toMatchObject({ roleIds: [2], accessUntil: new Date('2030-12-31T18:00').toISOString() }))
+  })
+
   it('makes the phone required for the Administrator role alone', async () => {
     mockApi(routes())
     const { user } = render()

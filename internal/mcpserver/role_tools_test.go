@@ -361,6 +361,10 @@ func TestMCPRoleAssignSameAnswer(t *testing.T) {
 		t.Errorf("invalid phone = %s", text(res))
 	}
 	// A role that does not exist: not found, whoever has the phone.
+	if res := call(t, s, "role_assign", map[string]any{"phone": unknown, "role_id": news.ID, "until": "tomorrow"}); !res.IsError ||
+		!strings.Contains(text(res), "RFC 3339") {
+		t.Errorf("a malformed until = %s", text(res))
+	}
 	if res := call(t, s, "role_assign", map[string]any{"phone": unknown, "role_id": 9999}); !res.IsError || text(res) != "not found" {
 		t.Errorf("no role = %s", text(res))
 	}

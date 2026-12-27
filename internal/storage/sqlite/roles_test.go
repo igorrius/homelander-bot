@@ -42,10 +42,10 @@ func TestRolesCRUDAndAssign(t *testing.T) {
 		t.Errorf("List = %+v, %v", all, err)
 	}
 
-	if err := roles.Assign(ctx, u.ID, m.ID, nil); err != nil {
+	if err := roles.Assign(ctx, u.ID, m.ID, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := roles.Assign(ctx, u.ID, m.ID, nil); err != nil { // idempotent
+	if err := roles.Assign(ctx, u.ID, m.ID, nil, nil); err != nil { // idempotent
 		t.Fatalf("second Assign: %v", err)
 	}
 	loaded, err := users.Get(ctx, u.ID)
@@ -107,7 +107,7 @@ func TestRoleCountHolders(t *testing.T) {
 	a := mkUser(t, users, "+380500000001", "A", "A")
 	b := mkUser(t, users, "+380500000002", "B", "B", func(u *domain.User) { u.Status = domain.StatusDisabled })
 	for _, u := range []domain.User{a, b} {
-		if err := roles.Assign(ctx, u.ID, admin.ID, &a.ID); err != nil {
+		if err := roles.Assign(ctx, u.ID, admin.ID, &a.ID, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

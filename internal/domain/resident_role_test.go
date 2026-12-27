@@ -101,13 +101,13 @@ func TestResidentsRoleNotAssignable(t *testing.T) {
 	alice := e.mkResident("+380500002012", e.apt(e.house, 1))
 	bob := e.mkUser("+380500002013")
 	for _, u := range []domain.User{alice, bob} {
-		if err := e.roles.Assign(ctx, u.ID, res.ID, actor(boss)); !errors.Is(err, domain.ErrForbidden) {
+		if err := e.roles.Assign(ctx, u.ID, res.ID, nil, actor(boss)); !errors.Is(err, domain.ErrForbidden) {
 			t.Errorf("assign to %s = %v", u.Phone, err)
 		}
 		if err := e.roles.Unassign(ctx, u.ID, res.ID, actor(boss)); !errors.Is(err, domain.ErrForbidden) {
 			t.Errorf("unassign from %s = %v", u.Phone, err)
 		}
-		if err := e.roles.Assign(ctx, u.ID, res.ID, domain.Actor{}); !errors.Is(err, domain.ErrForbidden) {
+		if err := e.roles.Assign(ctx, u.ID, res.ID, nil, domain.Actor{}); !errors.Is(err, domain.ErrForbidden) {
 			t.Errorf("the system assigns to %s = %v", u.Phone, err)
 		}
 		if e.userRoleRows(u.ID) != 0 {

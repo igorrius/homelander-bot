@@ -289,7 +289,7 @@ func (s *UserService) Erase(ctx context.Context, id int64, actor Actor) error {
 		now := s.Now()
 		u.FirstName, u.LastName, u.Phone, u.Locale, u.ApplicationNote = "", "", ErasedPhone(id), "", ""
 		u.HasResidency, u.IsMCP = false, false
-		u.EraseRequestedAt, u.ErasedAt = nil, &now
+		u.EraseRequestedAt, u.AccessEndedAt, u.ErasedAt = nil, nil, &now
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return err
 		}

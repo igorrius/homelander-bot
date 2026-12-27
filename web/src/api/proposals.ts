@@ -160,6 +160,8 @@ export interface RoleAssignPreview {
   permissions: string[]
   /** Masked. */
   phone: string
+  /** When the role ends by itself; absent: never. */
+  until?: string
   person: { id: number; name: string; status: UserStatus; premises: { houseId: number; number: string; type: PremiseType }[] } | null
 }
 

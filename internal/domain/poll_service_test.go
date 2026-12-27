@@ -689,7 +689,7 @@ func TestManagerWhoLives(t *testing.T) {
 	poll := c.poll()
 	editor := c.mkRole("editor", domain.PermFeedPublish)
 	m := c.voter("+380501000010", "9510", 7, c.owner)
-	c.must(c.r.Roles.Assign(ctx, m.ID, editor.ID, nil))
+	c.must(c.r.Roles.Assign(ctx, m.ID, editor.ID, nil, nil))
 	m = c.get(m.ID)
 
 	units, err := c.polls.Eligible(ctx, poll, m.ID)

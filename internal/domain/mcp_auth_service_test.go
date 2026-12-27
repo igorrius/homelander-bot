@@ -251,7 +251,7 @@ func TestMCPVerifyChecksUser(t *testing.T) {
 		{"admin revoked", func() error {
 			return m.roles.Unassign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, actor(other))
 		}, func() error {
-			return m.roles.Assign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, actor(other))
+			return m.roles.Assign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, nil, actor(other))
 		}},
 		{"mcp revoked", func() error {
 			_, err := m.users.Update(ctx, m.admin.ID, domain.UserPatch{IsMCP: ptr(false)}, actor(other))
@@ -270,7 +270,7 @@ func TestMCPVerifyChecksUser(t *testing.T) {
 				if m.get(m.admin.ID).IsAdministrator() {
 					return errors.New("Administrator came back on Enable")
 				}
-				return m.roles.Assign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, actor(other))
+				return m.roles.Assign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, nil, actor(other))
 			}},
 	}
 	for _, s := range steps {
@@ -330,7 +330,7 @@ func TestMCPCutOffRevokesOldTokens(t *testing.T) {
 		{"admin revoked", func() error {
 			return m.roles.Unassign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, actor(other))
 		}, func() error {
-			return m.roles.Assign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, actor(other))
+			return m.roles.Assign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, nil, actor(other))
 		}},
 		{"mcp off", func() error {
 			_, err := m.users.Update(ctx, m.admin.ID, domain.UserPatch{IsMCP: ptr(false)}, actor(other))

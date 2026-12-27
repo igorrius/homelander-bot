@@ -45,7 +45,7 @@ func TestCabinetModuleActions(t *testing.T) {
 		t.Errorf("signed out = %d", r.Code)
 	}
 
-	if err := e.r.Roles.Assign(ctx, alice.ID, users.ID, nil); err != nil {
+	if err := e.r.Roles.Assign(ctx, alice.ID, users.ID, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	r := e.do("GET", "/api/v1/me/actions", nil, tok, "")

@@ -10,8 +10,10 @@ import { usePermissionCatalog, useRoles } from '../../api/roles'
 import { searchAdminPremises } from '../../api/stock'
 import type { PermissionDef, Role } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
+import { DateTimeInput } from '../../components/DateTimeInput'
 import { PremisePicker } from '../../components/PremisePicker'
 import { QrLink } from '../../components/QrLink'
+import { fromDateTimeLocal } from '../../lib/datetimeLocal'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { useLocalized } from '../../lib/localized'
 import { adminRoleKey, can, coversRoles, effective, roleName } from '../../lib/permissions'
@@ -69,13 +71,17 @@ function InviteForm({ onCreated, onCancel }: { onCreated(c: CreatedInvitation): 
   const [rows, setRows] = useState<PremiseRow[]>([])
   const [nextKey, setNextKey] = useState(1)
   const [days, setDays] = useState<number | string>(invitationDefaultDays)
+  const [until, setUntil] = useState('')
+  const [badUntil, setBadUntil] = useState(false)
   const { message, fields } = useApiErrors(create.error)
 
   const chosen = offered.filter((r) => roleIds.includes(String(r.id)))
   const phoneRequired = chosen.some((r) => needsPhone(r, catalog))
+  // Roles may end by themselves, all but Administrator; a premise never does.
+  const mayEnd = chosen.length > 0 && !chosen.some((r) => r.key === adminRoleKey)
   const daysValid = Number.isInteger(Number(days)) && Number(days) >= 1 && Number(days) <= invitationMaxDays
   const ready = firstName.trim() !== '' && (chosen.length > 0 || rows.length > 0) && rows.every((r) => r.premiseId && r.statusId) &&
-    (!phoneRequired || phone.trim() !== '') && daysValid
+    (!phoneRequired || phone.trim() !== '') && daysValid && !(mayEnd && badUntil)
 
   const setRow = (key: number, change: Partial<PremiseRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...change } : r)))
   const addRow = () => {
@@ -86,6 +92,7 @@ function InviteForm({ onCreated, onCancel }: { onCreated(c: CreatedInvitation): 
     onCreated(await create.mutateAsync({
       firstName: firstName.trim(), lastName: lastName.trim(), phone: phone.trim(), roleIds: chosen.map((r) => r.id),
       premises: rows.map((r) => ({ premiseId: Number(r.premiseId), statusId: Number(r.statusId) })), days: Number(days),
+      accessUntil: (mayEnd && fromDateTimeLocal(until)) || undefined,
     }))
   })
   const onSubmit = (e: FormEvent) => {
@@ -108,6 +115,10 @@ function InviteForm({ onCreated, onCancel }: { onCreated(c: CreatedInvitation): 
               ))}
             </Stack>
           </Checkbox.Group>
+        )}
+        {mayEnd && (
+          <DateTimeInput label={t('admin.invite.until')} description={t('admin.invite.untilHint')} value={until}
+            onChange={(v, bad) => { setUntil(v); setBadUntil(bad) }} error={fields.accessUntil} />
         )}
         <TextInput label={t('register.phone')} placeholder={t('login.phonePlaceholder')} type="tel" value={phone} required={phoneRequired}
           description={t(phoneRequired ? 'admin.invite.phoneRequired' : 'admin.invite.phoneHint')}

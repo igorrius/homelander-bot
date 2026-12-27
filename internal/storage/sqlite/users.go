@@ -17,7 +17,7 @@ var _ domain.UserRepo = Users{}
 
 const userColumns = `id, phone, first_name, last_name, locale, is_mcp, status, source,
 	approved_by, approved_at, activated_at, created_at, updated_at, erase_requested_at, erased_at, moved_out_at, rejected_at, application_note,
-	merged_into, merged_at`
+	merged_into, merged_at, access_ended_at`
 
 // userSelect is the select list of a user, the users row aliased u: its columns, then its roles and residency
 // (userAccess).
@@ -40,12 +40,13 @@ func (r Users) Create(ctx context.Context, u *domain.User) error {
 		t := now()
 		res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO users (phone, first_name, last_name, locale,
 			is_mcp, status, source, approved_by, approved_at, activated_at, created_at, updated_at, search_text,
-			erase_requested_at, erased_at, moved_out_at, rejected_at, application_note, merged_into, merged_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			erase_requested_at, erased_at, moved_out_at, rejected_at, application_note, merged_into, merged_at, access_ended_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsMCP), u.Status, u.Source,
 			nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(t), fmtTime(t), searchText(u),
 			fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt),
-			fmtTimePtr(u.RejectedAt), u.ApplicationNote, nullInt(u.MergedInto), fmtTimePtr(u.MergedAt))
+			fmtTimePtr(u.RejectedAt), u.ApplicationNote, nullInt(u.MergedInto), fmtTimePtr(u.MergedAt),
+			fmtTimePtr(u.AccessEndedAt))
 		if err != nil {
 			return mapErr(err)
 		}
@@ -72,11 +73,12 @@ func (r Users) Update(ctx context.Context, u *domain.User) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE users SET phone = ?, first_name = ?, last_name = ?, locale = ?,
 		is_mcp = ?, status = ?, source = ?, approved_by = ?, approved_at = ?, activated_at = ?,
 		updated_at = ?, search_text = ?, erase_requested_at = ?, erased_at = ?, moved_out_at = ?,
-		rejected_at = ?, application_note = ?, merged_into = ?, merged_at = ? WHERE id = ?`,
+		rejected_at = ?, application_note = ?, merged_into = ?, merged_at = ?, access_ended_at = ? WHERE id = ?`,
 		u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsMCP), u.Status, u.Source,
 		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(u.UpdatedAt), searchText(u),
 		fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt),
-		fmtTimePtr(u.RejectedAt), u.ApplicationNote, nullInt(u.MergedInto), fmtTimePtr(u.MergedAt), u.ID)
+		fmtTimePtr(u.RejectedAt), u.ApplicationNote, nullInt(u.MergedInto), fmtTimePtr(u.MergedAt),
+		fmtTimePtr(u.AccessEndedAt), u.ID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -99,14 +101,14 @@ type userRow struct {
 	eraseAsked, erased    sql.NullString
 	movedOut, rejected    sql.NullString
 	mergedInto            sql.NullInt64
-	mergedAt              sql.NullString
+	mergedAt, accessEnded sql.NullString
 }
 
 func (r *userRow) dest() []any {
 	u := r.u
 	return append([]any{&u.ID, &u.Phone, &u.FirstName, &u.LastName, &u.Locale, &r.mcp, &u.Status, &u.Source,
 		&r.approvedBy, &r.approvedAt, &r.activated, &r.createdAt, &r.updatedAt, &r.eraseAsked, &r.erased, &r.movedOut,
-		&r.rejected, &u.ApplicationNote, &r.mergedInto, &r.mergedAt}, r.access.dest()...)
+		&r.rejected, &u.ApplicationNote, &r.mergedInto, &r.mergedAt, &r.accessEnded}, r.access.dest()...)
 }
 
 func (r *userRow) finish() error {
@@ -118,6 +120,7 @@ func (r *userRow) finish() error {
 	u.EraseRequestedAt, u.ErasedAt = parseTimePtr(r.eraseAsked), parseTimePtr(r.erased)
 	u.MovedOutAt, u.RejectedAt = parseTimePtr(r.movedOut), parseTimePtr(r.rejected)
 	u.MergedInto, u.MergedAt = intPtr(r.mergedInto), parseTimePtr(r.mergedAt)
+	u.AccessEndedAt = parseTimePtr(r.accessEnded)
 	return r.access.fill(u)
 }
 
@@ -211,7 +214,7 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 	}
 	if f.Permission != "" {
 		granting := domain.PermissionsGranting(f.Permission)
-		where = append(where, `EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id
+		where = append(where, `EXISTS (SELECT 1 FROM active_user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id
 			WHERE ur.user_id = u.id AND rp.permission IN (?`+strings.Repeat(", ?", len(granting)-1)+`))`)
 		for _, p := range granting {
 			args = append(args, p)
@@ -219,6 +222,10 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 	}
 	if f.EraseRequested {
 		where = append(where, `erase_requested_at IS NOT NULL AND erased_at IS NULL`)
+	}
+	if f.AccessEndedBefore != nil {
+		where = append(where, `access_ended_at <= ? AND status IN ('active', 'awaiting_activation') AND NOT `+holdsAnyRole+` AND NOT `+livesSomewhere)
+		args = append(args, fmtTime(*f.AccessEndedBefore))
 	}
 	if f.Erased != nil {
 		where = append(where, negated(`(erased_at IS NOT NULL OR merged_into IS NOT NULL)`, *f.Erased))
@@ -262,12 +269,19 @@ func (r Users) CountActiveAdmins(ctx context.Context) (int, error) {
 	return n, err
 }
 
+// ClearAccessEnded takes the mark of ended access off everyone who has a role or lives somewhere again.
+func (r Users) ClearAccessEnded(ctx context.Context) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE users AS u SET access_ended_at = NULL
+		WHERE u.access_ended_at IS NOT NULL AND (`+holdsAnyRole+` OR `+livesSomewhere+`)`)
+	return err
+}
+
 // Conditions on the users row aliased u.
 const (
 	// holdsRole: the user holds the role whose key is the one argument.
-	holdsRole = `EXISTS (SELECT 1 FROM user_roles ur JOIN roles ro ON ro.id = ur.role_id WHERE ur.user_id = u.id AND ro.key = ?)`
+	holdsRole = `EXISTS (SELECT 1 FROM active_user_roles ur JOIN roles ro ON ro.id = ur.role_id WHERE ur.user_id = u.id AND ro.key = ?)`
 	// holdsAnyRole: the user holds a role.
-	holdsAnyRole = `EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id)`
+	holdsAnyRole = `EXISTS (SELECT 1 FROM active_user_roles ur WHERE ur.user_id = u.id)`
 	// livesSomewhere: the user has a residency.
 	livesSomewhere = `EXISTS (SELECT 1 FROM residencies rs WHERE rs.user_id = u.id)`
 	// isResident: the user is a resident, active with a residency (and so holds the Residents role).

@@ -82,7 +82,7 @@ func TestModuleRunAction(t *testing.T) {
 	if got, _ := rt.ActionsFor(ctx, alice.ID); len(got) != 0 {
 		t.Errorf("actions before the role = %+v", got)
 	}
-	e.must(e.roles.Assign(ctx, alice.ID, users.ID, a))
+	e.must(e.roles.Assign(ctx, alice.ID, users.ID, nil, a))
 	views, err := rt.ActionsFor(ctx, alice.ID)
 	if err != nil || len(views) != 5 || views[0].Name != "open" || !views[0].Confirm || views[0].ModuleName["en"] != "Gates" {
 		t.Fatalf("alice's actions = %+v, %v", views, err)
@@ -309,7 +309,7 @@ func TestLabelsGrantNoAction(t *testing.T) {
 	}
 
 	viewers := e.mkRole("viewers", domain.ModulePermission("gate", "cameras.view"))
-	e.must(e.roles.Assign(ctx, res.ID, viewers.ID, actor(a)))
+	e.must(e.roles.Assign(ctx, res.ID, viewers.ID, nil, actor(a)))
 	want := map[int64][]string{h.ID: {"gate/open"}, res.ID: {"gate/status"}, a.ID: {"gate/open", "gate/status"}}
 	for id, names := range want {
 		if views, err := rt.ActionsFor(ctx, id); err != nil || !slices.Equal(actionNames(views), names) {

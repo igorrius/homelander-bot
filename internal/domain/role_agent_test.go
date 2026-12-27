@@ -44,7 +44,7 @@ func TestAgentNeverGivesRoles(t *testing.T) {
 	holder := e.mkUser("+380500000904", holding("news"))
 	adminRole := e.role(domain.RoleKeyAdmin)
 
-	if err := e.roles.Assign(ctx, target.ID, news.ID, agent(boss)); !errors.Is(err, domain.ErrForbidden) {
+	if err := e.roles.Assign(ctx, target.ID, news.ID, nil, agent(boss)); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("agent assigns = %v", err)
 	}
 	if e.userRoleRows(target.ID) != 0 {
