@@ -149,6 +149,50 @@ async function openInvite(page, lang) {
   await page.waitForTimeout(500)
 }
 
+/** Invites a contractor whose role ends by itself. */
+async function openInviteUntil(page, lang) {
+  await openInvite(page, lang)
+  const year = new Date().getFullYear() + 1
+  const field = page.getByRole('dialog').getByRole('textbox', { name: /Ролі діють до|Roles valid until/ })
+  await field.fill(lang === 'uk' ? `31.03.${year} 18:00` : `03/31/${year} 6:00 PM`)
+  await field.blur()
+  await page.waitForTimeout(400)
+}
+
+/**
+ * Shows guest passes with two types and three passes. The demo has no installed module to take permissions from, so
+ * the page's answers are made up here.
+ */
+async function guestPasses(page, lang) {
+  const uk = lang === 'uk'
+  const at = (hours) => new Date(Math.ceil(Date.now() / 36e5) * 36e5 + hours * 36e5).toISOString()
+  const perm = (key, name) => ({ key: `module:access.${key}`, group: 'module', risk: false, implies: [], module: 'access',
+    moduleName: { uk: 'Доступ', en: 'Access' }, name: { [lang]: name } })
+  const catalog = [perm('door', uk ? 'Відчинити вхідні двері' : 'Open the front door'), perm('lift', uk ? 'Викликати вантажний ліфт' : 'Call the freight lift')]
+  const visitor = uk ? 'Відвідувач' : 'Visitor'
+  const crew = uk ? 'Ремонтна бригада' : 'Repair crew'
+  const nobody = { residents: false, statusIds: [], roleIds: [] }
+  const types = [
+    { id: 1, name: visitor, description: uk ? "Гість або кур'єр на кілька годин." : 'A guest or a courier for a few hours.', enabled: true,
+      permissions: ['module:access.door'], issuers: { ...nobody, residents: true }, maxActive: 3, maxHours: 24, active: 2 },
+    { id: 2, name: crew, description: uk ? 'Майстри, які працюють кілька днів.' : 'Workers who come for several days.', enabled: true,
+      permissions: ['module:access.door', 'module:access.lift'], issuers: nobody, maxActive: 3, maxHours: 240, active: 1 },
+  ]
+  const pass = (id, over) => ({ id, type: visitor, note: '', phone: '', issuer: { id: 1, name: uk ? 'Олена Коваленко' : 'Olena Kovalenko' }, guest: null,
+    status: 'open', createdAt: at(-1), startsAt: at(-1), endsAt: at(3), longestEnd: at(23), ...over })
+  const passes = [
+    pass(3, { note: uk ? 'Майстер з інтернету' : 'Internet technician', status: 'accepted', guest: { id: 9, name: uk ? 'Андрій' : 'Andrew' } }),
+    pass(2, { note: uk ? "Кур'єр з меблями" : 'Furniture delivery', startsAt: at(20), endsAt: at(24) }),
+  ]
+  const answer = (json) => (route) => route.fulfill({ json })
+  await page.route('**/api/v1/admin/permissions', answer(catalog))
+  await page.route('**/api/v1/admin/guest-pass-types', answer(types))
+  await page.route('**/api/v1/admin/guest-passes?*', answer({ items: passes, total: 3 }))
+  await page.route('**/api/v1/me/guest-passes', answer({ types: [{ ...types[0], left: 1 }], passes }))
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForTimeout(400)
+}
+
 /** Answers the demo resident's voting sheet, once per demo, and stops at its signing. */
 async function answerSheet(page) {
   const sign = page.getByTestId('my-sign-way')
@@ -210,6 +254,9 @@ const allShots = [
   { name: 'admin-users', path: '/admin/users', who: 'admin', size: desktop },
   { name: 'admin-roles', path: '/admin/roles', who: 'admin', size: desktop, full: true, act: openRoleEditor },
   { name: 'admin-invite', path: '/admin/users', who: 'admin', size: desktop, act: openInvite },
+  { name: 'admin-invite-until', path: '/admin/users', who: 'admin', size: { width: 1280, height: 1000 }, act: openInviteUntil },
+  { name: 'admin-guest-types', path: '/admin/guests?tab=types', who: 'admin', size: desktop, act: guestPasses },
+  { name: 'cabinet-guests', path: '/my/guests', who: 'resident', size: phone, act: guestPasses },
   { name: 'admin-chats', path: '/admin/chats', who: 'admin', size: desktop },
   { name: 'admin-feed', path: '/admin/modules/feed', who: 'admin', size: desktop },
   { name: 'admin-penalties', path: '/admin/modules/penalties', who: 'admin', size: desktop },

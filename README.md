@@ -119,6 +119,9 @@ machine as small as a Raspberry Pi.
   menus show only what a person may use. A person joins staff by a personal invitation link with
   the roles already set. Phones are masked for staff without the right to see contacts, staff can keep
   a private note on a person's card, and every administrator is told in the bot when anyone gets access.
+  A role can end on a date by itself.
+- 🎫 **Guest passes.** A one-time bot link lets a visitor or a repair crew use the module functions you chose for
+  a while; admins decide who may issue passes.
 - 🧭 **Admin overview.** Where the panel opens: what waits for an admin (applications, chats,
   ownership checks, appeals, proposals, paused modules), setup warnings and the community at a glance.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data, set up the
