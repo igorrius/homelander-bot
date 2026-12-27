@@ -14,6 +14,7 @@ type GuestPasses struct{ DB DB }
 
 var _ domain.GuestPassRepo = GuestPasses{}
 
+//nolint:gosec // G101: SQL, not a credential
 const guestPassTypeSelect = `SELECT t.id, t.name, t.description, t.enabled, t.by_residents, t.max_active, t.max_hours,
 	t.created_at, t.updated_at,
 	(SELECT json_group_array(p.permission ORDER BY p.permission) FROM guest_pass_type_permissions p WHERE p.type_id = t.id),
@@ -127,6 +128,7 @@ func (r GuestPasses) DeleteType(ctx context.Context, id int64) error {
 	return nil
 }
 
+//nolint:gosec // G101: SQL, not a credential
 const guestPassSelect = `SELECT g.id, coalesce(g.type_id, 0), g.type_name, g.issued_by, g.note, g.phone, g.code_hash, g.status,
 	g.created_at, g.starts_at, g.ends_at, g.accepted_user_id, g.accepted_at, g.begun, g.ended_at, g.end_reason FROM guest_passes g`
 
