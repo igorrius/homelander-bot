@@ -22,7 +22,7 @@ export interface AdminNavItem {
   /** Active only on this exact path, not on the paths below it. */
   exact?: boolean
   /** Another path prefix that belongs to this item (a version preview belongs to Site). */
-  also?: string
+  also?: string | string[]
   /** A page outside the app (the metrics dashboard), opened in a new tab. */
   external?: boolean
   /** The number a module set on its page's item (pages.badge). */
@@ -101,7 +101,7 @@ export const systemGroups: AdminNavGroup[] = [
     label: 'admin.navGroup.integrations',
     folded: true,
     items: [
-      { to: '/admin/modules', icon: IconPuzzle, label: 'admin.nav.modules', description: 'admin.navAbout.modules', badge: 'pausedModules', exact: true, also: '/admin/modules/installed' },
+      { to: '/admin/modules', icon: IconPuzzle, label: 'admin.nav.modules', description: 'admin.navAbout.modules', badge: 'pausedModules', exact: true, also: ['/admin/modules/installed', '/admin/modules/trace'] },
       { to: '/admin/proposals', icon: IconRobot, label: 'admin.nav.proposals', description: 'admin.navAbout.proposals', badge: 'pendingProposals' },
       { to: '/admin/service-accounts', icon: IconKey, label: 'admin.nav.serviceAccounts', description: 'admin.navAbout.serviceAccounts' },
       { to: '/admin/data', icon: IconDatabase, label: 'admin.nav.data', description: 'admin.navAbout.data' },
@@ -123,7 +123,7 @@ export const systemGroups: AdminNavGroup[] = [
 export function isActive(it: AdminNavItem, pathname: string): boolean {
   if (it.external) return false
   const under = (base: string) => pathname === base || pathname.startsWith(base + '/')
-  if (it.also && under(it.also)) return true
+  if ([it.also ?? []].flat().some(under)) return true
   return it.exact ? pathname === it.to : under(it.to)
 }
 
