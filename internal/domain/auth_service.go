@@ -37,8 +37,8 @@ const (
 	InvitationRefused ActivationResult = "invitation_refused"
 	// GuestPassGranted: a new guest accepted a pass (no consent step, no user.activated: a guest is nobody's
 	// resident); Then says what they got. GuestPassRefused: the pass they opened can't be accepted.
-	GuestPassGranted ActivationResult = "guest_pass_accepted"
-	GuestPassRefused ActivationResult = "guest_pass_refused"
+	GuestPassGranted ActivationResult = "guest_pass_accepted" //nolint:gosec // G101: a result, not a credential
+	GuestPassRefused ActivationResult = "guest_pass_refused"  //nolint:gosec // G101: a result, not a credential
 )
 
 // InvitationAcceptor accepts the invitation a messenger account opened (InvitationService). ok false: the account

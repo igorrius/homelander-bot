@@ -70,7 +70,7 @@ const (
 // Audit actions of guest passes and their types. No phone, note or code is in the details.
 const (
 	ActGuestPassIssued   = "guest_pass.issued"
-	ActGuestPassAccepted = "guest_pass.accepted"
+	ActGuestPassAccepted = "guest_pass.accepted" //nolint:gosec // G101: an audit action, not a credential
 	ActGuestPassExtended = "guest_pass.end_changed"
 	ActGuestPassEnded    = "guest_pass.ended"
 
