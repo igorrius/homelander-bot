@@ -28,7 +28,7 @@ func (b *ModuleActionsBot) InMenuFor(ctx context.Context, u User) bool {
 	if u.Status != StatusActive || !b.RT.withActions.Load() {
 		return false
 	}
-	views, err := b.RT.ActionsFor(ctx, u.ID)
+	views, err := b.RT.BotActionsFor(ctx, u.ID)
 	if err == nil && len(views) > 0 {
 		return true
 	}
@@ -110,7 +110,7 @@ func (b *ModuleActionsBot) OnButton(ctx context.Context, messenger, fromExternal
 	if code == "" {
 		return withMenu("")
 	}
-	views, err := b.RT.ActionsFor(ctx, u.ID)
+	views, err := b.RT.BotActionsFor(ctx, u.ID)
 	if err != nil {
 		return ButtonReply{Keep: true}, err
 	}
@@ -179,7 +179,7 @@ func actionLine(t func(string, map[string]any) string, label string, res ModuleA
 
 // menu is the text and buttons of a person's menu: each module's actions under its name and current state.
 func (b *ModuleActionsBot) menu(ctx context.Context, u User, loc string) (string, [][]LinkButton, error) {
-	views, err := b.RT.ActionsFor(ctx, u.ID)
+	views, err := b.RT.BotActionsFor(ctx, u.ID)
 	if err != nil {
 		return "", nil, err
 	}

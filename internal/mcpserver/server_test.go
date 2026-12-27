@@ -150,10 +150,12 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 		t.Fatal(err)
 	}
 	e.deps.PermissionTexts = texts
+	e.deps.Guests = &domain.GuestPassService{R: r, Now: c.Now, Region: "UA", Secret: []byte("0123456789abcdef0123456789abcdef")}
 	e.users.Secret = []byte("0123456789abcdef0123456789abcdef")
 	e.deps.Users = e.users
 	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.RoleProposalKinds(e.deps.Roles, nil),
-		domain.RequestProposalKinds(e.deps.Requests, nil), domain.PersonProposalKinds(e.users, nil))
+		domain.RequestProposalKinds(e.deps.Requests, nil), domain.PersonProposalKinds(e.users, nil),
+		domain.GuestPassProposalKinds(e.deps.Guests, nil))
 	if setup != nil {
 		setup(e)
 	}

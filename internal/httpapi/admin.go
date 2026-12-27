@@ -93,6 +93,7 @@ func adminRoutes(h handlerCtx) map[string]adminRoute {
 	registerCommunityLife(h, routes)
 	registerInvite(h, routes)
 	registerInvitations(h, routes)
+	registerGuestPassesAdmin(h, routes)
 	registerProposals(h, routes)
 	registerResidentList(h, routes)
 	registerJoinRequests(h, routes)
@@ -335,6 +336,9 @@ func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 	// With people.notes the search also matches the staff notes.
 	f := domain.UserFilter{Query: q.Get("q"), NoContacts: !viewer.Can(domain.PermPeopleContacts), Notes: viewer.Can(domain.PermPeopleNotes),
 		RoleKey: q.Get("role"), Resident: queryBool(r, "resident", v)}
+	// People who are only guests have a list of their own (guest passes) and would drown the residents here.
+	noGuests := false
+	f.Guests = &noGuests
 	switch q.Get("staff") {
 	case "":
 	case "true":
@@ -488,6 +492,10 @@ func auditPath(target string, ref int64) string {
 	switch kind {
 	case "user":
 		return "/admin/users/" + n
+	case "guest_pass":
+		return "/admin/guests"
+	case "guest_pass_type":
+		return "/admin/guests?tab=types"
 	case "house":
 		return "/admin/houses/" + n
 	case "status":

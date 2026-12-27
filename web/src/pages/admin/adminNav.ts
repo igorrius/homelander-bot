@@ -1,4 +1,4 @@
-import { IconBell, IconBuildingBank, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconSignature, IconTags, IconTool, IconUserShield, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
+import { IconBell, IconBuildingBank, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconSignature, IconTags, IconTicket, IconTool, IconUserShield, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
 import { pickText } from '../../api/installedModules'
 import type { MyPage } from '../../api/modulePages'
 import type { Summary } from '../../api/types'
@@ -51,6 +51,7 @@ export const workGroups: AdminNavGroup[] = [
     items: [
       { to: '/admin/applications', icon: IconInbox, label: 'admin.nav.applications', badge: 'pendingApplications' },
       { to: '/admin/users', icon: IconUsers, label: 'admin.nav.users' },
+      { to: '/admin/guests', icon: IconTicket, label: 'admin.nav.guests' },
       { to: '/admin/roles', icon: IconUserShield, label: 'admin.nav.roles' },
       { to: '/admin/property', icon: IconFileCertificate, label: 'admin.nav.property', badge: 'pendingProperty', module: 'property' },
     ],

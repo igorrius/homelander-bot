@@ -95,7 +95,8 @@ var toolScopes = map[string]string{
 
 	"role_list": domain.ScopeRoles, "role_get": domain.ScopeRoles, "permission_catalog": domain.ScopeRoles,
 	"role_save": domain.ScopeRoles, "role_delete": domain.ScopeRoles, "role_assign": domain.ScopeRoles,
-	"role_unassign": domain.ScopeRoles,
+	"role_unassign":        domain.ScopeRoles,
+	"guest_pass_type_list": domain.ScopeRoles, "guest_pass_type_save": domain.ScopeRoles, "guest_pass_type_delete": domain.ScopeRoles,
 }
 
 // scopeWords says in a tool error what a scope lets an agent do.
@@ -106,7 +107,7 @@ var scopeWords = map[string]string{
 	domain.ScopeStock:    "change the housing stock",
 	domain.ScopeSettings: "change the community's settings and its projects' estimates and expenses",
 	domain.ScopeModules:  "build modules",
-	domain.ScopeRoles:    "see and change roles",
+	domain.ScopeRoles:    "see and change roles and types of guest passes",
 }
 
 // allowed reports whether a grant with scopes may call tool.

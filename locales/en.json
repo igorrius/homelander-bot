@@ -47,7 +47,8 @@
       "car": "Call a car's owner",
       "services": "Community services",
       "metrics": "Metrics and health of the system",
-      "request": "File a request (a leak, the lift, the light)"
+      "request": "File a request (a leak, the lift, the light)",
+      "guest": "Guest passes"
     },
     "apply": {
       "offer": "You are not registered yet. Fill in the application right here in Telegram: your number is already in it. It works for 1 hour.",
@@ -62,6 +63,41 @@
       "disabled": "Your invitation for {{.Name}} wasn't accepted: the account with that phone number is blocked. Unblock it first, then the invitation will work.",
       "pending": "Your invitation for {{.Name}} wasn't accepted: there is an open application from that phone number. Approve or reject it first, then the invitation will work.",
       "rightsChanged": "Your invitation for {{.Name}} can no longer be accepted as it is. Check its roles, premises and your own rights, then invite again."
+    },
+    "guest": {
+      "invalid": "This guest pass link doesn't work: it has expired, was already used or is for another phone number. Ask the person who sent it for a new one.",
+      "granted": "Done, your pass is accepted.",
+      "active": "🎫 Your guest pass: {{.Type}}\nWorks until {{.Until}}.\n\nPress the button below to see what you can do, or send /services at any time.\n\nThe person who gave you the pass sees your name. Your name and phone number are erased {{.Days}} days after the pass ends, unless you have other access here.",
+      "later": "🎫 Your guest pass: {{.Type}}\nWorks from {{.From}} until {{.Until}}. I will write to you when it starts.\n\nThe person who gave you the pass sees your name. Your name and phone number are erased {{.Days}} days after the pass ends, unless you have other access here.",
+      "begun": "🎫 Your guest pass “{{.Type}}” works now, until {{.Until}}.",
+      "endedNotice": "⌛ Your guest pass “{{.Type}}” has ended.",
+      "open": "What I can do",
+      "noCabinet": "Guests don't have a cabinet on the site. What your pass lets you do is in /services.",
+      "acceptedNotice": "🎫 {{.Name}} accepted your guest pass “{{.Type}}”{{if .Note}} ({{.Note}}){{end}}. It works until {{.Until}}. If this isn't who you meant it for, revoke it: /guest",
+      "none": "You can't issue guest passes. The admins decide who may.",
+      "title": "Give someone a guest pass. Choose what for:",
+      "mine": "Your passes:",
+      "waiting": "{{.Type}}{{if .Name}}, {{.Name}}{{end}}: not accepted yet, until {{.Until}}",
+      "accepted": "{{.Type}}, {{.Name}}: accepted, until {{.Until}}",
+      "revoke": "❌ Revoke {{.Number}}",
+      "howLong": "How long should it work, starting now?",
+      "hours": {
+        "one": "{{.Count}} hour",
+        "other": "{{.Count}} hours"
+      },
+      "days": {
+        "one": "{{.Count}} day",
+        "other": "{{.Count}} days"
+      },
+      "link": "🎫 {{.Type}}, until {{.Until}}\n\nSend this link to your guest. It works for one person, the first who opens it:\n{{.Link}}\n\nTo choose a later start or allow only one phone number, issue the pass in your cabinet.",
+      "back": "⬅️ Back",
+      "gone": "You can't issue this pass now.",
+      "tooMany": "You already have {{.Max}} passes of this type. Revoke one or wait until it ends.",
+      "ended": "This pass has already ended.",
+      "revokeSure": "Revoke the pass “{{.Type}}”{{if .Name}} ({{.Name}}){{end}}? It stops working at once.",
+      "yes": "Yes, revoke",
+      "no": "Cancel",
+      "revoked": "The pass is revoked."
     },
     "cabinet": {
       "offer": "Your resident cabinet is one tap away. The link logs you in, works once and only for 5 minutes — do not forward it.",
@@ -1278,7 +1314,10 @@
       "requests_rule": "turn on or change the rule \"{{.name}}\" that opens requests from events",
       "requests_process_publish": "publish version {{.version}} of the requests process \"{{.process}}\" (open requests moved: {{.moved}})",
       "meeting_sends": "change the rules that send reports of the voting \"{{.title}}\"",
-      "meeting_send": "send the reports of the voting \"{{.title}}\" now"
+      "meeting_send": "send the reports of the voting \"{{.title}}\" now",
+      "guest_pass_type_new": "add the guest pass type «{{.type}}»",
+      "guest_pass_type_save": "change the guest pass type «{{.type}}»",
+      "guest_pass_type_delete": "delete the guest pass type «{{.type}}»"
     },
     "visibility": {
       "public": "everyone, including guests",

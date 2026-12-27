@@ -45,14 +45,17 @@ type User struct {
 	ResidentPerms PermSet
 	// HasResidency: the person has at least one residency, loaded with the user. Never stored.
 	HasResidency bool
-	IsMCP        bool // effective only for an active Administrator, see MCPEnabled
-	Status       UserStatus
-	Source       UserSource
-	ApprovedBy   *int64
-	ApprovedAt   *time.Time
-	ActivatedAt  *time.Time
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// GuestPerms are the modules' permissions the person's guest passes give now (#412). Only the module runtime sets
+	// them, for the bot's actions: a user loaded from the store has none, so no other check ever sees a guest's rights.
+	GuestPerms  PermSet
+	IsMCP       bool // effective only for an active Administrator, see MCPEnabled
+	Status      UserStatus
+	Source      UserSource
+	ApprovedBy  *int64
+	ApprovedAt  *time.Time
+	ActivatedAt *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 	// EraseRequestedAt is when the person asked to have their data erased and the admins have yet to decide (#394).
 	EraseRequestedAt *time.Time
 	// ErasedAt is when their data was erased: the account is an empty shell kept for the history.
@@ -112,6 +115,9 @@ type UserFilter struct {
 	// Erased: nil keeps everyone, false the accounts kept only for the history left out (data erased, #394, or merged
 	// into another, #497), true only those: the admin list and its search hide them unless asked.
 	Erased *bool
+	// Guests: nil keeps everyone, false leaves out the people who are only guests (they came with a guest pass and have
+	// neither a role nor a premise), true keeps only those.
+	Guests *bool
 	// NewestFirst orders by creation time, newest first, instead of by name.
 	NewestFirst bool
 	Limit       int
@@ -142,13 +148,13 @@ type ChannelRepo interface {
 }
 
 // Can reports whether the user may do what p names: active, and p is in the effective set of their roles, or p is a
-// module permission of the Residents role and they are a resident. An Administrator can do everything; PermStaff is
+// module permission of the Residents role and they are a resident, or a guest pass gives it (GuestPerms). An Administrator can do everything; PermStaff is
 // HasRole.
 func (u User) Can(p Permission) bool {
 	if p == PermStaff {
 		return u.HasRole()
 	}
-	return u.Status == StatusActive && (u.Perms.Has(p) || u.residentCan(p))
+	return u.Status == StatusActive && (u.Perms.Has(p) || u.residentCan(p) || u.GuestPerms[p])
 }
 
 // residentCan reports whether the Residents role gives a resident p. Only a module permission counts, whatever the

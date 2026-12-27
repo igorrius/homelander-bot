@@ -158,6 +158,13 @@ show the call with **I'm coming**, **Send my phone number**, **Can't come soon**
 phone goes to the caller only if you press **Send my phone number**. See
 [Call the owner](guide/vehicles.md#call).
 
+## Guests {#guests}
+
+If your community lets you issue guest passes, **Guests** in the cabinet (or `/guest` in the bot) gives someone access for a while.
+Choose what the pass is for and how long it lasts; in the cabinet you can also set a later start, a note for yourself and the
+guest's phone, so that nobody else can use the link. Send the guest the link: they open it in Telegram and share their phone number.
+The bot tells you who accepted the pass. You can revoke it at any time; when the time is up, it ends by itself.
+
 ## Requests {#requests}
 
 When the community uses the **Requests** module, **Requests** in the cabinet is where you report a problem: a

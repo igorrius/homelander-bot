@@ -102,6 +102,12 @@ func (s *InvitationService) OnStart(ctx context.Context, messenger, fromExternal
 		s.say(ctx, messenger, chatID, "bot.invitation.invalid")
 		return true, nil
 	}
+	// The link the account opened last is the one it means: a guest pass it opened before is not accepted instead.
+	if s.R.GuestPasses != nil {
+		if _, err := s.R.GuestPasses.TakeClaim(ctx, messenger, fromExternalID, time.Time{}); err != nil && !errors.Is(err, ErrNotFound) {
+			s.logWarn("guest pass claim not dropped", "err", err)
+		}
+	}
 	now := s.Now()
 	inv, err := s.R.Invitations.GetByCodeHash(ctx, HashSecret(s.Secret, code))
 	switch {

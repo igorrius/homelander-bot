@@ -60,7 +60,7 @@ func (a *authEnv) requestCode(phone string) string {
 }
 
 func activate(a *authEnv, external, phone string) (domain.ActivationResult, domain.User, error) {
-	res, err := a.auth.ActivateChannel(ctx, "telegram", external, "chat-"+external, "user"+external, phone)
+	res, err := a.auth.ActivateChannel(ctx, "telegram", external, "chat-"+external, "user"+external, "", phone)
 	return res.Result, res.User, err
 }
 
@@ -485,7 +485,7 @@ func TestActivateWithoutUsername(t *testing.T) {
 	t.Parallel()
 	a := newAuthEnv(t)
 	u := a.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
-	got, err := a.auth.ActivateChannel(ctx, "telegram", "111", "111", "", "380500000001")
+	got, err := a.auth.ActivateChannel(ctx, "telegram", "111", "111", "", "", "380500000001")
 	if err != nil || got.Result != domain.Activated || got.User.ID != u.ID {
 		t.Fatalf("activate = %+v, %v", got, err)
 	}
@@ -509,7 +509,7 @@ func TestActivateNeutralReasons(t *testing.T) {
 		{"555", "12", "invalid_phone"},
 	}
 	for _, c := range cases {
-		got, err := a.auth.ActivateChannel(ctx, "telegram", c.external, c.external, "", c.phone)
+		got, err := a.auth.ActivateChannel(ctx, "telegram", c.external, c.external, "", "", c.phone)
 		if err != nil || got.Result != domain.NotRegistered || got.Reason != c.want {
 			t.Errorf("%s/%s = %+v, %v; want reason %s", c.external, c.phone, got, err, c.want)
 		}

@@ -244,7 +244,7 @@ func TestSummaryUpdateForAdminsOnly(t *testing.T) {
 
 func (e *apiEnv) botLink(external, phone string) string {
 	e.t.Helper()
-	a, err := e.api.Auth.ActivateChannel(ctx, "telegram", external, external, "", phone)
+	a, err := e.api.Auth.ActivateChannel(ctx, "telegram", external, external, "", "", phone)
 	if err != nil || a.Result != domain.ApplyLink {
 		e.t.Fatalf("activation = %+v, %v", a, err)
 	}

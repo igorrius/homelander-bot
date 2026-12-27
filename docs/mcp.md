@@ -128,6 +128,8 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
   updates happens at once);
 - adding permissions to a role someone holds, or that an open invitation or a pending `role_assign` names
   (`role_save`), deleting a role someone holds (`role_delete`) and giving a role to a person (`role_assign`), see [Roles](#roles-scope);
+- letting a type of guest pass give more, or deleting one with live passes (`guest_pass_type_save`, `guest_pass_type_delete`), see
+  [Roles](#roles-scope);
 - merging a person's duplicate account into the one to keep, by two phones (`person_merge`, needs `personal`; see
   [Merging duplicate accounts](guide/people.md#merge));
 - showing a data item to more people: `admins` → `residents` → `public` (through
@@ -231,6 +233,11 @@ and those of installed [modules](guide/modules.md#permissions), with risky ones 
   every such step. An agent that uses it on the connecting admin's own phone, for a role that admin holds, is refused,
   because an agent changes no roles of the admin who connected it.
 
+- **Types of [guest passes](guide/people.md#guest-passes)** (`guest_pass_type_list`, `guest_pass_type_save`,
+  `guest_pass_type_delete`): a change that only narrows a type, a new type that is off, and deleting one without live passes happen at
+  once. What lets people do or give more, and deleting a type with live passes, is a proposal. The agent sees how many passes
+  live, never whose, and issues none.
+
 More in [Roles and permissions](guide/people.md#agents-and-roles).
 
 ## Other agents
@@ -324,6 +331,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `questionnaire_publish`, `questionnaire_close`, `questionnaire_cancel` | propose publishing a draft, or closing or cancelling an open questionnaire (an admin [applies it](#proposals)); the answers are read with `report_data` / `report_file`, kind `questionnaire`, never with texts, phones or names |
 | `role_list`, `role_get`, `permission_catalog` | read [roles](#roles-scope) with how many people hold each (never who), and every permission a role can grant, the modules' included; needs `roles` |
 | `role_save`, `role_delete`, `role_assign`, `role_unassign` | create, rename and narrow roles and delete one nobody holds at once; widening a role in use, deleting a held role and giving a role are [proposals](#roles-scope); `role_unassign` takes a role from a phone you give it, at once and audited; needs `roles` |
+| `guest_pass_type_list`, `guest_pass_type_save`, `guest_pass_type_delete` | read and set up the types of [guest passes](#roles-scope); widening a type or deleting one with live passes is a proposal; needs `roles` |
 | `proposal_list`, `proposal_get` | read the agent's own proposals: status, what they would do, the admin's comment and the result |
 | `asset_upload` | upload an image for image values and cells |
 | `asset_list`, `asset_delete` | list uploaded files and whether anything uses them; delete one nothing uses |

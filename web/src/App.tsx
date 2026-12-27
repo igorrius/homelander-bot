@@ -78,6 +78,8 @@ const MyMeetingPage = lazy(() => loadFresh(() => import('./pages/cabinet/meeting
 const MyVotePage = lazy(() => loadFresh(() => import('./pages/cabinet/meetings/MyVotePage')).then((m) => ({ default: m.MyVotePage })))
 const MySignaturesPage = lazy(() => loadFresh(() => import('./pages/cabinet/MySignaturesPage')).then((m) => ({ default: m.MySignaturesPage })))
 const MySignaturePage = lazy(() => loadFresh(() => import('./pages/cabinet/MySignaturesPage')).then((m) => ({ default: m.MySignaturePage })))
+const MyGuestsPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyGuestsPage')).then((m) => ({ default: m.MyGuestsPage })))
+const GuestsPage = lazy(() => loadFresh(() => import('./pages/admin/GuestsPage')).then((m) => ({ default: m.GuestsPage })))
 const VehiclesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/VehiclesAdminPage')).then((m) => ({ default: m.VehiclesAdminPage })))
 const OverviewPage = lazy(() => loadFresh(() => import('./pages/admin/OverviewPage')).then((m) => ({ default: m.OverviewPage })))
 const SiteSection = lazy(() => loadFresh(() => import('./pages/admin/SiteSection')).then((m) => ({ default: m.SiteSection })))
@@ -148,6 +150,7 @@ export default function App() {
           <Route path="privacy" element={<MyPrivacyPage />} />
           <Route path="tokens" element={<MyTokensPage />} />
           <Route path="vehicles" element={<MyVehiclesPage />} />
+          <Route path="guests" element={<MyGuestsPage />} />
           <Route path="requests" element={<MyRequestsPage />} />
           <Route path="requests/new" element={<MyRequestNewPage />} />
           <Route path="requests/:id" element={<MyRequestPage />} />
@@ -166,6 +169,7 @@ export default function App() {
           <Route path="applications/auto-approve" element={<ResidentListPage />} />
           <Route path="resident-list" element={<Navigate to="/admin/applications/auto-approve" replace />} />
           <Route path="users/:id" element={<UserCardPage />} />
+          <Route path="guests" element={<GuestsPage />} />
           <Route path="roles" element={<RolesPage />} />
           <Route path="roles/new" element={<RoleEditor />} />
           <Route path="roles/:id" element={<RoleEditor />} />

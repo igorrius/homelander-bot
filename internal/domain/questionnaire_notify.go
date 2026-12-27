@@ -85,7 +85,7 @@ func (s *QuestionnaireService) message(loc, key string, q Questionnaire, extra m
 
 // waiting maps each person who answers q to their units that haven't sent a response (all units: every unit).
 func (s *QuestionnaireService) waiting(ctx context.Context, q Questionnaire, all bool) (map[int64][]PollUnit, error) {
-	f := UserFilter{Status: ptrTo(StatusActive)}
+	f := UserFilter{Status: ptrTo(StatusActive), Guests: ptrTo(false)}
 	if q.Audience != QByLabels {
 		f.Resident = ptrTo(true)
 	}

@@ -568,7 +568,7 @@ func (s *QuestionnaireService) Units(ctx context.Context, q Questionnaire, userI
 
 // Audience returns every unit that answers q now, each once, by key.
 func (s *QuestionnaireService) Audience(ctx context.Context, q Questionnaire) ([]EligibleUnit, error) {
-	f := UserFilter{Status: ptrTo(StatusActive)}
+	f := UserFilter{Status: ptrTo(StatusActive), Guests: ptrTo(false)}
 	if q.Audience != QByLabels {
 		f.Resident = ptrTo(true)
 	}

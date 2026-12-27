@@ -83,7 +83,7 @@ func (e *invEnv) open(ext, code string) bool {
 // share is the person with the messenger account ext sharing their phone.
 func (e *invEnv) share(ext, phone string) domain.Activation {
 	e.t.Helper()
-	got, err := e.auth.ActivateChannel(ctx, "telegram", ext, "chat-"+ext, "user"+ext, phone)
+	got, err := e.auth.ActivateChannel(ctx, "telegram", ext, "chat-"+ext, "user"+ext, "", phone)
 	if err != nil {
 		e.t.Fatal(err)
 	}

@@ -1,7 +1,8 @@
-import { IconBuildingBank, IconCar, IconChartBar, IconClipboardList, IconHammer, IconNews, IconPuzzle, IconSignature, IconTool, IconUserCircle, type Icon } from '@tabler/icons-react'
+import { IconBuildingBank, IconCar, IconChartBar, IconClipboardList, IconHammer, IconNews, IconPuzzle, IconSignature, IconTicket, IconTool, IconUserCircle, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { pickText } from '../api/installedModules'
 import { type MyPage, useMyPages } from '../api/modulePages'
+import { useMyGuestPasses } from '../api/guestPasses'
 import { useMyModules } from '../api/modules'
 import { menuPages, pageIcon, pagePath } from '../components/modulePage/pageKit'
 import type { CabinetModule } from '../api/types'
@@ -25,6 +26,9 @@ export const baseSections: readonly CabinetSection[] = [
   { key: 'cabinet', to: '/my', icon: IconUserCircle, labelKey: 'cabinet.nav.home', exact: true },
 ]
 
+/** Guest passes: shown to whoever may issue one or has issued some (GET /me/guest-passes). */
+const guestsSection: CabinetSection = { key: 'guests', to: '/my/guests', icon: IconTicket, labelKey: 'cabinet.nav.guests' }
+
 /** Icons the API names for module sections; an unknown name gets the generic module icon. */
 const moduleIcons: Record<string, Icon> = {
   news: IconNews,
@@ -39,15 +43,17 @@ const moduleIcons: Record<string, Icon> = {
 
 /**
  * The cabinet navigation for the signed-in user: the base sections, then the
- * sections of the modules an admin turned on (GET /api/v1/modules). While that
+ * sections of the modules an admin turned on (GET /api/v1/modules) and guest passes. While that
  * list loads or fails, only the base sections.
  */
 export function useCabinetSections(): readonly CabinetSection[] {
   const modules = useMyModules()
   const pages = useMyPages()
+  const guests = useMyGuestPasses().data
   const { i18n } = useTranslation()
   if (!modules.data) return baseSections
-  return [...baseSections, ...moduleSections(modules.data), ...pageSections(pages.data ?? [], i18n.language)]
+  const mayIssue = !!guests && guests.types.length + guests.passes.length > 0
+  return [...baseSections, ...moduleSections(modules.data), ...(mayIssue ? [guestsSection] : []), ...pageSections(pages.data ?? [], i18n.language)]
 }
 
 /**

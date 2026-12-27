@@ -2,6 +2,8 @@ DELETE /api/v1/admin/data/{key} → data.manage
 DELETE /api/v1/admin/data/{key}/rows/{rowId} → data.manage
 DELETE /api/v1/admin/entrances/{id} → stock.manage
 DELETE /api/v1/admin/feed/posts/{id} → feed.publish
+DELETE /api/v1/admin/guest-pass-types/{id} → roles.manage
+DELETE /api/v1/admin/guest-passes/{id} → people.manage
 DELETE /api/v1/admin/installed-modules/{code} → modules.manage
 DELETE /api/v1/admin/installed-modules/{code}/data → modules.manage
 DELETE /api/v1/admin/invitations/{id} → people.manage
@@ -54,6 +56,8 @@ GET /api/v1/admin/feed/posts → feed.publish
 GET /api/v1/admin/feed/posts/{id} → feed.publish
 GET /api/v1/admin/feed/settings → feed.publish
 GET /api/v1/admin/fields → staff
+GET /api/v1/admin/guest-pass-types → staff
+GET /api/v1/admin/guest-passes → people.manage
 GET /api/v1/admin/houses → staff
 GET /api/v1/admin/houses/{id} → staff
 GET /api/v1/admin/installed-modules → modules.manage
@@ -249,6 +253,7 @@ POST /api/v1/admin/feed/posts/{id}/publish → feed.publish
 POST /api/v1/admin/feed/posts/{id}/unpin → feed.publish
 POST /api/v1/admin/fields → labels.manage
 POST /api/v1/admin/fields/import → property.manage
+POST /api/v1/admin/guest-pass-types → roles.manage
 POST /api/v1/admin/houses → stock.manage
 POST /api/v1/admin/houses/{id}/premises/apply → stock.manage
 POST /api/v1/admin/installed-modules/{code}/keep-data → modules.manage
@@ -384,6 +389,7 @@ PUT /api/v1/admin/backup/settings → backups.manage
 PUT /api/v1/admin/chats/{id}/labels → chats.manage
 PUT /api/v1/admin/data/{key}/rows → data.manage
 PUT /api/v1/admin/feed/settings → feed.publish
+PUT /api/v1/admin/guest-pass-types/{id} → roles.manage
 PUT /api/v1/admin/installed-modules/{code} → modules.manage
 PUT /api/v1/admin/installed-modules/{code}/settings → modules.manage
 PUT /api/v1/admin/languages/{code}/file → site.manage

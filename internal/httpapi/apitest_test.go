@@ -208,6 +208,10 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		BotURL: func() string { return "https://t.me/test_bot" }}
 	e.api.Invitations = &domain.InvitationService{R: r, Now: clock, Secret: secret, Region: "UA", Limits: limits, Notifier: notifier,
 		Messengers: domain.Messengers{"telegram": e.msgr}, I18n: tr, PublicURL: "https://example.com", DefaultLocale: defLocale, Log: silent}
+	e.api.Guests = &domain.GuestPassService{R: r, Now: clock, Secret: secret, Region: "UA", Limits: limits, Notifier: notifier,
+		Messengers: domain.Messengers{"telegram": e.msgr}, I18n: tr, DefaultLocale: defLocale,
+		BotURL: func() string { return "https://t.me/test_bot" }, Log: silent}
+	e.api.Auth.Guests = e.api.Guests
 	e.cfg = cfg
 	e.rebuild()
 	sts, _ := r.Statuses.List(ctx, false)

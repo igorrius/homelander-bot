@@ -79,8 +79,8 @@ func (s *RoleService) setUntil(ctx context.Context, u User, held RoleRef, until 
 		"was": untilDetail(held.Until)})
 }
 
-// markAccessEnded marks a person left with no role and no premise once their temporary role is gone; it reports
-// whether they were.
+// markAccessEnded marks a person left with no role, no premise and no guest pass once their temporary access is gone;
+// it reports whether they were.
 func (s *RoleService) markAccessEnded(ctx context.Context, userID int64) (bool, error) {
 	u, err := s.R.Users.Get(ctx, userID)
 	if err != nil {
@@ -88,6 +88,11 @@ func (s *RoleService) markAccessEnded(ctx context.Context, userID int64) (bool, 
 	}
 	if u.HasRole() || u.HasResidency || (u.Status != StatusActive && u.Status != StatusAwaitingActivation) {
 		return false, nil
+	}
+	if s.R.GuestPasses != nil {
+		if passes, err := s.R.GuestPasses.AcceptedBy(ctx, userID); err != nil || len(passes) > 0 {
+			return false, err
+		}
 	}
 	now := s.Now()
 	u.AccessEndedAt = &now

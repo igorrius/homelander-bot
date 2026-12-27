@@ -58,7 +58,7 @@ type API interface {
 // Activator links a Telegram account to the user with the verified phone and
 // hands a linked, active user a one-time login link to the cabinet.
 type Activator interface {
-	ActivateChannel(ctx context.Context, typ, externalID, chatID, username, verifiedPhone string) (domain.Activation, error)
+	ActivateChannel(ctx context.Context, typ, externalID, chatID, username, name, verifiedPhone string) (domain.Activation, error)
 	// CabinetLink gives domain.ErrNotFound when the account is not linked to an active user.
 	CabinetLink(ctx context.Context, typ, externalID string) (domain.User, string, error)
 }
@@ -128,6 +128,7 @@ type Bot struct {
 	commands  []commandRoute
 	dynamic   []domain.DynamicCommandHandler
 	texts     []domain.TextHandler
+	noCabinet func(ctx context.Context, u domain.User) bool
 	// fileHandlers take private photos and documents; files reads them.
 	fileHandlers []domain.FileHandler
 	files        Files
@@ -437,6 +438,9 @@ func (b *Bot) isCommand(text, name string) bool {
 	return word == "/"+name || strings.EqualFold(word, "/"+name+"@"+b.username)
 }
 
+// SetNoCabinet sets who gets no /cabinet in their menu (guests of the community). Call it before the bot gets updates.
+func (b *Bot) SetNoCabinet(f func(ctx context.Context, u domain.User) bool) { b.noCabinet = f }
+
 // SetStartNotice sets what the bot says under its request for a phone number. Call it before the
 // bot gets updates.
 func (b *Bot) SetStartNotice(f func(ctx context.Context, lang string) string) { b.notice = f }
@@ -464,6 +468,12 @@ func (b *Bot) handleCabinet(ctx context.Context, m *gotgbot.Message, lang string
 	case errors.Is(err, domain.ErrNotFound):
 		b.askContact(ctx, m.Chat.Id, lang)
 		return
+	case errors.Is(err, domain.ErrGuestOnly):
+		if user.Locale != "" {
+			lang = b.tr.Pick(user.Locale)
+		}
+		b.reply(m.Chat.Id, b.tr.T(lang, "bot.guest.noCabinet", nil, nil), nil)
+		return
 	case errors.Is(err, domain.ErrRateLimited):
 		b.reply(m.Chat.Id, b.tr.T(lang, "bot.rateLimited", nil, nil), nil)
 		return
@@ -485,7 +495,7 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 		return
 	}
 	act, err := b.act.ActivateChannel(ctx, Type, strconv.FormatInt(m.From.Id, 10), strconv.FormatInt(m.Chat.Id, 10),
-		m.From.Username, m.Contact.PhoneNumber)
+		m.From.Username, strings.TrimSpace(m.From.FirstName+" "+m.From.LastName), m.Contact.PhoneNumber)
 	res, user := act.Result, act.User
 	if err == nil {
 		// Why an activation went the way it did, for the admins' support questions; never the phone itself.
@@ -527,10 +537,19 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 		key, data = "bot.invitation.accepted", map[string]any{"Name": user.FirstName}
 	case res == domain.InvitationRefused:
 		key = "bot.invitation.invalid" // the one neutral answer, never the registration form
+	case res == domain.GuestPassGranted:
+		key = "bot.guest.granted"
+	case res == domain.GuestPassRefused:
+		key = "bot.guest.invalid"
 	default:
 		key = "bot.notRegistered"
 	}
 	b.reply(m.Chat.Id, b.tr.T(lang, key, data, nil), remove)
+	if err == nil && act.Then != nil { // apart: one message can't both remove the contact keyboard and carry buttons
+		if _, err := b.Send(ctx, domain.Destination{ChatID: strconv.FormatInt(m.Chat.Id, 10)}, *act.Then); err != nil {
+			b.log.Warn("telegram message after activation failed", "err", err)
+		}
+	}
 }
 
 // offerFirstLogin greets a just-activated person (or one who accepted an
@@ -648,7 +667,9 @@ func (b *Bot) SetChatMenu(ctx context.Context, chatID string, u domain.User) err
 	lang := b.tr.Pick(u.Locale)
 	cmds := []gotgbot.BotCommand{
 		{Command: "start", Description: b.tr.T(lang, "bot.commands.start", nil, nil)},
-		{Command: "cabinet", Description: b.tr.T(lang, "bot.commands.cabinet", nil, nil)},
+	}
+	if b.noCabinet == nil || !b.noCabinet(ctx, u) {
+		cmds = append(cmds, gotgbot.BotCommand{Command: "cabinet", Description: b.tr.T(lang, "bot.commands.cabinet", nil, nil)})
 	}
 	if rules {
 		cmds = append(cmds, gotgbot.BotCommand{Command: "rules", Description: b.tr.T(lang, "bot.commands.rules", nil, nil)})

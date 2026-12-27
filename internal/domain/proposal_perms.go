@@ -31,6 +31,9 @@ var proposalPerms = map[string]Permission{
 	ProposalRoleDelete: PermRolesManage,
 	ProposalRoleAssign: PermRolesAssign,
 
+	ProposalGuestPassTypeSave:   PermRolesManage,
+	ProposalGuestPassTypeDelete: PermRolesManage,
+
 	ProposalRequestsProcessPublish: PermRequestsManage,
 
 	ProposalPersonMerge: PermPeopleErase,

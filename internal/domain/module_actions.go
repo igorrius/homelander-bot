@@ -143,10 +143,35 @@ type ModuleActionView struct {
 // ActionsFor lists the actions a person may use now: of running modules, not switched off, and guarded by a module
 // permission they hold, in module and manifest order.
 func (r *ModuleRuntime) ActionsFor(ctx context.Context, userID int64) ([]ModuleActionView, error) {
-	out := []ModuleActionView{}
 	u, err := r.presser(ctx, userID)
-	if err != nil || u.Status != StatusActive {
-		return out, err
+	if err != nil {
+		return nil, err
+	}
+	return r.actionsFor(ctx, u)
+}
+
+// BotActionsFor is ActionsFor in the bot, where a guest pass counts too (#412).
+func (r *ModuleRuntime) BotActionsFor(ctx context.Context, userID int64) ([]ModuleActionView, error) {
+	u, err := r.botPresser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return r.actionsFor(ctx, u)
+}
+
+// botPresser is presser with the rights the person's guest passes give now.
+func (r *ModuleRuntime) botPresser(ctx context.Context, userID int64) (User, error) {
+	u, err := r.presser(ctx, userID)
+	if err == nil && u.Status == StatusActive {
+		u.GuestPerms, err = guestPerms(ctx, r.R, u.ID, r.Now())
+	}
+	return u, err
+}
+
+func (r *ModuleRuntime) actionsFor(ctx context.Context, u User) ([]ModuleActionView, error) {
+	out := []ModuleActionView{}
+	if u.Status != StatusActive {
+		return out, nil
 	}
 	mods, err := r.R.InstalledModules.List(ctx)
 	if err != nil {
@@ -339,7 +364,11 @@ func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID
 		}
 		return res, err
 	}
-	u, err := r.presser(ctx, userID)
+	load := r.presser
+	if surface == ActionSurfaceBot {
+		load = r.botPresser
+	}
+	u, err := load(ctx, userID)
 	if err != nil {
 		return ModuleActionResult{}, err
 	}
@@ -361,6 +390,10 @@ func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID
 	perms, resident := rightsOf(m, u)
 	payload := map[string]any{"action": name, "user": userID, "surface": surface, "request": newRunID(),
 		"permissions": perms, "resident": resident}
+	own := u
+	if own.GuestPerms = nil; !mayRun(m, a, own) {
+		payload["guest"] = true // only a guest pass lets them
+	}
 	if m.Manifest.Stock.Read {
 		if payload["premises"], err = r.callerPremises(ctx, userID); err != nil {
 			return ModuleActionResult{}, err
