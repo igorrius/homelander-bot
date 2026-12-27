@@ -29,7 +29,7 @@ the system's own groups, which are folded until you open them:
 | Group | Items |
 |---|---|
 | **Overview** | What waits for you, the community at a glance, open polls, the registration link. |
-| **Residents** | **Applications**, **Users**, **Roles**, **Property** |
+| **Residents** | **Applications**, **Users**, **Guest passes**, **Roles**, **Property** |
 | **Housing** | **Houses**, **Housing stock** |
 | **Communication** | **Chats**, **Feed**, **Polls**, **Pages** |
 | **Community affairs** | **Requests**, **Projects**, **Penalties**, **Vehicles**, **Signatures**, **General meetings** |

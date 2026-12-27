@@ -6,6 +6,46 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.62: guest passes and roles that end by themselves {#v1-62}
+
+*December 27, 2026*
+
+![Types of guest passes: what a guest may do, who may issue them and for how long](/screenshots/en/admin-guest-types-light.webp){.shot .light-only}
+![Types of guest passes: what a guest may do, who may issue them and for how long](/screenshots/en/admin-guest-types-dark.webp){.shot .dark-only}
+
+**What it is for.** Some people need access only for a while. A visitor, a courier or a repair crew gets a **guest pass**: a
+one-time link to the bot that opens only the functions you chose. A contractor or a stand-in who helps run the community
+gets a **role until a date**. Both end by themselves.
+
+**How to give a role until a date:**
+
+1. Invite the person (**Users → Invite a person**) or open their card and choose **Add role**.
+2. Fill in **Roles valid until** (on the card, **Valid until**). Leave it empty for a role without an end.
+
+![Inviting a person whose role ends by itself](/screenshots/en/admin-invite-until-light.webp){.shot .light-only}
+![Inviting a person whose role ends by itself](/screenshots/en/admin-invite-until-dark.webp){.shot .dark-only}
+
+**How to start with guest passes:**
+
+1. You need an installed module with a function a guest could use, such as opening a door. No built-in module has one.
+2. In **Residents → Guest passes → Types** make a type: what the guest may do, who may issue it, how long and how many at once.
+3. To let residents issue passes, give the **Residents** role the same permission: nobody gives a guest more than they may do.
+
+**How to issue a pass:** in the cabinet under **Guests**, on the **Guest passes** page or with `/guest` in the bot. Send the guest
+the link; they open it in Telegram and share their phone number.
+
+![A resident's guest passes in the cabinet](/screenshots/en/cabinet-guests-light.webp){.shot .light-only}
+![A resident's guest passes in the cabinet](/screenshots/en/cabinet-guests-dark.webp){.shot .dark-only}
+
+**Good to know:**
+
+- Until an admin makes a type, residents see nothing new.
+- Give the guest's phone, and nobody else can use the link. Without it, the first person who opens the link gets the pass.
+- A guest has no cabinet and sees no residents' data. Their name and phone are erased 30 days after their last pass ended.
+- An AI agent connected through MCP can set up types and give a role until a date; what gives people more waits for your approval.
+
+More: [Guest passes](guide/people.md#guest-passes) and [Roles with an end date](guide/people.md#temporary-roles).
+
 ## 1.61: minutes of a meeting and one signature run for all sheets {#v1-61}
 
 *December 25, 2026*
