@@ -291,6 +291,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `module_draft_save`, `module_test`, `module_propose` | save a module's draft, run it in the sandbox on a scenario of events, propose installing it |
 | `module_remove` | propose removing an installed module (its data waits hidden for 30 days) |
 | `module_logs`, `module_metrics` | an installed module's log (masked) and its metrics of the last minutes |
+| `module_map` | how the installed modules depend on each other: events, data and calls between them, the rules that open requests, and the links that are broken |
 | `module_trace` | chains of module runs of the last 7 days: what started each, which modules got it, what each did, how long it took and where it failed |
 | `module_kv` | an installed module's own storage (kv), read only: keys with sizes, totals and limits, or one key's value (phones, e-mails, tokens and secret settings in it masked unless the agent has the personal scope) |
 | `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects, vehicles, and every module you installed; a secret setting is filled only in the panel) |

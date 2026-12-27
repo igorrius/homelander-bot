@@ -160,6 +160,24 @@ type (
 	moduleLogsOut struct {
 		Lines []moduleLogLine `json:"lines" jsonschema:"newest first"`
 	}
+	moduleMapModule struct {
+		Code     string            `json:"code"`
+		Name     map[string]string `json:"name"`
+		Version  string            `json:"version"`
+		State    string            `json:"state" jsonschema:"on, off or paused"`
+		Shadow   bool              `json:"shadow,omitempty"`
+		HTTP     []string          `json:"http,omitempty" jsonschema:"hosts it may call"`
+		Webhooks []string          `json:"webhooks,omitempty" jsonschema:"webhooks outside systems call it by"`
+	}
+	moduleMapRule struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	moduleMapOut struct {
+		Modules []moduleMapModule      `json:"modules"`
+		Rules   []moduleMapRule        `json:"rules,omitempty" jsonschema:"rules that open requests from modules' events, those that are on"`
+		Links   []domain.ModuleMapLink `json:"links"`
+	}
 	moduleTraceIn struct {
 		Code   string `json:"code,omitempty" jsonschema:"only chains this installed module took part in; none: every module"`
 		Failed bool   `json:"failed,omitempty" jsonschema:"only chains with a step that failed for good"`
@@ -402,6 +420,19 @@ func (t tools) addModules(s *mcp.Server) {
 			out := moduleLogsOut{Lines: make([]moduleLogLine, 0, len(lines))}
 			for _, l := range lines {
 				out.Lines = append(out.Lines, moduleLogLine{ID: l.ID, At: l.At, Level: l.Level, RunID: l.RunID, Message: l.Message, Attrs: nonEmpty(l.Attrs)})
+			}
+			return out, err
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "module_map", Description: "See how the installed modules depend on each other: events, data and calls between them, core events and data they use, and the rules that open requests. Links with a problem are broken: nobody publishes, writes or answers what the other end waits for, or the module that should is off or paused. Read it before changing, turning off or removing a module, and to find what a new one can build on. It is made from the manifests; module_trace shows what really happened."},
+		handler(t, func(ctx context.Context, _ domain.Actor, _ struct{}) (moduleMapOut, error) {
+			m, err := d.Runtime.Map(ctx)
+			out := moduleMapOut{Modules: make([]moduleMapModule, 0, len(m.Modules)), Links: m.Links}
+			for _, x := range m.Modules {
+				out.Modules = append(out.Modules, moduleMapModule(x))
+			}
+			for _, x := range m.Rules {
+				out.Rules = append(out.Rules, moduleMapRule(x))
 			}
 			return out, err
 		}))

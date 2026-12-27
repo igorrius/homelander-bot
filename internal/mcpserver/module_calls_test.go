@@ -27,6 +27,11 @@ func TestMCPModuleCalls(t *testing.T) {
 		t.Errorf("module_list = %s", list)
 	}
 
+	m, _ := json.Marshal(ok(t, s, "module_map", nil))
+	if !strings.Contains(string(m), `"code":"gate"`) || !strings.Contains(string(m), `"links":[]`) {
+		t.Errorf("module_map = %s", m)
+	}
+
 	ok(t, s, "module_draft_save", map[string]any{"manifest": map[string]any{"code": "night", "version": "1.0.0", "api": "homelander/v1",
 		"name": map[string]any{"en": "Night"}, "events": []any{"install"}, "calls": []any{"gate.open"}, "data": map[string]any{}},
 		"source": `export function on_event() {

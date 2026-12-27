@@ -136,6 +136,10 @@ func TestAdminInstalledModules(t *testing.T) {
 	if chains, _ := items(t, e.do("GET", "/api/v1/admin/module-traces?failed=1", nil, tok, "")); len(chains) != 0 {
 		t.Errorf("failed chains = %v", chains)
 	}
+	r = e.do("GET", "/api/v1/admin/module-map", nil, tok, "")
+	if mods, _ := r.json()["modules"].([]any); r.Code != 200 || len(mods) != 1 || mods[0].(map[string]any)["code"] != "power" || r.json()["links"] == nil {
+		t.Errorf("map = %d %s", r.Code, r.Body)
+	}
 	logs, _ := items(t, e.do("GET", base+"/logs?limit=10", nil, tok, ""))
 	if len(logs) == 0 {
 		t.Error("no log lines")

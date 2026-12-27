@@ -2720,6 +2720,58 @@
         "off": "off"
       }
     },
+    "map": {
+      "title": "Map of links",
+      "description": "Which module depends on which. The map is made from what the modules declare about themselves.",
+      "empty": "No modules yet",
+      "broken": "Broken links: {{n}}",
+      "links": "Links: {{n}}",
+      "version": "version {{v}}",
+      "off": "off",
+      "paused": "paused",
+      "needs": "Depends on",
+      "needsNone": "Nothing",
+      "feeds": "Depend on it",
+      "feedsNone": "Nobody",
+      "outside": "Outside systems",
+      "ifOff": "If you turn it off",
+      "open": "Open the module",
+      "core": "The system",
+      "coreSub": "Homelander's events and data",
+      "rule": "automatic request",
+      "outsideNode": "outside system",
+      "more": "{{list}} and {{n}} more",
+      "kind": {
+        "event": "Event",
+        "call": "Call",
+        "data": "Data",
+        "http": "Outside",
+        "broken": "Broken link"
+      },
+      "outsideKind": {
+        "in": "Sends a signal: {{on}}",
+        "out": "Gets requests"
+      },
+      "none": {
+        "event": "Nobody sends it",
+        "data": "No data yet",
+        "call": "Nobody answers"
+      },
+      "problem": {
+        "event_missing": "“{{who}}” waits for the event {{on}}, but no module sends it.",
+        "data_missing": "“{{who}}” reads the data {{on}}, but nobody writes it.",
+        "call_missing": "“{{who}}” calls {{on}}, but no module answers.",
+        "event_off": "“{{who}}” waits for the event {{on}} from “{{from}}”, which is not running.",
+        "data_off": "“{{who}}” reads the data {{on}} of “{{from}}”, which is not running.",
+        "call_off": "“{{who}}” calls {{on}} of “{{from}}”, which is not running."
+      },
+      "impact": {
+        "event": "“{{who}}” will not get the event {{on}}.",
+        "data": "“{{who}}” will not see new data {{on}}.",
+        "call": "Calls of {{on}} from “{{who}}” will fail.",
+        "rule": "The rule “{{who}}” will not open requests."
+      }
+    },
     "trace": {
       "title": "Event trace",
       "description": "What started the modules, which passed an event to which, and where it failed. Kept for 7 days.",

@@ -85,6 +85,16 @@ it took and the error, if there was one. A module that another one called is a s
 The trace keeps the last 7 days and up to 10 000 steps of each module. It never holds the contents of events or
 messages, and secrets in errors are masked. The agent reads the same trace with `module_trace`.
 
+### Map of links {#map}
+
+**Map of links**, next to **Event trace**, shows which module depends on which: who sends events to whom, who calls whom
+and whose data a module reads, with outside systems and the [rules that open requests](requests.md). Nobody
+draws it: it is made from what the modules declare, so it is always up to date. On a phone it is a list.
+
+Choose a module to see what it depends on, who depends on it and what stops working if you turn it off. Broken links
+are orange and listed at the top: a module waits for an event nobody sends, reads data nobody writes, or needs a module
+that is off or paused. The agent reads the same map with `module_map`.
+
 ### Permissions for roles {#permissions}
 
 A module may declare permissions of its own, such as "reset the boiler". The proposal to install or update it lists

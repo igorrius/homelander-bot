@@ -101,7 +101,7 @@ export const systemGroups: AdminNavGroup[] = [
     label: 'admin.navGroup.integrations',
     folded: true,
     items: [
-      { to: '/admin/modules', icon: IconPuzzle, label: 'admin.nav.modules', description: 'admin.navAbout.modules', badge: 'pausedModules', exact: true, also: ['/admin/modules/installed', '/admin/modules/trace'] },
+      { to: '/admin/modules', icon: IconPuzzle, label: 'admin.nav.modules', description: 'admin.navAbout.modules', badge: 'pausedModules', exact: true, also: ['/admin/modules/installed', '/admin/modules/map', '/admin/modules/trace'] },
       { to: '/admin/proposals', icon: IconRobot, label: 'admin.nav.proposals', description: 'admin.navAbout.proposals', badge: 'pendingProposals' },
       { to: '/admin/service-accounts', icon: IconKey, label: 'admin.nav.serviceAccounts', description: 'admin.navAbout.serviceAccounts' },
       { to: '/admin/data', icon: IconDatabase, label: 'admin.nav.data', description: 'admin.navAbout.data' },

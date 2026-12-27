@@ -407,7 +407,7 @@ is already in this chain of calls), `limit`, `forbidden` (not in `calls`) or `sh
   cannot finish without it, the caller gets `shadow`. A failed call never pauses the called module.
 - A module that may see something about people passes it on with what its methods return: return only what the caller
   needs. The admin is warned about it before installing.
-- `module_trace` shows each call as a step under its caller.
+- `module_trace` shows each call as a step under its caller; `module_map` shows who calls whom, before anything runs.
 
 ## Messages people hand over
 

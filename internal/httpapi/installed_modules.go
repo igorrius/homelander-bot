@@ -20,6 +20,7 @@ func registerInstalledModules(h handlerCtx, routes map[string]adminRoute) {
 	routes["GET /api/v1/admin/installed-modules/{code}"] = adminRoute{domain.PermModulesManage, h.getInstalled}
 	routes["PUT /api/v1/admin/installed-modules/{code}"] = adminRoute{domain.PermModulesManage, h.setInstalled}
 	routes["PUT /api/v1/admin/installed-modules/{code}/settings"] = adminRoute{domain.PermModulesManage, h.saveInstalledSettings}
+	routes["GET /api/v1/admin/module-map"] = adminRoute{domain.PermModulesManage, h.moduleMap}
 	routes["GET /api/v1/admin/module-traces"] = adminRoute{domain.PermModulesManage, h.moduleTraces}
 	routes["GET /api/v1/admin/installed-modules/{code}/logs"] = adminRoute{domain.PermModulesManage, h.installedLogs}
 	routes["GET /api/v1/admin/installed-modules/{code}/metrics"] = adminRoute{domain.PermModulesManage, h.installedMetrics}
@@ -453,6 +454,38 @@ type moduleTraceDTO struct {
 	At    time.Time            `json:"at"`
 	State string               `json:"state"`
 	Steps []moduleTraceStepDTO `json:"steps"`
+}
+
+type moduleMapModuleDTO struct {
+	Code     string            `json:"code"`
+	Name     map[string]string `json:"name"`
+	Version  string            `json:"version"`
+	State    string            `json:"state"`
+	HTTP     []string          `json:"http"`
+	Webhooks []string          `json:"webhooks"`
+}
+
+type moduleMapRuleDTO struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// moduleMap is which installed module depends on which.
+func (h handlerCtx) moduleMap(w http.ResponseWriter, r *http.Request) {
+	m, err := h.api.Runtime.Map(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	mods := make([]moduleMapModuleDTO, 0, len(m.Modules))
+	for _, x := range m.Modules {
+		mods = append(mods, moduleMapModuleDTO{Code: x.Code, Name: x.Name, Version: x.Version, State: x.State, HTTP: x.HTTP, Webhooks: x.Webhooks})
+	}
+	rules := make([]moduleMapRuleDTO, 0, len(m.Rules))
+	for _, x := range m.Rules {
+		rules = append(rules, moduleMapRuleDTO(x))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"modules": mods, "rules": rules, "links": m.Links})
 }
 
 // moduleTraces lists chains of module runs, newest first: ?module=, ?failed=1, ?before= an id, ?limit=.
