@@ -287,7 +287,7 @@ export interface ModuleTrace {
 /** event: from publishes on, to listens. data: from writes on, to reads it. call: from calls on, to answers. */
 export interface ModuleMapLink {
   kind: 'event' | 'data' | 'call'
-  /** A module's code, a rule's id ("rule:3") or "core". */
+  /** A module's code, a rule's id ("rule:3"), "core" or a built-in part of it ("core:requests"). */
   from: string
   to: string
   /** The topic, the data key or the method. */

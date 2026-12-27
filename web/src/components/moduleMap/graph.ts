@@ -15,9 +15,16 @@ export function ends(l: ModuleMapLink): { needed: string; by: string } {
   return l.kind === 'call' ? { needed: l.to, by: l.from } : { needed: l.from, by: l.to }
 }
 
-/** The name of a link's end: a module's, a rule's or the system's. */
+/** Whether a link's end is the system itself or a built-in part of it ("core:requests"). */
+const isCore = (end: string) => end === 'core' || end.startsWith('core:')
+
+/** The name of a link's end: a module's, a rule's, the system's or that of its part. */
 export function nameOf(m: ModuleMap, end: string, t: TFunction, lang: string): string {
   if (end === 'core') return t('admin.map.core')
+  if (isCore(end)) {
+    const part = end.slice('core:'.length)
+    return t([`admin.map.part.${part}`, `modules.${part}.name`])
+  }
   const rule = m.rules.find((r) => r.id === end)
   if (rule) return rule.name
   return pickText(m.modules.find((x) => x.code === end)?.name, lang) || end
@@ -50,7 +57,11 @@ export function graphOf(m: ModuleMap, t: TFunction, lang: string): { nodes: MapN
   }
   for (const r of m.rules) node({ id: r.id, kind: 'rule', label: r.name, sub: t('admin.map.rule'), running: true })
   const end = (e: string) => {
-    if (e === 'core') return node({ id: 'core', kind: 'core', label: t('admin.map.core'), sub: t('admin.map.coreSub'), running: true })
+    if (isCore(e)) {
+      const running = !m.links.some((l) => l.problem === 'off' && ends(l).needed === e)
+      const sub = !running ? 'admin.map.off' : e === 'core' ? 'admin.map.coreSub' : 'admin.map.partSub'
+      return node({ id: e, kind: 'core', label: nameOf(m, e, t, lang), sub: t(sub), running })
+    }
     return e.startsWith('rule:') ? e : moduleId(e)
   }
   for (const l of m.links) {

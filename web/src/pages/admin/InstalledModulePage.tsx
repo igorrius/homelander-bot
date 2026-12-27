@@ -1,5 +1,5 @@
 import { Alert, Anchor, Badge, Button, Card, Code, Group, Loader, Modal, Progress, Spoiler, Stack, Switch, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
-import { IconChartLine, IconClick, IconDatabase, IconHistory, IconKey, IconList, IconPlayerPlay, IconPlus, IconPuzzle, IconSearch, IconSettings, IconTrash, IconWebhook } from '@tabler/icons-react'
+import { IconChartLine, IconClick, IconDatabase, IconHistory, IconKey, IconList, IconPlayerPlay, IconPlus, IconPuzzle, IconRoute, IconSearch, IconSettings, IconTrash, IconWebhook } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -16,6 +16,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { ModuleSettingsForm } from './ModuleSettingsForm'
+import { ModuleTraces } from './ModuleTracePage'
 import { VisibilityBadge } from './VisibilityControl'
 import { PageLink } from '../../components/PageLink'
 
@@ -545,6 +546,7 @@ export function InstalledModulePage() {
               <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.installed.tabs.settings')}</Tabs.Tab>
               {allActions(q.data).length > 0 && <Tabs.Tab value="actions" leftSection={<IconClick size={16} />}>{t('admin.installed.tabs.actions')}</Tabs.Tab>}
               <Tabs.Tab value="log" leftSection={<IconList size={16} />}>{t('admin.installed.tabs.log')}</Tabs.Tab>
+              <Tabs.Tab value="trace" leftSection={<IconRoute size={16} />}>{t('admin.trace.title')}</Tabs.Tab>
               {q.data.metrics && <Tabs.Tab value="metrics" leftSection={<IconChartLine size={16} />}>{t('admin.installed.tabs.metrics')}</Tabs.Tab>}
               <Tabs.Tab value="data" leftSection={<IconDatabase size={16} />}
                 rightSection={q.data.data.length + (q.data.kvKeys ?? 0) > 0 ? <CountBadge size="xs" variant="light" n={q.data.data.length + (q.data.kvKeys ?? 0)} /> : undefined}>
@@ -559,6 +561,10 @@ export function InstalledModulePage() {
             </Tabs.Panel>
             {allActions(q.data).length > 0 && <Tabs.Panel value="actions"><Actions view={q.data} /></Tabs.Panel>}
             <Tabs.Panel value="log"><Logs code={code} /></Tabs.Panel>
+            <Tabs.Panel value="trace">
+              <ModuleTraces module={code} failed={params.get('failed') === '1'}
+                onFailed={(on) => setParams({ tab: 'trace', ...(on && { failed: '1' }) }, { replace: true })} />
+            </Tabs.Panel>
             {q.data.metrics && <Tabs.Panel value="metrics"><Metrics code={code} /></Tabs.Panel>}
             <Tabs.Panel value="data"><Data view={q.data} /></Tabs.Panel>
             {hasHooks && sa.data && <Tabs.Panel value="webhooks"><Webhooks code={code} sa={sa.data} /></Tabs.Panel>}

@@ -1,6 +1,7 @@
 import { Accordion, Alert, Badge, Box, Button, Card, Group, Loader, Select, Stack, Switch, Text, ThemeIcon } from '@mantine/core'
 import { IconArrowRight, IconBolt, IconClock, IconDatabase, IconHandClick, IconMessage, IconRobot, IconRoute, IconSettings, IconWebhook, type Icon } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { pickText, useInstalledModules, useModuleTraces, type ModuleTrace, type ModuleTraceState, type ModuleTraceStep } from '../../api/installedModules'
@@ -119,30 +120,18 @@ function Chain({ trace, nameOf }: { trace: ModuleTrace; nameOf: (code: string) =
   )
 }
 
-/** The event trace: what started the modules, which passed an event to which, and where it failed. */
-export function ModuleTracePage() {
+/** The chains, newest first, with the ones that failed on demand. A module narrows them to those it took part in. */
+export function ModuleTraces({ module, failed, onFailed, picker }: { module: string; failed: boolean; onFailed(on: boolean): void; picker?: ReactNode }) {
   const { t, i18n } = useTranslation()
-  const [params, setParams] = useSearchParams()
-  const module = params.get('module') ?? ''
-  const failed = params.get('failed') === '1'
   const installed = useInstalledModules()
   const q = useModuleTraces(module, failed)
   const nameOf = (code: string) => pickText(installed.data?.items.find((m) => m.code === code)?.name, i18n.language) || code
-  const set = (key: string, value: string) => setParams((p) => {
-    if (value) p.set(key, value)
-    else p.delete(key)
-    return p
-  }, { replace: true })
   const chains = q.data?.pages.flatMap((p) => p.items) ?? []
   return (
-    <Stack maw={960}>
-      <BackLink to="/admin/modules">{t('admin.modules.title')}</BackLink>
-      <PageHeader icon={IconRoute} title={t('admin.trace.title')} description={t('admin.trace.description')} />
+    <Stack>
       <Group align="center" justify="space-between" gap="sm">
-        <Select aria-label={t('admin.trace.module')} w={{ base: '100%', xs: 260 }} value={module} allowDeselect={false}
-          data={[{ value: '', label: t('admin.trace.all') }, ...(installed.data?.items ?? []).map((m) => ({ value: m.code, label: nameOf(m.code) }))]}
-          onChange={(v) => set('module', v ?? '')} />
-        <Switch label={t('admin.trace.onlyFailed')} checked={failed} onChange={(e) => set('failed', e.currentTarget.checked ? '1' : '')} />
+        {picker}
+        <Switch label={t('admin.trace.onlyFailed')} checked={failed} onChange={(e) => onFailed(e.currentTarget.checked)} />
       </Group>
       {q.isPending ? (
         <Loader />
@@ -163,6 +152,30 @@ export function ModuleTracePage() {
           )}
         </>
       )}
+    </Stack>
+  )
+}
+
+/** The event trace: what started the modules, which passed an event to which, and where it failed. */
+export function ModuleTracePage() {
+  const { t, i18n } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const module = params.get('module') ?? ''
+  const installed = useInstalledModules()
+  const set = (key: string, value: string) => setParams((p) => {
+    if (value) p.set(key, value)
+    else p.delete(key)
+    return p
+  }, { replace: true })
+  return (
+    <Stack maw={960}>
+      <BackLink to="/admin/modules">{t('admin.modules.title')}</BackLink>
+      <PageHeader icon={IconRoute} title={t('admin.trace.title')} description={t('admin.trace.description')} />
+      <ModuleTraces module={module} failed={params.get('failed') === '1'} onFailed={(on) => set('failed', on ? '1' : '')} picker={
+        <Select aria-label={t('admin.trace.module')} w={{ base: '100%', xs: 260 }} value={module} allowDeselect={false}
+          data={[{ value: '', label: t('admin.trace.all') }, ...(installed.data?.items ?? []).map((m) => ({ value: m.code, label: pickText(m.name, i18n.language) || m.code }))]}
+          onChange={(v) => set('module', v ?? '')} />
+      } />
     </Stack>
   )
 }

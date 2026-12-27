@@ -59,6 +59,26 @@ describe('ModuleMapPage', () => {
   })
 })
 
+describe('the built-in parts on the map', () => {
+  it('are named, and stand as off when the module is turned off', async () => {
+    await i18n.changeLanguage('uk')
+    const links: ModuleMap['links'] = [
+      { kind: 'event', from: 'core:requests', to: 'gate', on: 'request.closed' },
+      { kind: 'event', from: 'core:people', to: 'gate', on: 'user.deactivated' },
+      { kind: 'call', from: 'gate', to: 'core:vehicles', on: 'vehicles.call', problem: 'off' },
+    ]
+    mockApi({ ...adminRoutes, 'GET /admin/module-map': { body: { ...map, rules: [], links } } })
+    renderApp('/admin/modules/map?module=gate')
+    const box = await screen.findByTestId('map-details')
+    expect(within(box).getByText(uk.modules.requests.name)).toBeInTheDocument()
+    expect(within(box).getByText(uk.admin.map.part.people)).toBeInTheDocument()
+    expect(within(screen.getByTestId('map-broken')).getByText('«Ворота» викликає vehicles.call модуля «Автомобілі», а він не працює.')).toBeInTheDocument()
+    const { nodes } = graphOf({ ...map, links }, i18n.t, 'uk')
+    expect(nodes.filter((n) => n.kind === 'core').map((n) => [n.label, n.running]))
+      .toEqual([[uk.modules.requests.name, true], [uk.admin.map.part.people, true], [uk.modules.vehicles.name, false]])
+  })
+})
+
 describe('the map layout', () => {
   it('leads arrows to the right and survives a circle', () => {
     const { nodes, arrows } = graphOf({ ...map, links: [...map.links, { kind: 'data', from: 'log', to: 'gate', on: 'log.last' }] }, i18n.t, 'uk')

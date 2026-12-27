@@ -136,7 +136,8 @@ machine as small as a Raspberry Pi.
   permissions an admin approved, and posts to the chats and people on the labels you choose. Devices
   send it data through its webhooks with a service account, it calls other systems' webhooks and
   devices on the building's own network that an admin lists, and residents' systems read its data
-  with their API tokens. See [Build a module with an AI agent](docs/guide/build-a-module.md) and the
+  with their API tokens. Modules can call one another, and the panel shows a map of their links and a trace of
+  every event. See [Build a module with an AI agent](docs/guide/build-a-module.md) and the
   [module playbook](docs/guide/module-playbook.md) with recipes of modules communities have built.
 - 🛟 **Encrypted backups.** Daily, to disk, S3 or a Telegram group, with a key that never leaves
   your computer.

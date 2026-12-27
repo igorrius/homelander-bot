@@ -6,6 +6,41 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.63: modules that work together, and a map of their links {#v1-63}
+
+*December 27, 2026*
+
+![The map of links: which module depends on which](/screenshots/en/admin-module-map-light.webp){.shot .light-only}
+![The map of links: which module depends on which](/screenshots/en/admin-module-map-dark.webp){.shot .dark-only}
+
+**What it is for.** When several [modules built by an AI agent](guide/build-a-module.md) work together, you now see how they
+are linked and what each event led to. One module can also ask another to do something and get an answer: the door
+module asks the camera module for a photo.
+
+**How to see the links:** open **Modules and integrations → Modules** and press **Map of links**. Choose a module to see
+what it depends on, who depends on it and what stops working if you turn it off. Built-in modules it works with, such
+as **Requests**, are there too. Broken links are listed at the top.
+
+**How to find out what happened:** press **Event trace** in the same place and open a row. It shows what started the
+chain, which modules got the event, what each did and where it failed. A module's own page has the same trace in its
+**Event trace** tab.
+
+![An event trace: one signal went through four modules](/screenshots/en/admin-module-trace-light.webp){.shot .light-only}
+![An event trace: one signal went through four modules](/screenshots/en/admin-module-trace-dark.webp){.shot .dark-only}
+
+**How to link modules:** ask your agent, for example "when the door opens, have the camera module take a photo". The
+proposal to install or update a module lists what it does for others and whom it calls.
+
+**Good to know:**
+
+- The modules you have work as before. The map shows only the links they declare, so it may be nearly empty at first.
+- The trace starts after the update and keeps 7 days.
+- The proposal warns you when a call may pass on data about people, or when no module answers it yet.
+- While a module is in shadow mode, its calls do nothing for real.
+- An AI agent reads the same map and trace through MCP (`module_map`, `module_trace`).
+
+More: [Event trace](guide/modules.md#trace) and [Map of links](guide/modules.md#map).
+
 ## 1.62: guest passes and roles that end by themselves {#v1-62}
 
 *December 27, 2026*

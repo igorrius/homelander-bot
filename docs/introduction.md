@@ -52,7 +52,9 @@ It answers three questions every house chat runs into sooner or later:
   requests, documents for signature) are built-in
   modules that an admin turns on in **Modules and integrations → Modules**. An AI agent can also
   [build a module](guide/build-a-module.md): JavaScript that runs in a sandbox with only the
-  permissions an admin approved. What a module does is in the audit log as `module:<code>`. The
+  permissions an admin approved. What a module does is in the audit log as `module:<code>`.
+  Modules can call one another; a [map of links](guide/modules.md#map) and an
+  [event trace](guide/modules.md#trace) show how they work together. The
   [module playbook](guide/module-playbook.md) collects recipes of modules communities have built.
 - **Open to other systems.** Devices send data to a module's webhooks with a service account
   (**Modules and integrations → Service accounts**), residents read open data with their own API tokens, and modules

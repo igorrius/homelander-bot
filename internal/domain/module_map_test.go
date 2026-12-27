@@ -50,7 +50,7 @@ func TestModuleMap(t *testing.T) {
 		"data core>journal house.address ",
 		"data weather>journal weather.now missing",
 		"event battery>gate battery.low ",
-		"event core>gate user.deactivated ",
+		"event core:people>gate user.deactivated ",
 		"event gate>journal gate.closed missing",
 		"event gate>journal gate.opened ",
 	}
@@ -63,5 +63,36 @@ func TestModuleMap(t *testing.T) {
 	got := get()
 	if !slices.Contains(got, "event battery>gate battery.low off") || !slices.Contains(got, "data battery>journal battery.level off") {
 		t.Errorf("with the battery module off: %q", got)
+	}
+}
+
+func TestModuleMapBuiltin(t *testing.T) {
+	t.Parallel()
+	_, rt := moduleEnv(t)
+	rt.Modules.Defs = append(rt.Modules.Defs, domain.ModuleDef{Code: domain.RequestsCode, DefaultEnabled: true}, domain.ModuleDef{Code: domain.VehiclesCode})
+	m := manifest("gate", []string{"bus:request.closed", "bus:vehicle.call"}, nil, nil)
+	m.Requests.Read, m.Vehicles = true, domain.ModuleVehicles{Read: true, Call: true}
+	m.Stock.Read = true
+	install(t, rt, m, `export function on_event() {}`)
+	got, err := rt.Map(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := []string{}
+	for _, l := range got.Links {
+		links = append(links, fmt.Sprintf("%s %s>%s %s %s", l.Kind, l.From, l.To, l.On, l.Problem))
+	}
+	slices.Sort(links)
+	// The Vehicles module is off, so what the gate takes from it does not work.
+	want := []string{
+		"call gate>core:requests requests.get ",
+		"call gate>core:stock stock.premises ",
+		"call gate>core:vehicles vehicles.call off",
+		"call gate>core:vehicles vehicles.lookup off",
+		"event core:requests>gate request.closed ",
+		"event core:vehicles>gate vehicle.call off",
+	}
+	if !slices.Equal(links, want) {
+		t.Errorf("got  %q\nwant %q", links, want)
 	}
 }
