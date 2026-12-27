@@ -442,7 +442,7 @@ func TestMCPFlag(t *testing.T) {
 	if got := e.get(other.ID); !got.IsMCP || got.MCPEnabled() {
 		t.Errorf("after admin revoked: IsMCP=%v enabled=%v", got.IsMCP, got.MCPEnabled())
 	}
-	if err := e.roles.Assign(ctx, other.ID, e.role(domain.RoleKeyAdmin).ID, actor(adm)); err != nil {
+	if err := e.roles.Assign(ctx, other.ID, e.role(domain.RoleKeyAdmin).ID, nil, actor(adm)); err != nil {
 		t.Fatal(err)
 	}
 	if !e.get(other.ID).MCPEnabled() {

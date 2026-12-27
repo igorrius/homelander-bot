@@ -91,7 +91,7 @@ func TestOwnerTaxID(t *testing.T) {
 	role, err := p.roles.Create(ctx, domain.RoleInput{Name: "Property", Permissions: []domain.Permission{domain.PermPropertyManage}}, p.a)
 	p.must(err)
 	clerk := p.mkUser("+380500000098")
-	p.must(p.roles.Assign(ctx, clerk.ID, role.ID, p.a))
+	p.must(p.roles.Assign(ctx, clerk.ID, role.ID, nil, p.a))
 	ca := actor(clerk)
 	if err := p.s.SetOwnerTaxID(ctx, o1.OwnerID, id1, ca); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("set without property.sensitive: %v", err)
@@ -162,7 +162,7 @@ func TestOwnerTaxIDExportAndImport(t *testing.T) {
 	role, err := to.roles.Create(ctx, domain.RoleInput{Name: "Property", Permissions: []domain.Permission{domain.PermPropertyManage}}, to.a)
 	to.must(err)
 	clerk := to.mkUser("+380500000097")
-	to.must(to.roles.Assign(ctx, clerk.ID, role.ID, to.a))
+	to.must(to.roles.Assign(ctx, clerk.ID, role.ID, nil, to.a))
 	if _, err := to.f.ImportValues(ctx, []byte(file), true, actor(clerk)); !field(err, "file", "sensitive_forbidden") {
 		t.Fatalf("clerk import: %v", err)
 	}

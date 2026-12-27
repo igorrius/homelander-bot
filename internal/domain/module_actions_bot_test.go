@@ -57,7 +57,7 @@ func TestModuleActionsBot(t *testing.T) {
 	}
 
 	// With access: the module (its state once it keeps one) and a button per action, two in a row, and Refresh.
-	e.must(e.roles.Assign(ctx, alice.ID, users.ID, a))
+	e.must(e.roles.Assign(ctx, alice.ID, users.ID, nil, a))
 	if !bot.InMenuFor(ctx, e.get(alice.ID)) {
 		t.Error("/services not in the menu of someone with access")
 	}

@@ -570,6 +570,10 @@
         "added": "Added"
       }
     },
+    "access": {
+      "ended": "⌛ Your role “{{.Role}}” has ended.",
+      "nothingLeft": "You have no other access here. If you live here, apply as a resident with /start. Otherwise your data will be erased in {{.Days}} days."
+    },
     "erase": {
       "requested": "🗑 {{.Name}} asks to have their data erased. Decide on the person's card: erase it or decline the request.",
       "button": "Open the card",
@@ -1265,6 +1269,7 @@
       "role_save": "change the role «{{.role}}» (permissions to add: {{.added}}, to remove: {{.removed}})",
       "role_delete": "delete the role «{{.role}}»",
       "role_assign": "give the role «{{.role}}» to {{.phone}}",
+      "role_assign_until": "give the role «{{.role}}» to {{.phone}} until {{.until}}",
       "person_merge": "merge the account with {{.from}} into the account with {{.into}}",
       "meeting_start": "start the voting \"{{.title}}\": its agenda and list of owners will not change any more; people the bot will invite: {{.tell}}",
       "meeting_cancel": "cancel the voting \"{{.title}}\"",

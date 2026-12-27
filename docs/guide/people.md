@@ -243,6 +243,9 @@ Residents apply for themselves. Staff, and residents you want to add yourself, a
    **They are shown once**: the system keeps only a hash of the code, so copy the link now or make a new invitation.
    Homelander cannot send it for you: a bot may not write to someone first. Send it any way you like.
 
+For someone who helps only for a while, fill in **Roles valid until**: the roles end by themselves at that
+time ([temporary roles](#temporary-roles)). Premises have no end.
+
 **What the person does.** Opens the link, which starts the bot, and shares their phone. The bot accepts only their
 own contact. What follows depends on who owns the number:
 
@@ -296,6 +299,7 @@ managed under **Residents → Roles** (for people with the right to manage roles
   ordinary permissions, never the panel's or [sensitive](#sensitive) ones. To let every resident use a module's
   function, such as opening the barrier, add that permission to it. Its name cannot change and it cannot be
   deleted; its **People with the role** tab shows how many residents there are instead of listing them.
+- **Temporary roles** end by themselves: see [below](#temporary-roles).
 - **New role** asks for a **Name**, a **Description** and ticks. The ticks are in folded sections, **People**,
   **Communication**, **Community work** and **System**, then one per module. Each section shows how many of its
   permissions the role has; open it to tick them, or tick the box before its name to give all its ordinary
@@ -327,6 +331,22 @@ managed under **Residents → Roles** (for people with the right to manage roles
 
 Menus and buttons show only what the person may use. The panel's side menu lists only the pages the person's roles
 open, and a section they cannot use says so when opened by its address.
+
+### Roles with an end date {#temporary-roles}
+
+Any role except Administrator can be given until a date and time, for a contractor or anyone who helps for a while.
+Set the date when you invite the person (**Roles valid until**) or on their card: **Add role** asks for it (**Valid until**), and the clock on a role's
+badge changes it later, longer, shorter or with no end. Leave the field empty for a role with no end.
+
+- **The end is exact.** From that minute the person's rights are gone and they are logged out. The bot tells them that the
+  role ended; administrators get no message. The audit log has `role.unassigned` with the reason `ended`, and
+  `role.until_changed` for each change of the date.
+- **An invitation adds, never shortens.** If the person already holds the role, the later of the two ends counts. The
+  link itself stops working when the access it gives would be over.
+- **What happens to their data.** Someone left with no role and no premise after a temporary role ends has their data
+  erased 30 days later; the card shows the date. It is not erased if they get a role or a premise in that time, or if
+  they are in the ownership register. The history stays without their name.
+- **If they live here**, they can apply as a resident through the bot (`/start`) on the same account.
 
 ### Sensitive permissions {#sensitive}
 

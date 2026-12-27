@@ -17,7 +17,7 @@ var _ domain.InvitationRepo = Invitations{}
 // invitationSelect reads an invitation with its roles (a JSON array of ids) and premises (a JSON array of
 // {"p": premise, "s": status}), both in id order.
 const invitationSelect = `SELECT i.id, i.code_hash, i.first_name, i.last_name, coalesce(i.phone, ''), i.created_by,
-	i.created_at, i.expires_at, i.status, i.closed_at, i.accepted_user_id,
+	i.created_at, i.expires_at, i.status, i.closed_at, i.accepted_user_id, i.access_until,
 	(SELECT json_group_array(ir.role_id ORDER BY ir.role_id) FROM invitation_roles ir WHERE ir.invitation_id = i.id),
 	(SELECT json_group_array(json_object('p', ip.premise_id, 's', ip.status_id) ORDER BY ip.premise_id)
 		FROM invitation_premises ip WHERE ip.invitation_id = i.id)
@@ -32,16 +32,17 @@ func scanInvitation(s scanner) (domain.Invitation, error) {
 	var (
 		inv                      domain.Invitation
 		created, expires, status string
-		closed                   sql.NullString
+		closed, until            sql.NullString
 		accepted                 sql.NullInt64
 		rolesJSON, premisesJSON  string
 		premises                 []invitationPremiseJSON
 	)
 	if err := s.Scan(&inv.ID, &inv.CodeHash, &inv.FirstName, &inv.LastName, &inv.Phone, &inv.CreatedBy, &created,
-		&expires, &status, &closed, &accepted, &rolesJSON, &premisesJSON); err != nil {
+		&expires, &status, &closed, &accepted, &until, &rolesJSON, &premisesJSON); err != nil {
 		return domain.Invitation{}, mapErr(err)
 	}
 	inv.CreatedAt, inv.ExpiresAt, inv.ClosedAt = parseTime(created), parseTime(expires), parseTimePtr(closed)
+	inv.AccessUntil = parseTimePtr(until)
 	inv.Status, inv.AcceptedUserID = domain.InvitationStatus(status), intPtr(accepted)
 	if err := json.Unmarshal([]byte(rolesJSON), &inv.RoleIDs); err != nil {
 		return domain.Invitation{}, err
@@ -80,9 +81,10 @@ func (r Invitations) Create(ctx context.Context, inv *domain.Invitation) error {
 			phone = inv.Phone
 		}
 		res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO invitations (code_hash, first_name, last_name, phone,
-			created_by, created_at, expires_at, status, closed_at, accepted_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			created_by, created_at, expires_at, status, closed_at, accepted_user_id, access_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			inv.CodeHash, inv.FirstName, inv.LastName, phone, inv.CreatedBy, fmtTime(inv.CreatedAt),
-			fmtTime(inv.ExpiresAt), string(inv.Status), fmtTimePtr(inv.ClosedAt), nullInt(inv.AcceptedUserID))
+			fmtTime(inv.ExpiresAt), string(inv.Status), fmtTimePtr(inv.ClosedAt), nullInt(inv.AcceptedUserID),
+			fmtTimePtr(inv.AccessUntil))
 		if err != nil {
 			return mapErr(err)
 		}

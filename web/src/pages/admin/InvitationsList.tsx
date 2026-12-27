@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Card, Group, Loader, Table } from '@mantine/core'
+import { Alert, Anchor, Badge, Card, Group, Loader, Table, Text } from '@mantine/core'
 import { IconMailForward } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
@@ -6,7 +6,7 @@ import { useActivateInvitation, useInvitations, useRevokeInvitation, type Invita
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { EmptyState } from '../../components/EmptyState'
 import { errorText } from '../../lib/errors'
-import { formatDate } from '../../lib/format'
+import { formatDate, formatDateTime } from '../../lib/format'
 import { adminRoleKey, roleName } from '../../lib/permissions'
 
 const statusColor: Record<InvitationStatus, string> = { open: 'blue', accepted: 'green', revoked: 'gray', expired: 'orange' }
@@ -58,6 +58,7 @@ export function InvitationsList() {
                         {inv.roles.map((r) => (
                           <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'}>{roleName(t, r)}</Badge>
                         ))}
+                        {inv.accessUntil && <Text size="xs" c="dimmed">{t('admin.invite.rolesUntil', { at: formatDateTime(inv.accessUntil, i18n.language) })}</Text>}
                         {inv.premises.length > 0 && <Badge variant="light" color="gray">{t('admin.invite.premises')}: {inv.premises.length}</Badge>}
                       </Group>
                     </Table.Td>

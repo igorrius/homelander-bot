@@ -23,6 +23,8 @@ import (
 //     §8.1 (every effective permission of each role is the inviter's; Administrator only by an Administrator);
 //   - at least one role or one premise; the lifetime is InvitationDefaultDays unless given, at most
 //     InvitationMaxDays;
+//   - the roles may be given until a time (AccessUntil, role_until.go), never Administrator; the invitation itself
+//     can't be accepted after it. Premises have no end;
 //   - the code is InvitationCodeBytes random bytes, shown once and stored only as HashSecret(secret, code); it is
 //     never audited.
 
@@ -66,6 +68,8 @@ type Invitation struct {
 	Status                     InvitationStatus
 	ClosedAt                   *time.Time
 	AcceptedUserID             *int64
+	// AccessUntil is when the roles it gives end by themselves; nil: never.
+	AccessUntil *time.Time
 }
 
 // InvitationRepo stores invitations and the claims of the messenger accounts that opened one.
@@ -97,6 +101,8 @@ type NewInvitation struct {
 	RoleIDs                    []int64
 	Premises                   []InvitationPremise
 	Days                       int
+	// AccessUntil ends the roles by itself; nil: never.
+	AccessUntil *time.Time
 }
 
 // InvitationService creates, lists, revokes and expires invitations, and lets the bot accept them (invitation_accept.go).
@@ -275,6 +281,15 @@ func (s *InvitationService) Create(ctx context.Context, in NewInvitation, a Acto
 		if len(in.RoleIDs) == 0 && len(in.Premises) == 0 {
 			v.add("access", "required")
 		}
+		switch {
+		case in.AccessUntil == nil:
+		case len(in.RoleIDs) == 0:
+			v.add("accessUntil", "invalid")
+		case slices.ContainsFunc(roles, func(r Role) bool { return r.Key == RoleKeyAdmin }):
+			v.add("accessUntil", "admin")
+		case !in.AccessUntil.After(s.Now()):
+			v.add("accessUntil", "past")
+		}
 		if err := s.checkPremises(ctx, v, in.Premises); err != nil {
 			return err
 		}
@@ -302,7 +317,11 @@ func (s *InvitationService) Create(ctx context.Context, in NewInvitation, a Acto
 		now := s.Now()
 		inv = Invitation{CodeHash: hash, FirstName: first, LastName: last, Phone: phone,
 			Premises: slices.Clone(in.Premises), CreatedBy: by.ID, CreatedAt: now,
-			ExpiresAt: now.Add(time.Duration(days) * 24 * time.Hour), Status: InvitationOpen}
+			ExpiresAt: now.Add(time.Duration(days) * 24 * time.Hour), Status: InvitationOpen,
+			AccessUntil: in.AccessUntil}
+		if in.AccessUntil != nil && in.AccessUntil.Before(inv.ExpiresAt) {
+			inv.ExpiresAt = *in.AccessUntil
+		}
 		keys := make([]string, 0, len(roles))
 		for _, r := range roles {
 			inv.RoleIDs = append(inv.RoleIDs, r.ID)
@@ -315,8 +334,11 @@ func (s *InvitationService) Create(ctx context.Context, in NewInvitation, a Acto
 		for _, p := range inv.Premises {
 			premises = append(premises, p.PremiseID)
 		}
-		return s.audit(ctx, a, ActInvitationCreated, inv.ID, map[string]any{"roles": keys, "premises": premises,
-			"days": days, "phone": phone != ""})
+		d := map[string]any{"roles": keys, "premises": premises, "days": days, "phone": phone != ""}
+		if inv.AccessUntil != nil {
+			d["until"] = untilDetail(inv.AccessUntil)
+		}
+		return s.audit(ctx, a, ActInvitationCreated, inv.ID, d)
 	})
 	if err != nil {
 		return Invitation{}, "", err

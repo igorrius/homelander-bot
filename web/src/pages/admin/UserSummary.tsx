@@ -1,13 +1,16 @@
-import { ActionIcon, Alert, Anchor, Avatar, Badge, Button, Card, CopyButton, Group, Paper, Select, Stack, Switch, Text, Title, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Avatar, Badge, Button, Card, CopyButton, Group, Modal, Paper, Select, Stack, Switch, Text, Title, Tooltip } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconBrandTelegram, IconCheck, IconCopy, IconPhone, IconX } from '@tabler/icons-react'
+import { IconBrandTelegram, IconCheck, IconClock, IconCopy, IconPhone, IconX } from '@tabler/icons-react'
 import { QRCodeSVG } from 'qrcode.react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePatchUser, useUserAction, type UserAction, type UserPatch } from '../../api/admin'
-import { useAssignRole, useRoles, useUnassignRole } from '../../api/roles'
+import { useAssignRole, useRoles, useUnassignRole, type RoleGrant } from '../../api/roles'
 import { useMe, useSite } from '../../api/public'
-import type { UserCard } from '../../api/types'
+import type { RoleRef, UserCard } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
+import { DateTimeInput } from '../../components/DateTimeInput'
+import { fromDateTimeLocal, toDateTimeLocal } from '../../lib/datetimeLocal'
 import { errorText } from '../../lib/errors'
 import { formatDate, formatDateTime, fullName } from '../../lib/format'
 import { adminRoleKey, can, canAll, coversRoles, holdsRole, roleName, useCan } from '../../lib/permissions'
@@ -123,6 +126,30 @@ export function UserSummary({ card }: { card: UserCard }) {
   )
 }
 
+/** Gives the person a role, for good or until a time, or changes when a role they hold ends. */
+function RoleUntilModal({ role, held, name, onSave, onClose }: { role: RoleRef; held: boolean; name: string; onSave(g: RoleGrant): void; onClose(): void }) {
+  const { t } = useTranslation()
+  const [until, setUntil] = useState(toDateTimeLocal(role.until))
+  const [bad, setBad] = useState(false)
+  return (
+    <Modal opened onClose={onClose} centered title={t(held ? 'admin.user.untilTitle' : 'admin.user.giveRole', { role: roleName(t, role), name })}>
+      <Stack>
+        <DateTimeInput label={t('admin.user.until')} description={t('admin.user.untilHint')} value={until}
+          onChange={(v, isBad) => { setUntil(v); setBad(isBad) }} />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button disabled={bad} onClick={() => {
+            onSave({ roleId: role.id, until: fromDateTimeLocal(until) ?? undefined })
+            onClose()
+          }}>
+            {t(held ? 'common.save' : 'admin.user.give')}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  )
+}
+
 /** The bottom of the user card's left column: roles, dates and the main actions. */
 export function UserControls({ card }: { card: UserCard }) {
   const { t, i18n } = useTranslation()
@@ -169,9 +196,18 @@ export function UserControls({ card }: { card: UserCard }) {
   const offered = mayChangeRoles && user.status !== 'disabled' && !user.erasedAt
     ? (roles.data ?? []).filter((r) => !r.automatic && !holdsRole(user, r.key) && coversRoles(me, { roles: [r] }, roles.data) && !(r.key === adminRoleKey && noMessenger))
     : []
-  const give = (roleId: number) => {
+  // The role whose end is being chosen: one to give, or one the person holds.
+  const [ending, setEnding] = useState<RoleRef | null>(null)
+  const give = (grant: RoleGrant) => {
     reset()
-    assign.mutate(roleId, { onSuccess: saved })
+    assign.mutate(grant, { onSuccess: saved })
+  }
+  // Administrator never ends by itself, so there is nothing to ask.
+  const pick = (id: number) => {
+    const role = offered.find((r) => r.id === id)
+    if (!role) return
+    if (role.key === adminRoleKey) give({ roleId: id })
+    else setEnding({ id, key: role.key, name: role.name })
   }
   const take = (roleId: number) => {
     reset()
@@ -188,20 +224,29 @@ export function UserControls({ card }: { card: UserCard }) {
             {user.resident && <Badge variant="light">{t('admin.user.resident')}</Badge>}
             {user.roles.map((r) => (
               <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'} pr={mayTake(r.key) ? 3 : undefined}
-                rightSection={mayTake(r.key) && (
+                rightSection={mayTake(r.key) && (<>
+                  {r.key !== adminRoleKey && user.status !== 'disabled' && (
+                    <Button size="compact-xs" variant="transparent" color="gray" px={2} disabled={busy} onClick={() => setEnding(r)}
+                      aria-label={t('admin.user.untilOf', { role: roleName(t, r) })} title={t('admin.user.untilOf', { role: roleName(t, r) })}>
+                      <IconClock size={12} />
+                    </Button>
+                  )}
                   <ConfirmButton size="compact-xs" variant="transparent" color="gray" px={2} disabled={busy}
                     aria-label={t('admin.user.removeRole', { role: roleName(t, r) })} title={t('admin.user.removeRole', { role: roleName(t, r) })}
                     message={t('admin.user.removeRoleConfirm', { role: roleName(t, r), name: fullName(user) })} onConfirm={() => take(r.id)}>
                     <IconX size={12} />
                   </ConfirmButton>
-                )}>
-                {roleName(t, r)}
+                </>)}>
+                {roleName(t, r)}{r.until && ` · ${t('admin.user.untilAt', { at: formatDateTime(r.until, i18n.language) })}`}
               </Badge>
             ))}
           </Group>
           {offered.length > 0 && (
             <Select label={t('admin.user.addRole')} placeholder={t('admin.user.addRoleHint')} size="xs" value={null} disabled={busy}
-              data={offered.map((r) => ({ value: String(r.id), label: roleName(t, r) }))} onChange={(v) => v && give(Number(v))} />
+              data={offered.map((r) => ({ value: String(r.id), label: roleName(t, r) }))} onChange={(v) => v && pick(Number(v))} />
+          )}
+          {ending && (
+            <RoleUntilModal role={ending} held={holdsRole(user, ending.key)} name={fullName(user)} onSave={give} onClose={() => setEnding(null)} />
           )}
           {mayChangeRoles && canAll(me) && noMessenger && !administrator && (
             <Text size="xs" c="dimmed">{t('admin.user.adminNeedsMessenger')}</Text>
@@ -222,6 +267,11 @@ export function UserControls({ card }: { card: UserCard }) {
           <Text size="xs" c="dimmed" data-testid="moved-out">
             {t(user.status === 'pending_approval' ? 'admin.user.leave.returning' : 'admin.user.leave.movedOutAt',
               { at: formatDate(user.movedOutAt, i18n.language) })}
+          </Text>
+        )}
+        {user.accessEndedAt && (
+          <Text size="xs" c="dimmed" data-testid="access-ended">
+            {t('admin.user.accessEnded', { at: formatDate(user.accessEndedAt, i18n.language), due: formatDate(user.eraseDueAt, i18n.language) })}
           </Text>
         )}
         {user.rejectedAt && !user.erasedAt && (user.status === 'rejected' || user.status === 'pending_approval') && (

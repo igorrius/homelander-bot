@@ -97,7 +97,7 @@ func TestMeetingCountersignOwnSheet(t *testing.T) {
 		return fmt.Sprintf("%s/countersign/%v", v.at, x["left"].([]any)[0].(map[string]any)["ballotId"])
 	}
 	role := v.withRole("board", domain.PermMeetingsManage, domain.PermMeetingsVotes)
-	if err := v.r.Roles.Assign(ctx, v.owner.ID, role.ID, nil); err != nil {
+	if err := v.r.Roles.Assign(ctx, v.owner.ID, role.ID, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	at := sheet(v.tok)

@@ -506,7 +506,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	// One role service for the panel, role proposals and the MCP role tools; Secret keys role.assign targets (D3).
 	roles := &domain.RoleService{R: repos, Now: now, Alerts: alerts, DefaultLocale: siteLocale, Region: cfg.DefaultPhoneRegion,
-		Secret: cfg.AppSecret}
+		Secret: cfg.AppSecret, Notifier: notifier, I18n: tr}
 	permissionTexts, err := domain.LoadPermissionTexts(web.Locales(), "en")
 	if err != nil {
 		return err
@@ -596,6 +596,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go meetings.RunTimer(ctx, log)
 	go leaveDue(ctx, chats, log)
 	go eraseRejectedDue(ctx, users, log)
+	go endRolesDue(ctx, roles, log)
 	if cfg.BackupDisabled {
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")
 	}
@@ -695,7 +696,30 @@ func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserSe
 // eraseRejectedEvery is how often the data of long-rejected applicants is looked for (#407).
 const eraseRejectedEvery = time.Hour
 
-// eraseRejectedDue erases the data of applicants still rejected after the time the application settings keep it.
+// endRolesEvery is how often the roles whose time is over are taken out (#412). Nobody holds one past its end
+// whatever this is: it only sets when the person hears of it.
+const endRolesEvery = time.Minute
+
+// endRolesDue takes out the roles whose time is over and tells the people.
+func endRolesDue(ctx context.Context, roles *domain.RoleService, log *slog.Logger) {
+	t := time.NewTicker(endRolesEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if n, err := roles.EndDue(ctx); err != nil {
+				log.Warn("ending temporary roles failed", "err", err)
+			} else if n > 0 {
+				log.Info("temporary roles ended", "count", n)
+			}
+		}
+	}
+}
+
+// eraseRejectedDue erases the data of applicants still rejected after the time the application settings keep it, and
+// of people whose temporary access ended long enough ago (#412).
 func eraseRejectedDue(ctx context.Context, users *domain.UserService, log *slog.Logger) {
 	t := time.NewTicker(eraseRejectedEvery)
 	defer t.Stop()
@@ -708,6 +732,11 @@ func eraseRejectedDue(ctx context.Context, users *domain.UserService, log *slog.
 				log.Warn("erasing rejected applicants failed", "err", err)
 			} else if n > 0 {
 				log.Info("erased rejected applicants", "count", n)
+			}
+			if n, err := users.EraseAccessEnded(ctx); err != nil {
+				log.Warn("erasing people whose temporary access ended failed", "err", err)
+			} else if n > 0 {
+				log.Info("erased people whose temporary access ended", "count", n)
 			}
 		}
 	}

@@ -417,6 +417,10 @@ func (s *RoleService) Delete(ctx context.Context, id int64, a Actor) error {
 				return ErrForbidden
 			}
 		}
+		// A role that has just ended is still stored for a moment: it goes first, or it would hold the role back.
+		if _, err := s.EndDue(ctx); err != nil {
+			return err
+		}
 		holders, _, err := s.R.Users.List(ctx, UserFilter{RoleKey: r.Key})
 		if err != nil {
 			return err

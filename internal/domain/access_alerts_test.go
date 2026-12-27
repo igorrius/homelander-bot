@@ -30,7 +30,7 @@ func TestAccessAlerts(t *testing.T) {
 	res := e.mkUser("+380500000214", func(u *domain.User) { u.FirstName, u.LastName = "New", "Person" })
 
 	// Another role is quiet: an audit entry only.
-	if err := e.roles.Assign(ctx, res.ID, manager.ID, actor(boss)); err != nil {
+	if err := e.roles.Assign(ctx, res.ID, manager.ID, nil, actor(boss)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.users.Update(ctx, res.ID, domain.UserPatch{LastName: ptr("Person")}, actor(boss)); err != nil {
@@ -39,7 +39,7 @@ func TestAccessAlerts(t *testing.T) {
 	if texts := e.outboxTexts(); len(texts) != 0 {
 		t.Fatalf("a role or a plain edit alerted: %q", texts)
 	}
-	if err := e.roles.Assign(ctx, res.ID, adminRole.ID, actor(boss)); err != nil {
+	if err := e.roles.Assign(ctx, res.ID, adminRole.ID, nil, actor(boss)); err != nil {
 		t.Fatal(err)
 	}
 	texts := e.outboxTexts()

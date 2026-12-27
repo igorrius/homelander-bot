@@ -39,6 +39,8 @@ export interface RoleRef {
   /** "admin" for the Administrator, the one system role. */
   key: string
   name: string
+  /** When the person stops holding the role by itself; absent: never. */
+  until?: string
 }
 
 /** A role of the community (GET /admin/roles). */
@@ -148,6 +150,9 @@ export interface AdminUser extends User {
   erasedAt?: string
   /** When an admin marked the person as moved out; on a pending application it means they are coming back. */
   movedOutAt?: string
+  /** The person's last temporary role ended and left them with nothing; their data is erased at eraseDueAt. */
+  accessEndedAt?: string
+  eraseDueAt?: string
   /** This duplicate account was merged into that one (#497): closed for good, kept for the history. */
   mergedInto?: number
   mergedAt?: string

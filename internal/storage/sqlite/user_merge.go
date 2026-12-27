@@ -60,7 +60,15 @@ func (r Users) MergeRecords(ctx context.Context, from, into int64) (domain.Merge
 		func() error {
 			return moveUnique(&m.Residencies, &m.ResidenciesKept, `residencies`, `user_id`, ``, true)
 		},
-		func() error { return moveUnique(&m.Roles, &m.RolesKept, `user_roles`, `user_id`, ``, true) },
+		// A role both hold is held until the later of the two ends (no end is the latest).
+		func() error {
+			if err := exec(nil, `UPDATE user_roles AS p SET expires_at = d.expires_at FROM user_roles d
+				WHERE p.user_id = ? AND d.user_id = ? AND d.role_id = p.role_id AND p.expires_at IS NOT NULL
+					AND (d.expires_at IS NULL OR d.expires_at > p.expires_at)`, into, from); err != nil {
+				return err
+			}
+			return moveUnique(&m.Roles, &m.RolesKept, `user_roles`, `user_id`, ``, true)
+		},
 		func() error {
 			return moveUnique(&m.Labels, nil, `label_bindings`, `target_id`, `target_type = 'user'`, true)
 		},

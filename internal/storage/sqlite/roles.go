@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"time"
 
 	msqlite "modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
@@ -134,11 +135,45 @@ func (r Roles) Delete(ctx context.Context, id int64) error {
 	return mapErr(err)
 }
 
-// Assign gives the role to the user, granted by `by` (nil: the system); a role already held stays as it was.
-func (r Roles) Assign(ctx context.Context, userID, roleID int64, by *int64) error {
-	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO user_roles (user_id, role_id, granted_by, granted_at)
-		VALUES (?, ?, ?, ?) ON CONFLICT (user_id, role_id) DO NOTHING`, userID, roleID, nullInt(by), fmtTime(now()))
+// Assign gives the role to the user until `until` (nil: with no end), granted by `by` (nil: the system); a role
+// already held stays as it was, one that has ended is given anew.
+func (r Roles) Assign(ctx context.Context, userID, roleID int64, by *int64, until *time.Time) error {
+	t := fmtTime(now())
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO user_roles (user_id, role_id, granted_by, granted_at, expires_at)
+		VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id, role_id) DO UPDATE SET granted_by = excluded.granted_by,
+			granted_at = excluded.granted_at, expires_at = excluded.expires_at
+		WHERE user_roles.expires_at <= ?`, userID, roleID, nullInt(by), t, fmtTimePtr(until), t)
 	return mapErr(err)
+}
+
+// SetUntil changes when the role the user holds ends (nil: never); one they don't hold changes nothing.
+func (r Roles) SetUntil(ctx context.Context, userID, roleID int64, until *time.Time) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE user_roles SET expires_at = ? WHERE user_id = ? AND role_id = ?`,
+		fmtTimePtr(until), userID, roleID)
+	return mapErr(err)
+}
+
+// Ended returns the roles whose time ended at or before at and that are still stored, oldest end first.
+func (r Roles) Ended(ctx context.Context, at time.Time) ([]domain.RoleGrant, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT user_id, role_id, expires_at FROM user_roles
+		WHERE expires_at <= ? ORDER BY expires_at, user_id, role_id`, fmtTime(at))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.RoleGrant
+	for rows.Next() {
+		var (
+			g     domain.RoleGrant
+			until string
+		)
+		if err := rows.Scan(&g.UserID, &g.RoleID, &until); err != nil {
+			return nil, err
+		}
+		g.Until = parseTime(until)
+		out = append(out, g)
+	}
+	return out, rows.Err()
 }
 
 // Unassign takes the role from the user; one they don't hold changes nothing.
@@ -153,7 +188,7 @@ func (r Roles) CountHolders(ctx context.Context, roleID int64, activeOnly bool) 
 	var n int
 	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT CASE WHEN r.key = ?
 			THEN (SELECT count(*) FROM users u WHERE `+isResident+`)
-			ELSE (SELECT count(*) FROM user_roles ur JOIN users u ON u.id = ur.user_id
+			ELSE (SELECT count(*) FROM active_user_roles ur JOIN users u ON u.id = ur.user_id
 				WHERE ur.role_id = r.id AND (? = 0 OR u.status = 'active')) END
 		FROM roles r WHERE r.id = ?`, domain.RoleKeyResident, boolInt(activeOnly), roleID).Scan(&n)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -174,7 +209,7 @@ func (r Roles) assignRefs(ctx context.Context, userID int64, refs []domain.RoleR
 		} else if err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT id FROM roles WHERE id = ?`, id).Scan(&id); err != nil {
 			return mapErr(err)
 		}
-		if err := r.Assign(ctx, userID, id, nil); err != nil {
+		if err := r.Assign(ctx, userID, id, nil, ref.Until); err != nil {
 			return err
 		}
 	}
@@ -184,9 +219,9 @@ func (r Roles) assignRefs(ctx context.Context, userID int64, refs []domain.RoleR
 // userAccess is what a user's row loads besides its columns: their roles, each with its permissions, as a JSON
 // array, whether they have a residency, and the Residents role's permissions (a JSON array). It reads the users row
 // aliased u, in the same statement: one query per user, never one per role.
-const userAccess = `(SELECT json_group_array(json_object('id', ro.id, 'key', ro.key, 'name', ro.name, 'system', ro.system,
+const userAccess = `(SELECT json_group_array(json_object('id', ro.id, 'key', ro.key, 'name', ro.name, 'system', ro.system, 'until', ur.expires_at,
 		'perms', json((SELECT json_group_array(rp.permission) FROM role_permissions rp WHERE rp.role_id = ro.id))) ORDER BY ro.id)
-		FROM user_roles ur JOIN roles ro ON ro.id = ur.role_id WHERE ur.user_id = u.id),
+		FROM active_user_roles ur JOIN roles ro ON ro.id = ur.role_id WHERE ur.user_id = u.id),
 	EXISTS (SELECT 1 FROM residencies rs WHERE rs.user_id = u.id),
 	(SELECT json_group_array(rp.permission) FROM role_permissions rp JOIN roles ro ON ro.id = rp.role_id
 		WHERE ro.key = '` + domain.RoleKeyResident + `')`
@@ -208,6 +243,7 @@ func (a *accessRow) fill(u *domain.User) error {
 		Key    string              `json:"key"`
 		Name   string              `json:"name"`
 		System int                 `json:"system"`
+		Until  *string             `json:"until"`
 		Perms  []domain.Permission `json:"perms"`
 	}
 	if err := json.Unmarshal([]byte(a.roles), &roles); err != nil {
@@ -216,7 +252,12 @@ func (a *accessRow) fill(u *domain.User) error {
 	u.Roles = nil
 	var granted []domain.Permission
 	for _, r := range roles {
-		u.Roles = append(u.Roles, domain.RoleRef{ID: r.ID, Key: r.Key, Name: r.Name, System: r.System == 1})
+		ref := domain.RoleRef{ID: r.ID, Key: r.Key, Name: r.Name, System: r.System == 1}
+		if r.Until != nil {
+			t := parseTime(*r.Until)
+			ref.Until = &t
+		}
+		u.Roles = append(u.Roles, ref)
 		granted = append(granted, r.Perms...)
 	}
 	u.Perms = domain.EffectivePerms(granted)

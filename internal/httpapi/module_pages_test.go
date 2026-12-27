@@ -47,7 +47,7 @@ func TestModulePagesAPI(t *testing.T) {
 	if r := e.do("GET", "/api/v1/me/pages/board/journal?surface=cabinet", nil, tok, ""); r.Code != 403 || !strings.Contains(r.Body.String(), "page_forbidden") {
 		t.Fatalf("forbidden = %d %s", r.Code, r.Body)
 	}
-	if err := e.r.Roles.Assign(ctx, alice.ID, readers.ID, nil); err != nil {
+	if err := e.r.Roles.Assign(ctx, alice.ID, readers.ID, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if r := e.do("GET", "/api/v1/me/pages", nil, tok, ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"name":"journal"`) {
@@ -133,7 +133,7 @@ func TestModulePageBadgeAndVersion(t *testing.T) {
 	}
 	staff := e.mkUser("+380500000092")
 	readers := e.withRole("readers", domain.ModulePermission("board", "read"))
-	if err := e.r.Roles.Assign(ctx, staff.ID, readers.ID, nil); err != nil {
+	if err := e.r.Roles.Assign(ctx, staff.ID, readers.ID, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	tok := e.login(staff)

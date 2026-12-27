@@ -161,7 +161,7 @@ func TestMenuQueuedOnRightsChange(t *testing.T) {
 
 	ann := e.mkUser("+380500000311")
 	e.link(ann, "311")
-	e.must(e.roles.Assign(ctx, ann.ID, helper.ID, by))
+	e.must(e.roles.Assign(ctx, ann.ID, helper.ID, nil, by))
 	expect("assign", ann, "311")
 	e.must(e.roles.Unassign(ctx, ann.ID, helper.ID, by))
 	expect("unassign", ann, "311")
@@ -198,13 +198,13 @@ func TestMenuQueuedOnRightsChange(t *testing.T) {
 
 	// Someone without a messenger has no menu to refresh.
 	fay := e.mkUser("+380500000316")
-	e.must(e.roles.Assign(ctx, fay.ID, helper.ID, by))
+	e.must(e.roles.Assign(ctx, fay.ID, helper.ID, nil, by))
 	if got := e.queued(); len(got) != 0 {
 		t.Errorf("queued without a channel: %v", got)
 	}
 
 	// Permissions of a role change: every holder's menu.
-	e.must(e.roles.Assign(ctx, eve.ID, helper.ID, by))
+	e.must(e.roles.Assign(ctx, eve.ID, helper.ID, nil, by))
 	e.clearQueue()
 	_, err = e.roles.Update(ctx, helper.ID, domain.RoleInput{Name: "Helper", Permissions: []domain.Permission{domain.PermAuditView}}, by)
 	e.must(err)
