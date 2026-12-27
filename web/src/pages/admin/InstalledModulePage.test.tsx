@@ -53,6 +53,25 @@ describe('InstalledModulePage', () => {
     expect(within(card).getByRole('link', { name: uk.admin.modules.open })).toHaveAttribute('href', '/admin/modules/installed/power')
   })
 
+  it('shows the event trace of this module in a tab', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/installed-modules': { body: { items: [installed()] } },
+      'GET /admin/installed-modules/power': { body: view() },
+      'GET /admin/service-accounts': { body: { accounts: [], hooks: [], topics: [] } },
+      'GET /admin/module-traces': { body: { items: [], more: false } },
+    })
+    const { user } = renderApp('/admin/modules/installed/power')
+    await user.click(await screen.findByRole('tab', { name: uk.admin.trace.title }))
+    expect(await screen.findByText(uk.admin.trace.empty)).toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/module-traces')[0].query.get('module')).toBe('power')
+    // One module's page has nothing to choose a module from.
+    expect(screen.queryByRole('combobox', { name: uk.admin.trace.module })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('switch', { name: uk.admin.trace.onlyFailed }))
+    expect(await screen.findByText(uk.admin.trace.noFailed)).toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/module-traces').at(-1)?.query.get('failed')).toBe('1')
+  })
+
   it('shows the webhooks of the module and the service accounts that may call them', async () => {
     mockApi({
       ...adminRoutes,

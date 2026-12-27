@@ -211,6 +211,7 @@ async function linkedModules(page, lang) {
     { kind: 'event', from: 'battery', to: 'rule:1', on: 'battery.low' },
     { kind: 'call', from: 'door', to: 'camera', on: 'photo' },
     { kind: 'event', from: 'door', to: 'journal', on: 'door.opened' },
+    { kind: 'call', from: 'door', to: 'core:requests', on: 'requests.create' },
     { kind: 'event', from: 'door', to: 'journal', on: 'door.closed', problem: 'missing' },
   ]
   const at = new Date(Date.now() - 5 * 6e4).toISOString()

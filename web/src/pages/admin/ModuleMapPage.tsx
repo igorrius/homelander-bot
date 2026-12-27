@@ -105,7 +105,7 @@ function Broken({ map }: { map: ModuleMap }) {
       <List size="sm" spacing={4}>
         {broken.map((l) => (
           <List.Item key={key(l)}>
-            {t(`admin.map.problem.${l.kind}_${l.problem!}`, { who: name(ends(l).by), from: name(ends(l).needed), on: l.kind === 'call' ? `${l.to}.${l.on}` : l.on })}
+            {t(`admin.map.problem.${l.kind}_${l.problem!}`, { who: name(ends(l).by), from: name(ends(l).needed), on: l.kind === 'call' && !l.to.startsWith('core:') ? `${l.to}.${l.on}` : l.on })}
           </List.Item>
         ))}
       </List>

@@ -2738,6 +2738,13 @@
       "open": "Open the module",
       "core": "The system",
       "coreSub": "Homelander's events and data",
+      "partSub": "built into the system",
+      "part": {
+        "people": "Users",
+        "questionnaires": "Advanced polls",
+        "fields": "Custom fields",
+        "stock": "Housing stock"
+      },
       "rule": "automatic request",
       "outsideNode": "outside system",
       "more": "{{list}} and {{n}} more",

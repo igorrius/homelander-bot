@@ -18,10 +18,12 @@ are linked and what each event led to. One module can also ask another to do som
 module asks the camera module for a photo.
 
 **How to see the links:** open **Modules and integrations → Modules** and press **Map of links**. Choose a module to see
-what it depends on, who depends on it and what stops working if you turn it off. Broken links are listed at the top.
+what it depends on, who depends on it and what stops working if you turn it off. Built-in modules it works with, such
+as **Requests**, are there too. Broken links are listed at the top.
 
 **How to find out what happened:** press **Event trace** in the same place and open a row. It shows what started the
-chain, which modules got the event, what each did and where it failed.
+chain, which modules got the event, what each did and where it failed. A module's own page has the same trace in its
+**Event trace** tab.
 
 ![An event trace: one signal went through four modules](/screenshots/en/admin-module-trace-light.webp){.shot .light-only}
 ![An event trace: one signal went through four modules](/screenshots/en/admin-module-trace-dark.webp){.shot .dark-only}
