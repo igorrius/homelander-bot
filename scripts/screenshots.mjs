@@ -193,6 +193,43 @@ async function guestPasses(page, lang) {
   await page.waitForTimeout(400)
 }
 
+/**
+ * Shows four modules that work together on the map of links and in the event trace. The demo has one module, still
+ * a proposal, so the pages' answers are made up here.
+ */
+async function linkedModules(page, lang) {
+  const uk = lang === 'uk'
+  const mod = (code, ukName, enName, over) => ({ code, name: { uk: ukName, en: enName }, version: '1.0.0', state: 'on', http: [], webhooks: [], ...over })
+  const modules = [
+    mod('battery', 'Батарея', 'Battery', { version: '1.2.0', webhooks: [uk ? 'контролер' : 'controller'] }),
+    mod('door', 'Вхідні двері', 'Front door'),
+    mod('camera', 'Камера', 'Camera', { http: ['192.168.1.30'] }),
+    mod('journal', 'Журнал відкриттів', 'Opening log', { version: '1.0.1' }),
+  ]
+  const links = [
+    { kind: 'event', from: 'battery', to: 'door', on: 'battery.low' },
+    { kind: 'event', from: 'battery', to: 'rule:1', on: 'battery.low' },
+    { kind: 'call', from: 'door', to: 'camera', on: 'photo' },
+    { kind: 'event', from: 'door', to: 'journal', on: 'door.opened' },
+    { kind: 'event', from: 'door', to: 'journal', on: 'door.closed', problem: 'missing' },
+  ]
+  const at = new Date(Date.now() - 5 * 6e4).toISOString()
+  const step = (id, parent, module, event, durationMs, did, over) => ({ step: id, parent, module, event, at, durationMs, attempts: 1, state: 'ok', error: '', did, ...over })
+  const did = (call, on) => ({ call, on, times: 1 })
+  const chain = { id: 1, trace: 'a', at, state: 'ok', steps: [
+    step('1', '', 'battery', `webhook:${modules[0].webhooks[0]}`, 12, [did('data.set', 'battery.level'), did('bus.publish', 'battery.low')]),
+    step('2', '1', 'door', 'bus:battery.low', 640, [did('modules.call', 'camera.photo'), did('bus.publish', 'door.opened')]),
+    step('3', '2', 'camera', 'method:photo', 510, [did('http.fetch', '192.168.1.30')]),
+    step('4', '2', 'journal', 'bus:door.opened', 9, [did('table.upsert', 'journal.openings')]),
+  ] }
+  const answer = (json) => (route) => route.fulfill({ json })
+  await page.route('**/api/v1/admin/module-map', answer({ modules, rules: [{ id: 'rule:1', name: uk ? 'Низький заряд' : 'Low battery' }], links }))
+  await page.route('**/api/v1/admin/module-traces?*', answer({ items: [chain], more: false }))
+  await page.route('**/api/v1/admin/installed-modules', answer({ items: modules.map((m) => ({ ...m, description: {}, enabled: true, shadow: false, shadowLabels: [], failures: 0, pausedAt: null })), removed: [] }))
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForTimeout(800)
+}
+
 /** Answers the demo resident's voting sheet, once per demo, and stops at its signing. */
 async function answerSheet(page) {
   const sign = page.getByTestId('my-sign-way')
@@ -295,6 +332,14 @@ const allShots = [
   // permission, and the demo agent's proposal to install its weather module.
   { name: 'agent-consent', path: (demo) => demo.agentConsent, who: 'admin', size: phone, full: true },
   { name: 'admin-module-proposal', path: (demo) => `/admin/proposals/${demo.moduleProposal}`, who: 'admin', size: desktop, full: true },
+  // Modules that work together: the map of links and the event trace with one chain unfolded.
+  { name: 'admin-module-map', path: '/admin/modules/map?module=door', who: 'admin', size: { width: 1440, height: 900 }, act: linkedModules },
+  { name: 'admin-module-trace', path: '/admin/modules/trace', who: 'admin', size: { width: 1280, height: 900 },
+    act: async (page, lang) => {
+      await linkedModules(page, lang)
+      await page.getByTestId('trace').first().getByRole('button').click()
+      await page.waitForTimeout(500)
+    } },
   { name: 'admin-stock', path: stockHouse, who: 'admin', size: desktop },
   { name: 'admin-stock-popover', path: stockHouse, who: 'admin', size: desktop, act: clickCell(40) },
   { name: 'admin-stock-phone', path: stockHouse, who: 'admin', size: narrow, act: clickCell(40) },
