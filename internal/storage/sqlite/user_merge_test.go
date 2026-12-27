@@ -15,7 +15,7 @@ func TestMergeCoversUserColumns(t *testing.T) {
 		"residencies.user_id", "user_roles.user_id", "property_owners.user_id", "powers_of_attorney.rep_user_id",
 		"vehicles.user_id", "requests.author_user_id", "requests.on_behalf_user_id", "request_followers.user_id",
 		"request_assignees.user_id", "project_team.user_id", "sign_identities.user_id", "person_notes.user_id",
-		"channels.user_id",
+		"channels.user_id", "guest_passes.issued_by", "guest_passes.accepted_user_id",
 		// Moved in open polls and questionnaires through their units (u<id>); the actor columns stay.
 		"poll_ballots.cast_by", "questionnaire_responses.by_user",
 	}

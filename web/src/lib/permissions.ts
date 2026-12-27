@@ -99,6 +99,7 @@ export const pagePermission: Record<string, Permission | readonly Permission[]> 
   '/admin/applications': 'applications.review',
   '/admin/resident-list': 'applications.review',
   '/admin/users': 'people.view',
+  '/admin/guests': ['people.manage', 'roles.manage'],
   '/admin/roles': 'roles.manage',
   '/admin/houses': 'staff',
   '/admin/stock': 'staff',

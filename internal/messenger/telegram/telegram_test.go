@@ -285,7 +285,7 @@ type fakeActivator struct {
 	cabinetErr   error
 }
 
-func (f *fakeActivator) ActivateChannel(_ context.Context, typ, ext, chat, username, phone string) (domain.Activation, error) {
+func (f *fakeActivator) ActivateChannel(_ context.Context, typ, ext, chat, username, _, phone string) (domain.Activation, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, activation{typ, ext, chat, username, phone})

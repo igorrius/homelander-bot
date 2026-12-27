@@ -86,6 +86,13 @@ func (r Users) MergeRecords(ctx context.Context, from, into int64) (domain.Merge
 		func() error { return moveUnique(&m.RequestFollows, nil, `request_followers`, `user_id`, ``, true) },
 		func() error { return moveUnique(&m.RequestAssigned, nil, `request_assignees`, `user_id`, ``, true) },
 		func() error { return moveUnique(&m.ProjectTeam, nil, `project_team`, `user_id`, ``, true) },
+		// Guest passes that still live, issued or accepted; ended ones are history.
+		func() error {
+			if err := exec(nil, `UPDATE guest_passes SET issued_by = ? WHERE issued_by = ? AND status <> 'ended'`, into, from); err != nil {
+				return err
+			}
+			return exec(nil, `UPDATE guest_passes SET accepted_user_id = ? WHERE accepted_user_id = ? AND status <> 'ended'`, into, from)
+		},
 		// Values of fields about the person: the primary's value of a field wins; the duplicate keeps its own.
 		func() error {
 			return moveUnique(&m.FieldValues, &m.FieldValuesKept, `custom_field_values`, `entity_id`,

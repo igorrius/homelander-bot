@@ -17,6 +17,7 @@ var (
 	ErrTryLater     = errors.New("try_later")
 	ErrInvalidCode  = errors.New("invalid_code")
 	ErrUnauthorized = errors.New("unauthorized")
+	ErrGuestOnly    = errors.New("guest_only") // a guest of the community uses the bot only, never the site
 	ErrLastAdmin    = errors.New("last_admin")
 	ErrFirstAdmin   = errors.New("first_admin")
 	ErrTokenInvalid = errors.New("token_invalid")

@@ -6,13 +6,16 @@ import type { MergeReport } from '../../api/admin'
 import { MergeReportView } from './UserMerge'
 import { Link, useParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
-import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type RoleAssignPreview, type RoleDeletePreview, type RoleSavePreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type GuestPassTypeDeletePreview, type GuestPassTypeSavePreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type RoleAssignPreview, type RoleDeletePreview, type RoleSavePreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { useStatuses } from '../../api/admin'
 import { useRequestCatalog, type RequestRule } from '../../api/requests'
-import { usePermissionCatalog } from '../../api/roles'
+import { usePermissionCatalog, useRoles } from '../../api/roles'
 import { BackLink } from '../../components/BackLink'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
+import { useLocalized } from '../../lib/localized'
 import { formatDateTime } from '../../lib/format'
+import { roleName } from '../../lib/permissions'
 import { premiseLabel } from '../../lib/premises'
 import { RuleSummary } from './RequestRules'
 import { ProposalStatusBadge } from './ProposalStatusBadge'
@@ -403,6 +406,50 @@ function RoleDelete({ p }: { p: Proposal }) {
   )
 }
 
+/** A type of guest pass as it would be: what changes shows the old value too. */
+function GuestTypeSave({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const text = useLocalized()
+  const roles = useRoles().data ?? []
+  const statuses = useStatuses().data ?? []
+  const v = p.preview as GuestPassTypeSavePreview | null
+  if (!v) return null
+  const issuers = (x: GuestPassTypeSavePreview['new']) => [
+    ...(x.issuers.residents ? [t('admin.guests.allResidents')] : []),
+    ...(x.issuers.statusIds ?? []).map((id) => { const s = statuses.find((y) => y.id === id); return s ? text(s.names) || s.code : `#${id}` }),
+    ...(x.issuers.roleIds ?? []).map((id) => { const r = roles.find((y) => y.id === id); return r ? roleName(t, r) : `#${id}` }),
+  ].join(', ') || t('admin.guests.adminsOnly')
+  const rows: [string, (x: GuestPassTypeSavePreview['new']) => string][] = [
+    ['admin.guests.name', (x) => x.name],
+    ['admin.guests.description', (x) => x.description || '—'],
+    ['admin.guests.issuers', issuers],
+    ['admin.guests.maxHours', (x) => String(x.maxHours)],
+    ['admin.guests.maxActive', (x) => String(x.maxActive)],
+    ['admin.guests.enabled', (x) => t(x.enabled ? 'common.yes' : 'common.no')],
+  ]
+  const had = v.old?.permissions ?? []
+  return (
+    <Stack gap="xs" data-testid="guest-type-save">
+      {rows.map(([label, value]) => {
+        const now = value(v.new)
+        const old = v.old ? value(v.old) : now
+        return <Text key={label} size="sm"><b>{t(label)}:</b> {old !== now && <><Text span td="line-through" c="dimmed">{old}</Text> → </>}{now}</Text>
+      })}
+      <PermissionList keys={v.new.permissions.filter((k) => !had.includes(k))} testId="guest-type-added" label={t('admin.proposals.role.adds')} />
+      <PermissionList keys={had.filter((k) => !v.new.permissions.includes(k))} testId="guest-type-removed" label={t('admin.proposals.role.removes')} color="red" />
+      <Text size="sm">{t('admin.guests.live', { count: v.active })}</Text>
+    </Stack>
+  )
+}
+
+/** What deleting a type of guest pass would end. */
+function GuestTypeDelete({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const v = p.preview as GuestPassTypeDeletePreview | null
+  if (!v) return null
+  return <Text size="sm">{t('admin.guests.deleteConfirm', { name: v.name, count: v.active })}</Text>
+}
+
 /** Who a role would go to: the person found by the phone (a disabled one can't get it), or a note that nobody has it. */
 function RoleAssign({ p }: { p: Proposal }) {
   const { t, i18n } = useTranslation()
@@ -545,6 +592,8 @@ export function ProposalPage() {
           {p.kind === 'module.remove' && <ModuleRemove p={p} />}
           {p.kind === 'language.delete' && <LanguageDelete p={p} />}
           {(p.kind === 'chat.leave' || p.kind === 'label.delete') && <ChatPreview p={p} />}
+          {p.kind === 'guest_pass_type.save' && <GuestTypeSave p={p} />}
+          {p.kind === 'guest_pass_type.delete' && <GuestTypeDelete p={p} />}
           {p.kind === 'role.save' && <RoleSave p={p} />}
           {p.kind === 'role.delete' && <RoleDelete p={p} />}
           {p.kind === 'role.assign' && <RoleAssign p={p} />}

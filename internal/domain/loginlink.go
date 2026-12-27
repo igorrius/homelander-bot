@@ -80,6 +80,11 @@ func (s *AuthService) CreateLoginLink(ctx context.Context, userID int64, next st
 	if u.Status != StatusActive {
 		return "", ErrNotFound
 	}
+	if guest, err := s.OnlyGuest(ctx, u); err != nil {
+		return "", err
+	} else if guest {
+		return "", ErrGuestOnly
+	}
 	if !s.Limits.Allow("loginlink:"+strconv.FormatInt(u.ID, 10), loginLinkLimit, loginLinkWindow) {
 		return "", ErrRateLimited
 	}
@@ -97,6 +102,7 @@ func (s *AuthService) CreateLoginLink(ctx context.Context, userID int64, next st
 
 // CabinetLink returns the user of a linked messenger account and a login link
 // to their cabinet home. ErrNotFound: the account is not linked to an active user.
+// ErrGuestOnly: the person is only a guest and has no cabinet.
 func (s *AuthService) CabinetLink(ctx context.Context, channelType, externalID string) (User, string, error) {
 	ch, err := s.R.Channels.GetByExternal(ctx, channelType, externalID)
 	if err != nil {

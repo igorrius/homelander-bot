@@ -59,6 +59,8 @@ type API struct {
 	Invites *domain.InviteService
 	// Invitations are the invitations of people who aren't residents (roles and access, spec §6); nil serves none.
 	Invitations *domain.InvitationService
+	// Guests are the guest passes (#412); nil serves none.
+	Guests *domain.GuestPassService
 	// MiniApp checks the launch data of the registration form opened as a
 	// Telegram Mini App and names the account that opened it; nil refuses it.
 	MiniApp func(initData string) (domain.MessengerAccount, error)

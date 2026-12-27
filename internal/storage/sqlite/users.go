@@ -224,8 +224,11 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 		where = append(where, `erase_requested_at IS NOT NULL AND erased_at IS NULL`)
 	}
 	if f.AccessEndedBefore != nil {
-		where = append(where, `access_ended_at <= ? AND status IN ('active', 'awaiting_activation') AND NOT `+holdsAnyRole+` AND NOT `+livesSomewhere)
+		where = append(where, `access_ended_at <= ? AND status IN ('active', 'awaiting_activation') AND NOT `+holdsAnyRole+` AND NOT `+livesSomewhere+` AND NOT `+holdsPass)
 		args = append(args, fmtTime(*f.AccessEndedBefore))
+	}
+	if f.Guests != nil {
+		where = append(where, negated(`(`+onlyGuest+`)`, *f.Guests))
 	}
 	if f.Erased != nil {
 		where = append(where, negated(`(erased_at IS NOT NULL OR merged_into IS NOT NULL)`, *f.Erased))
@@ -269,10 +272,10 @@ func (r Users) CountActiveAdmins(ctx context.Context) (int, error) {
 	return n, err
 }
 
-// ClearAccessEnded takes the mark of ended access off everyone who has a role or lives somewhere again.
+// ClearAccessEnded takes the mark of ended access off everyone who has a role, lives somewhere or has a guest pass again.
 func (r Users) ClearAccessEnded(ctx context.Context) error {
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE users AS u SET access_ended_at = NULL
-		WHERE u.access_ended_at IS NOT NULL AND (`+holdsAnyRole+` OR `+livesSomewhere+`)`)
+		WHERE u.access_ended_at IS NOT NULL AND (`+holdsAnyRole+` OR `+livesSomewhere+` OR `+holdsPass+`)`)
 	return err
 }
 
@@ -286,6 +289,11 @@ const (
 	livesSomewhere = `EXISTS (SELECT 1 FROM residencies rs WHERE rs.user_id = u.id)`
 	// isResident: the user is a resident, active with a residency (and so holds the Residents role).
 	isResident = `u.status = 'active' AND ` + livesSomewhere
+	// holdsPass: the user accepted a guest pass that has not ended (as stored: the sweep ends it within a minute).
+	holdsPass = `EXISTS (SELECT 1 FROM guest_passes gp WHERE gp.accepted_user_id = u.id AND gp.status = 'accepted')`
+	// onlyGuest: the user came with a guest pass, now or before, and is nothing else here.
+	onlyGuest = `EXISTS (SELECT 1 FROM guest_passes gp WHERE gp.accepted_user_id = u.id)
+		AND NOT ` + holdsAnyRole + ` AND NOT ` + livesSomewhere
 )
 
 // negated returns cond, or NOT cond when yes is false.
@@ -296,11 +304,12 @@ func negated(cond string, yes bool) string {
 	return `NOT ` + cond
 }
 
-// CountByStatus counts the users in status s whose account was not erased or merged away: the admin list hides those
-// by default.
+// CountByStatus counts the users in status s whose account was not erased or merged away and who are not only guests:
+// the admin list hides those by default.
 func (r Users) CountByStatus(ctx context.Context, s domain.UserStatus) (int, error) {
 	var n int
-	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM users WHERE status = ? AND erased_at IS NULL AND merged_into IS NULL`, s).Scan(&n)
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM users u WHERE status = ? AND erased_at IS NULL AND merged_into IS NULL
+		AND NOT (`+onlyGuest+`)`, s).Scan(&n)
 	return n, err
 }
 

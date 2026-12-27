@@ -141,6 +141,47 @@
         "holders": "Every resident holds this role automatically. Residents now: {{count}}."
       }
     },
+    "guests": {
+      "title": "Guest passes",
+      "intro": "Access for a while: a guest gets a personal link to the bot and only the functions the pass opens.",
+      "tabs": {
+        "passes": "Passes",
+        "types": "Types"
+      },
+      "showEnded": "Show ended",
+      "noneEnded": "No ended passes.",
+      "issuer": "Issued by",
+      "when": "Valid",
+      "addType": "New type",
+      "editType": "Pass type",
+      "noTypes": "No pass types yet",
+      "noTypesHint": "A type says what a guest may do, who may issue such a pass and for how long.",
+      "name": "Name",
+      "nameHint": "The issuer and the guest see it.",
+      "description": "Description",
+      "may": "The guest may",
+      "mayHint": "Only modules' ordinary functions. Sensitive permissions are never given to guests.",
+      "permissionGone": "The module that declared it is not installed.",
+      "noPermissions": "No installed module declares permissions yet, so there is nothing to give a guest.",
+      "issuers": "Who may issue",
+      "issuersHint": "Whoever may manage people always can. Add others if needed: they must hold these permissions themselves.",
+      "allResidents": "All residents",
+      "statuses": "Residents with a status",
+      "roles": "People with a role",
+      "adminsOnly": "only whoever manages people",
+      "maxHours": "Longest time, hours",
+      "maxHoursHint": "From 1 to 720 (30 days).",
+      "maxActive": "Passes at once",
+      "maxActiveHint": "For one resident or role holder.",
+      "enabled": "Type is on",
+      "enabledHint": "While off, nobody can issue it.",
+      "off": "Off",
+      "limits": "Up to {{hours}} h, passes at once per person: {{active}}",
+      "live": "Live passes: {{count}}",
+      "offEnds": "Passes that end when you save: {{count}}",
+      "deleteConfirm": "Delete the type “{{name}}”? Live passes that end at once: {{count}}.",
+      "lacking": "These roles lack a permission this pass gives, so their holders cannot issue it on that role alone: {{roles}}. Add it to the role:"
+    },
     "title": "Admin panel",
     "menu": "Menu",
     "residentPage": "Resident page",
@@ -171,6 +212,7 @@
       "languages": "Languages",
       "vehicles": "Vehicles",
       "roles": "Roles",
+      "guests": "Guest passes",
       "requests": "Requests",
       "signatures": "Signatures",
       "meetings": "General meetings"
@@ -3595,7 +3637,8 @@
     "already_voted": "This vote is already counted",
     "before_last": "Earlier than this person’s last sheet",
     "shares_over": "With the votes already entered, the shares exceed the whole premise",
-    "wait_confirm": "An admin has to confirm your certificate first"
+    "wait_confirm": "An admin has to confirm your certificate first",
+    "risky": "Sensitive permissions are not allowed here"
   },
   "qr": {
     "title": "QR code"
@@ -3622,6 +3665,17 @@
         "accepted": "Invitation accepted",
         "revoked": "Invitation revoked",
         "expired": "Invitation expired"
+      },
+      "guest_pass": {
+        "issued": "Guest pass issued",
+        "accepted": "Guest pass accepted",
+        "end_changed": "Guest pass end moved",
+        "ended": "Guest pass ended"
+      },
+      "guest_pass_type": {
+        "created": "Guest pass type created",
+        "updated": "Guest pass type changed",
+        "deleted": "Guest pass type deleted"
       },
       "user": {
         "applied": "Applied",
@@ -4090,6 +4144,7 @@
       "polls": "Polls",
       "projects": "Projects",
       "vehicles": "My cars",
+      "guests": "Guests",
       "more": "More",
       "requests": "Requests",
       "signatures": "Signatures",
@@ -5265,6 +5320,55 @@
       "answeredBy": "Answered: {{who}}",
       "someDeclined": "Owners who can't come: {{count}}. Others may still answer.",
       "escalated": "The admins were told about the call."
+    }
+  },
+  "guests": {
+    "title": "Guests",
+    "intro": "Give someone access for a while. They open your link in Telegram and share their phone number; when the time is up, the access ends by itself.",
+    "mayNot": "You cannot issue guest passes now. Administrators decide who may.",
+    "issue": "Issue a pass",
+    "full": "You have as many passes as you may. Revoke one or wait until one ends to issue another.",
+    "empty": "No guest passes now.",
+    "endedTitle": "Ended",
+    "type": "Pass type",
+    "typeFull": "{{name}} (limit reached)",
+    "note": "Note",
+    "noteHint": "Optional. For you: who it is for. The guest does not see it.",
+    "phone": "Guest's phone",
+    "phoneHint": "Optional. When given, only this number can accept the pass. Otherwise it works for the first person who opens the link.",
+    "start": "Starts",
+    "startHint": "Leave empty to start now. At most 30 days ahead.",
+    "tooFar": "At most 30 days ahead",
+    "hours": "Lasts, hours",
+    "hoursHint": "From 1 to {{max}}.",
+    "willEnd": "Ends {{at}}",
+    "tooMany": "You have as many passes of this type as you may.",
+    "create": "Create the pass",
+    "created": "The pass is ready. Send the guest the link or let them scan the QR code: the link is shown only now and works for the first person who opens it.",
+    "createdPhone": "The pass is ready. Send the guest the link or let them scan the QR code: the link is shown only now and works only for {{phone}}.",
+    "readyTextLabel": "Ready text",
+    "copyText": "Copy text",
+    "readyText": "Your guest pass “{{type}}”, from {{from}} to {{until}}. Open this link in Telegram and share your phone number with the bot: {{link}}",
+    "guest": "Guest",
+    "until": "Until {{at}}",
+    "fromUntil": "From {{from}} to {{until}}",
+    "endedAt": "Ended {{at}}",
+    "moveEnd": "Change the end",
+    "newEnd": "New end",
+    "latest": "At the latest {{at}}",
+    "revoke": "Revoke",
+    "revokeConfirm": "Revoke the pass “{{name}}”? It stops working at once.",
+    "status": {
+      "open": "Not accepted yet",
+      "accepted": "Accepted",
+      "ended": "Ended"
+    },
+    "reason": {
+      "time": "time is up",
+      "revoked": "revoked",
+      "issuer": "whoever issued it may not any more",
+      "type": "its type was turned off or deleted",
+      "guest": "the guest's account was closed"
     }
   },
   "modulePage": {

@@ -35,6 +35,10 @@ const (
 	// InvitationRefused: the account opened an invitation that can't be accepted; the neutral answer, never the
 	// registration form.
 	InvitationRefused ActivationResult = "invitation_refused"
+	// GuestPassGranted: a new guest accepted a pass (no consent step, no user.activated: a guest is nobody's
+	// resident); Then says what they got. GuestPassRefused: the pass they opened can't be accepted.
+	GuestPassGranted ActivationResult = "guest_pass_accepted" //nolint:gosec // G101: a result, not a credential
+	GuestPassRefused ActivationResult = "guest_pass_refused"  //nolint:gosec // G101: a result, not a credential
 )
 
 // InvitationAcceptor accepts the invitation a messenger account opened (InvitationService). ok false: the account
@@ -76,6 +80,8 @@ type AuthService struct {
 	DefaultLocale func(ctx context.Context) string
 	// Invitations accepts the invitation an account opened before it shared its phone; nil: none.
 	Invitations InvitationAcceptor
+	// Guests accepts the guest pass an account opened before it shared its phone; nil: none.
+	Guests *GuestPassService
 }
 
 func (s *AuthService) defaultLocale(ctx context.Context) string {
@@ -126,6 +132,8 @@ type Activation struct {
 	// AutoApproved: a pending application the resident list covers was approved by this activation (Result is
 	// Activated); the approval already told the modules and recorded the consent given with the application.
 	AutoApproved bool
+	// Then is a message to send after the answer (GuestPassGranted).
+	Then *OutMessage
 	// Reason says, for the logs only, why a NotRegistered answer was neutral (the person hears the same text
 	// whatever it is): invalid_phone, account_other_phone (this account is linked to someone with another phone),
 	// phone_other_account (the phone belongs to someone linked to another account), reapply_refused,
@@ -133,11 +141,21 @@ type Activation struct {
 	Reason string
 }
 
+// OnlyGuest reports whether the person came with a guest pass and is nothing else here: they use the bot only and can't
+// sign in to the site.
+func (s *AuthService) OnlyGuest(ctx context.Context, u User) (bool, error) {
+	if s.R.GuestPasses == nil || u.HasRole() || u.HasResidency {
+		return false, nil
+	}
+	return s.R.GuestPasses.IsGuest(ctx, u.ID)
+}
+
 // ActivateChannel handles a phone the messenger verified as the sender's own:
 // it activates, links a pending application, or hands out a registration
 // link, following the decision order of the M2 design (5.5). The caller has
-// already checked that the person shared their own contact.
-func (s *AuthService) ActivateChannel(ctx context.Context, typ, externalID, chatID, username, verifiedPhone string) (Activation, error) {
+// already checked that the person shared their own contact. name is the
+// messenger account's own, used only for a new guest.
+func (s *AuthService) ActivateChannel(ctx context.Context, typ, externalID, chatID, username, name, verifiedPhone string) (Activation, error) {
 	if !s.Limits.Allow("activate:"+typ+":"+externalID, activateLimit, activateWindow) {
 		return Activation{}, ErrRateLimited
 	}
@@ -149,7 +167,7 @@ func (s *AuthService) ActivateChannel(ctx context.Context, typ, externalID, chat
 	var out Activation
 	var activated map[string]any // the user.activated payload, read from the store in the transaction
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		if out, err = s.activate(ctx, acct, phone); err != nil {
+		if out, err = s.activate(ctx, acct, name, phone); err != nil {
 			return err
 		}
 		if out.Result == Activated && !out.AutoApproved && s.Events != nil {
@@ -175,10 +193,16 @@ func (s *AuthService) ActivateChannel(ctx context.Context, typ, externalID, chat
 // account is a messenger account that proved a phone.
 type account struct{ typ, externalID, chatID, username string }
 
-func (s *AuthService) activate(ctx context.Context, acct account, phone string) (Activation, error) {
+func (s *AuthService) activate(ctx context.Context, acct account, name, phone string) (Activation, error) {
 	// 0. The account opened an invitation link: the invitation decides, whatever it says.
 	if s.Invitations != nil {
 		out, ok, err := s.Invitations.AcceptClaim(ctx, acct.typ, acct.externalID, acct.chatID, acct.username, phone)
+		if err != nil || ok {
+			return out, err
+		}
+	}
+	if s.Guests != nil {
+		out, ok, err := s.Guests.AcceptClaim(ctx, acct, name, phone)
 		if err != nil || ok {
 			return out, err
 		}
@@ -451,6 +475,9 @@ func (s *AuthService) RequestCode(ctx context.Context, rawPhone string, actor Ac
 	if u.Status != StatusActive {
 		return nil
 	}
+	if guest, err := s.OnlyGuest(ctx, u); err != nil || guest {
+		return err
+	}
 	chans, err := s.R.Channels.ListByUser(ctx, u.ID)
 	if err != nil {
 		return err
@@ -577,6 +604,11 @@ func (s *AuthService) newToken() (string, error) {
 // openSession starts a session for u and records the login (details say how,
 // nil for the phone and code); it returns the raw session token.
 func (s *AuthService) openSession(ctx context.Context, u User, userAgent string, actor Actor, details map[string]any) (string, error) {
+	if guest, err := s.OnlyGuest(ctx, u); err != nil {
+		return "", err
+	} else if guest {
+		return "", ErrGuestOnly
+	}
 	token, err := s.newToken()
 	if err != nil {
 		return "", err

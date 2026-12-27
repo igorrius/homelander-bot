@@ -348,6 +348,36 @@ badge changes it later, longer, shorter or with no end. Leave the field empty fo
   they are in the ownership register. The history stays without their name.
 - **If they live here**, they can apply as a resident through the bot (`/start`) on the same account.
 
+### Guest passes {#guest-passes}
+
+A guest pass lets someone from outside use a function of a [module](modules.md#permissions) for a while: a visitor, a courier, a
+repair crew. The guest gets a one-time link, opens it in Telegram and shares their phone number. From then on the bot shows them only
+what the pass opens (`/services`). A guest has no role, no cabinet on the site and sees no residents' data.
+
+**First make a type** in **Residents → Guest passes → Types**. This needs the permission to manage roles. A type says:
+
+- **The guest may**: which modules' ordinary permissions the pass gives. Sensitive ones are never offered. While no installed module
+  declares permissions, there is nothing to give.
+- **Who may issue**: whoever may manage people always can. Add all residents, residents with a certain status, or people with a
+  role if they should be able to. They must hold the permissions the pass gives themselves (for residents, through the
+  **Residents** role): nobody gives a guest more than they may do. The form warns when a chosen role lacks one.
+- **Longest time** for one pass (up to 30 days) and **Passes at once** for one issuer.
+
+**Then issue a pass** on the same page, in the cabinet under **Guests**, or with `/guest` in the bot. The issuer chooses how long it
+lasts; in the cabinet also a later start (up to 30 days ahead), a note for themselves and the guest's phone. With a phone, only that
+number can accept the pass. Without one, it works for the first person who opens the link. The link is shown once.
+
+- **Whoever issued it** hears in the bot who accepted the pass, sees it in their list, can move its end within the type's limit
+  and revoke it. Administrators see every pass and can revoke any.
+- **It ends** when its time is up, when it is revoked, when its type is turned off or deleted, or when the issuer may no longer issue such
+  passes. The access stops from that minute, and the bot tells the guest.
+- **How often a function may be used** is up to its module, not the pass.
+- **The guest's data** (name and phone) is erased 30 days after their last pass ended, unless they have other access here. Guests are
+  not listed among **Users**.
+- The audit log has `guest_pass.issued`, `guest_pass.accepted`, `guest_pass.end_changed` and `guest_pass.ended` with the reason.
+
+For someone who helps run the community for a while, such as a contractor, give a [role with an end date](#temporary-roles) instead.
+
 ### Sensitive permissions {#sensitive}
 
 Eight permissions open personal data, other people's rights or the whole system: see contacts, erase personal data,

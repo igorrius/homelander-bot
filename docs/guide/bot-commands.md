@@ -14,6 +14,7 @@
 | `/<page>` | People whose roles allow the page | A module's own page, such as `/board`: its command is in the bot's menu only of the people who may open it, and it answers with the page as a message with buttons. See [Module pages and forms](modules.md#module-pages). |
 | `/<command>` in reply to a message, **in a group** | People whose roles allow it | Hands that message to a module, such as `/vote`; only in the chats an admin chose for it. The answer comes in private. See [Handing a message to a module](modules.md#messages). |
 | `/services` | Residents an admin allowed | What modules offer residents: their pages, and a button per action the person may use now, under each module's current state. An action may ask "Are you sure?" first; the answer replaces the menu's text and the menu stays under it. Access is checked again on every press, so a menu left from before a role was taken away just says so. In the menu of the people who have an action to use; see [Modules](modules.md#installed). |
+| `/guest` | Whoever may issue guest passes | Issues a [guest pass](people.md#guest-passes) from now for a chosen time and shows its one-time link; lists the live passes the person issued, each with a button to revoke it. |
 | `/penalties` | Admins | Active penalties in every chat, up to 20, each with **Lift**. Not in the menu. |
 | `/metrics` | Admins | Homelander's own [metrics](../configuration.md#metrics) over the last minutes as a picture, with a link to the live dashboard. In the menu of people who may see the audit log. |
 

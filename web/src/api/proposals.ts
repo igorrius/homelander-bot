@@ -1,3 +1,4 @@
+import type { GuestPassTypeInput } from './guestPasses'
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { qka } from './admin'
 import { api, ApiError } from './client'
@@ -151,6 +152,20 @@ export interface RoleDeletePreview {
   name: string
   holders: number
   invitations: number
+}
+
+/** What saving a type of guest pass would do (kind guest_pass_type.save): the type before (null: a new one) and after, and its live passes. */
+export interface GuestPassTypeSavePreview {
+  old: (GuestPassTypeInput & { id: number }) | null
+  new: GuestPassTypeInput & { id: number }
+  active: number
+}
+
+/** What deleting a type of guest pass would do (kind guest_pass_type.delete): its live passes end. */
+export interface GuestPassTypeDeletePreview {
+  typeId: number
+  name: string
+  active: number
 }
 
 /** What giving a role to the person with a phone would do (kind role.assign); person is null when nobody has the phone. */

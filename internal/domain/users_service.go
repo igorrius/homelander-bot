@@ -97,6 +97,8 @@ type Repos struct {
 	JoinRequests JoinRequestRepo
 	// Invitations are the invitations administrators make for people who aren't residents (roles and access §6).
 	Invitations InvitationRepo
+	// GuestPasses are the guest passes and their types (#412).
+	GuestPasses GuestPassRepo
 	// Menus is the queue of per-person bot menus to set or delete (roles and access §7); nil: none are kept.
 	Menus MenuQueueRepo
 	// PageKeys are what the keys under module pages in the bot do (module pages); nil: pages are not in the bot.

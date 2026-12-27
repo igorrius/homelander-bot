@@ -406,6 +406,17 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	// Invitations (roles and access §6): the link claims the invitation, the shared phone accepts it.
 	bot.HandleStart(domain.InvitationStartPrefix, invitations)
 	auth.Invitations = invitations
+	// Guest passes (#412): temporary use of modules' actions in the bot, issued by residents and admins.
+	guests := &domain.GuestPassService{R: repos, Now: now, Secret: cfg.AppSecret, Region: cfg.DefaultPhoneRegion, Limits: limits,
+		Notifier: notifier, Messengers: messengers, I18n: tr, DefaultLocale: siteLocale, BotURL: bot.BotURL, Alerts: alerts, Log: log}
+	auth.Guests = guests
+	bot.HandleStart(domain.GuestPassStartPrefix, guests)
+	bot.HandleButtons(domain.GuestButtonPrefix, guests, "")
+	bot.HandleCommand("guest", guests)
+	bot.SetNoCabinet(func(ctx context.Context, u domain.User) bool {
+		only, err := auth.OnlyGuest(ctx, u)
+		return err == nil && only
+	})
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	worker.Files = fileStore
 	worker.Instrument(tel.Meter("homelander/outbox"))
@@ -514,13 +525,13 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	proposals := &domain.ProposalService{R: repos, Now: now, Kinds: domain.MergeKinds(domain.DataProposalKinds(data, tr), domain.StockProposalKinds(stock, tr),
 		domain.ModuleProposalKinds(modules, tr), domain.ChatProposalKinds(chats, labels, tr),
 		domain.InstalledModuleProposalKinds(moduleRuntime, tr), domain.LanguageProposalKinds(languages, tr),
-		domain.QuestionnaireProposalKinds(questionnaires, tr), domain.RoleProposalKinds(roles, tr),
+		domain.QuestionnaireProposalKinds(questionnaires, tr), domain.RoleProposalKinds(roles, tr), domain.GuestPassProposalKinds(guests, tr),
 		domain.RequestProposalKinds(requests, tr), domain.PersonProposalKinds(users, tr),
 		domain.MeetingProposalKinds(meetings, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Roles: roles, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
 		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles, Requests: requests, Signatures: signatures, Meetings: meetings,
-		CommunityReports: communityReports, Life: life, ReportCards: reportCards, Invites: invites, Invitations: invitations,
+		CommunityReports: communityReports, Life: life, ReportCards: reportCards, Invites: invites, Invitations: invitations, Guests: guests,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
 		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data, Alerts: alerts}, Events: extEvents,
@@ -539,7 +550,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Fields: fields, Modules: modules, Runtime: moduleRuntime,
 		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Life: life, Requests: requests, Meetings: meetings, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
-		Health: tel, Meter: tel.Meter("homelander/mcp"), Roles: roles, PermissionTexts: permissionTexts, Users: users}))
+		Health: tel, Meter: tel.Meter("homelander/mcp"), Roles: roles, PermissionTexts: permissionTexts, Guests: guests, Users: users}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))
 	webhookPath := telegram.WebhookPath(cfg.AppSecret)
 	if cfg.TelegramUpdates == config.UpdatesWebhook {
@@ -596,7 +607,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go meetings.RunTimer(ctx, log)
 	go leaveDue(ctx, chats, log)
 	go eraseRejectedDue(ctx, users, log)
-	go endRolesDue(ctx, roles, log)
+	go endRolesDue(ctx, roles, guests, log)
 	if cfg.BackupDisabled {
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")
 	}
@@ -700,8 +711,8 @@ const eraseRejectedEvery = time.Hour
 // whatever this is: it only sets when the person hears of it.
 const endRolesEvery = time.Minute
 
-// endRolesDue takes out the roles whose time is over and tells the people.
-func endRolesDue(ctx context.Context, roles *domain.RoleService, log *slog.Logger) {
+// endRolesDue takes out the roles and guest passes whose time is over and tells the people.
+func endRolesDue(ctx context.Context, roles *domain.RoleService, guests *domain.GuestPassService, log *slog.Logger) {
 	t := time.NewTicker(endRolesEvery)
 	defer t.Stop()
 	for {
@@ -713,6 +724,11 @@ func endRolesDue(ctx context.Context, roles *domain.RoleService, log *slog.Logge
 				log.Warn("ending temporary roles failed", "err", err)
 			} else if n > 0 {
 				log.Info("temporary roles ended", "count", n)
+			}
+			if n, err := guests.Sweep(ctx); err != nil {
+				log.Warn("ending guest passes failed", "err", err)
+			} else if n > 0 {
+				log.Info("guest passes ended", "count", n)
 			}
 		}
 	}

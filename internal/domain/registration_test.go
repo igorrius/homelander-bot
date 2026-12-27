@@ -41,7 +41,7 @@ func newRegEnv(t *testing.T) *regEnv {
 
 func (r *regEnv) share(external, phone string) domain.Activation {
 	r.t.Helper()
-	a, err := r.auth.ActivateChannel(ctx, "telegram", external, external, "user"+external, phone)
+	a, err := r.auth.ActivateChannel(ctx, "telegram", external, external, "user"+external, "", phone)
 	if err != nil {
 		r.t.Fatal(err)
 	}
