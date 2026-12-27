@@ -31,12 +31,15 @@ type ModuleManifest struct {
 	Events    []string        `json:"events,omitempty"`
 	Publishes []ModuleTopic   `json:"publishes,omitempty"`
 	Webhooks  []ModuleWebhook `json:"webhooks,omitempty"`
-	Data      ModuleData      `json:"data"`
-	Messages  ModuleMessages  `json:"messages"`
-	Members   ModuleMembers   `json:"members,omitzero"`
-	Vehicles  ModuleVehicles  `json:"vehicles,omitzero"`
-	Requests  ModuleRequests  `json:"requests,omitzero"`
-	Stock     ModuleStock     `json:"stock,omitzero"`
+	// Methods are what other modules may ask it to do; Calls are the methods of others it calls, "code.method".
+	Methods  []ModuleMethod `json:"methods,omitempty"`
+	Calls    []string       `json:"calls,omitempty"`
+	Data     ModuleData     `json:"data"`
+	Messages ModuleMessages `json:"messages"`
+	Members  ModuleMembers  `json:"members,omitzero"`
+	Vehicles ModuleVehicles `json:"vehicles,omitzero"`
+	Requests ModuleRequests `json:"requests,omitzero"`
+	Stock    ModuleStock    `json:"stock,omitzero"`
 	// Property lets it read a premise's ownership records, owners as ids only (property.ownerships).
 	Property ModuleProperty `json:"property,omitzero"`
 	// Fields are the custom fields (#382) it reads and writes, by code.
@@ -277,6 +280,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 	checkRolePermissions(v, m)
 	checkActions(v, m)
 	checkMessageActions(v, m)
+	checkMethods(v, m)
 	checkPages(v, m)
 	return v.err()
 }
@@ -436,6 +440,10 @@ func (m *ModuleManifest) Listens(kind string) bool {
 	}
 	if name, ok := strings.CutPrefix(kind, ModuleEventMessage); ok {
 		_, declared := m.MessageAction(name)
+		return declared
+	}
+	if name, ok := strings.CutPrefix(kind, ModuleEventMethod); ok {
+		_, declared := m.Method(name)
 		return declared
 	}
 	if k, name, ok := pageEvent(kind); ok {

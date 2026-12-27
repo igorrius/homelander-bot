@@ -6,7 +6,7 @@ import type { MergeReport } from '../../api/admin'
 import { MergeReportView } from './UserMerge'
 import { Link, useParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
-import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type GuestPassTypeDeletePreview, type GuestPassTypeSavePreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type RoleAssignPreview, type RoleDeletePreview, type RoleSavePreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type GuestPassTypeDeletePreview, type GuestPassTypeSavePreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleCallsInfo, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type RoleAssignPreview, type RoleDeletePreview, type RoleSavePreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
 import { useStatuses } from '../../api/admin'
 import { useRequestCatalog, type RequestRule } from '../../api/requests'
 import { usePermissionCatalog, useRoles } from '../../api/roles'
@@ -203,6 +203,8 @@ function ModuleInstall({ p }: { p: Proposal }) {
     ...((v.requests ?? []).length > 0 ? [['requests', categories(v.requests)] as [string, string[]]] : []),
     ...((v.actions ?? []).length > 0 ? [['offers', v.actions ?? []] as [string, string[]]] : []),
     ...((v.fields ?? []).length > 0 ? [['fields', v.fields ?? []] as [string, string[]]] : []),
+    ...((v.methods ?? []).length > 0 ? [['methods', v.methods ?? []] as [string, string[]]] : []),
+    ...((v.calls ?? []).length > 0 ? [['calls', v.calls ?? []] as [string, string[]]] : []),
   ]
   return (
     <Stack gap="xs">
@@ -220,6 +222,7 @@ function ModuleInstall({ p }: { p: Proposal }) {
           </List.Item>
         ))}
       </List>
+      {v.callsInfo && <CallsWarning info={v.callsInfo} />}
       {(v.rolePermissions ?? []).length > 0 && <RolePermissions perms={v.rolePermissions ?? []} />}
       <Group gap="xs">
         <Text size="sm" fw={600}>{t('admin.proposals.module.test')}</Text>
@@ -260,6 +263,25 @@ function ModuleInstall({ p }: { p: Proposal }) {
   )
 }
 
+/** What to check about the module's calls: personal data they may pass on, and calls nobody would answer. */
+function CallsWarning({ info }: { info: ModuleCallsInfo }) {
+  const { t } = useTranslation()
+  const lines = [
+    ...(info.shares ? [t('admin.proposals.module.callsShare')] : []),
+    ...(info.people.length > 0 ? [t('admin.proposals.module.callsPeople', { list: info.people.join(', ') })] : []),
+    ...(info.missing.length > 0 ? [t('admin.proposals.module.callsMissing', { list: info.missing.join(', ') })] : []),
+    ...(info.broken.length > 0 ? [t('admin.proposals.module.callsBroken', { list: info.broken.join(', ') })] : []),
+  ]
+  if (lines.length === 0) return null
+  return (
+    <Alert color="orange" variant="light" title={t('admin.proposals.module.callsTitle')} data-testid="calls-warning">
+      <List size="sm" spacing={2}>
+        {lines.map((l) => <List.Item key={l}>{l}</List.Item>)}
+      </List>
+    </Alert>
+  )
+}
+
 /** The permissions a module declares for roles: each name, the risky ones marked, and how many roles hold it now. */
 function RolePermissions({ perms }: { perms: ModulePermissionPreview[] }) {
   const { t, i18n } = useTranslation()
@@ -296,7 +318,7 @@ function AddedPermissions({ added }: { added: ModulePermissions }) {
     ['webhooks', added.webhooks], ['messages', (added.messages ?? []).map((m) => t(`admin.proposals.module.message.${m}`))],
     ['http', added.http], ['settings', added.settings], ['offers', added.actions ?? []], ['fields', added.fields ?? []],
     ['rolePermissions', added.rolePermissions ?? []],
-    ['requests', categories(added.requests)],
+    ['requests', categories(added.requests)], ['methods', added.methods ?? []], ['calls', added.calls ?? []],
   ]
   const some = rows.filter(([, l]) => l.length > 0)
   if (some.length === 0) return <Alert color="green" variant="light">{t('admin.proposals.module.noNew')}</Alert>

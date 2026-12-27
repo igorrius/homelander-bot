@@ -68,6 +68,10 @@ Walk the admin through these steps. Do not skip the plan.
 - `publishes`: topics it may publish, each `<code>.<name>`, with a payload schema (see Schemas). Add
   `"visibility": "residents"` to a topic residents' own systems (Home Assistant) may follow through their
   API tokens, such as `power.state`; never for anything about a person.
+- `methods`: what other modules may ask it to do and get an answer to, each `{"name": "open", "description"?: {…},
+  "input": {…}, "output": {…}}` with schemas (see Schemas), and `calls`: the methods of other modules it calls, each
+  `"<code>.<method>"`, such as `"barrier.open"`. `module_list` shows the methods of the installed modules. The admin
+  approves both. See **Calling another module** below.
 - `data.own`: keys it writes, all under `<code>.`: `power.*` or `power.state`.
 - `data.read`: other keys it reads, exact or `prefix.*` (never `*`). It always reads its own.
 - `messages`: `{"send": true}` lets it post with `msg.send` to the chats an admin chose, and to the labels
@@ -269,6 +273,7 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `kv.get(key)` / `kv.set(key, value, ttlSeconds?)` | the module's private state, not in the data space; `null` deletes. A key is 1–200 letters, digits and `_ . : -`. **Without `ttlSeconds` the key is kept forever**, and every `set` sets the TTL anew (a `set` without it makes a key that had one permanent). Admins see it in the module's Data tab, `module_kv` reads it. Sizes and TTL: see Limits; how to keep it: see "Keeping state in kv" |
 | `kv.list({prefix?, after?, limit?})` | the module's own keys that have not expired, in key order, without values: `{keys: [{key, size, expires_at?, updated_at?}], next}`; `size` is the bytes of the value's JSON, `expires_at` is missing for a key kept forever; `next` is the key to pass as `after` for the next page, `null` on the last one; `limit` 1–500 (default 100). Read a value with `kv.get` |
 | `settings.get()` | the settings |
+| `modules.call("<code>.<method>", input)` | asks another module to do something now and returns its answer; the method must be in the manifest's `calls`. See "Calling another module" |
 | `bus.publish(topic, payload)` | an event for the modules listening to it; checked against the topic's schema; returns `{delivered}` |
 | `msg.send(destination, text, {buttons?, silent?, pin?, files?, reply_to?})` | posts `text` (≤ 4000 characters, plain) through the bot's outbox to a chat or forum topic, or to everyone carrying a label: its accepted chats and topics and the people an admin gave it (privately; the module never learns who); `destination` must be the value of one of the module's `destination` settings (`"chat:<id>"` or `"chat:<id>:<topic>"`), of a `destinations` setting (one of its places, or a topic of a chosen chat), of its `label` settings (the label's id) or of its `labels` settings (a list of ids), which the admin chooses. A label that reaches nobody sends nothing, and the module's log says so. `reply_to` (a chat or topic only, not labels) is the id of a message there (`message` of `group.message` or `message:<name>`) this one answers; if that message is gone it is sent anyway. `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, or to whoever carries the labels the admin chose for the module's shadow mode, saying where it would have gone. `silent: true` sends it without a notification (people see it, their phones stay quiet), such as a schedule posted at night. `pin: true` pins it in the chats it goes to (not in people's private chats, not in shadow mode), silently; the bot needs the right to pin messages there, and the "… pinned a message" line the chat shows is deleted when the bot may delete messages. Deleting a pinned message takes its pin off too. Returns `{queued, shadow, ref}`: keep `ref` (in `kv`) to edit or delete the message later. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
 | `msg.send_premise(premise, text, {buttons?, statuses?, silent?, files?})` | writes privately to the active residents of a premise (an id from `stock.premises`, a `button` event's `premises`, `bus:questionnaire.response`, …) who use the bot; `statuses` limits it to residency status codes there (`["owner"]`; a checked power of attorney counts as the owner's). The core finds the people: the module never learns who they are or how many. `text`, `buttons` and `silent` as in `msg.send`. Nobody to reach: nothing is sent and the module's log says so. Each call is in the audit log as module → premise. In **shadow mode** the first 10 of a run go to the admins (or the shadow labels) naming the premise; the rest are only logged. Returns `{queued, shadow, ref}`: `queued` is whether anyone gets it; `msg.delete(ref)` takes it back. Throws `not_found` for a premise that does not exist. Needs `messages.private`; ≤ 200 per event, ≤ 1000 an hour |
@@ -357,6 +362,52 @@ people, fields) is read from the core, never copied into kv.
 - **Size**: a value that holds the whole community (every premise, every person) grows with it until
   `kv.set` is refused with `too_large`: split it per item or per bucket. Check `module_test`'s `kv` for
   sizes and TTLs, and `module_kv` for an installed module.
+
+### Calling another module
+
+Publish an event to tell whoever cares; call a method when you need one module to do something and need its answer.
+
+The module that does the work declares the method and answers a `method:<name>` event (not listed in `events`), whose
+`data` is `{"call", "from", "input"}`: the call's number, the calling module's code and the input, already checked:
+
+```js
+// manifest: "methods": [{"name": "open", "input": {"reason": "string"}, "output": {"opened": "bool"}}]
+export function on_event(event) {
+  if (event.type === "method:open") {
+    if (homelander.settings.get().locked) return {refuse: "locked for the night"};
+    homelander.http.send({url: "http://192.168.1.20/open", method: "POST", body: {id: event.data.call}});
+    return {opened: true};
+  }
+}
+```
+
+It returns an object of its `output` (nothing for an empty one), or `{"refuse": "why"}`, which is an answer too: what
+it wrote stays. The caller:
+
+```js
+// manifest: "calls": ["barrier.open"]
+try {
+  const { opened } = homelander.modules.call("barrier.open", {reason: "battery is low"});
+} catch (e) {
+  if (e.code !== "refused") throw e; // e.message is why
+}
+```
+
+`e.code` is `refused` (the method said no), `failed` (it broke; its own log says why), `timeout`, `unavailable` (the
+module is missing, turned off, paused, or has no such method), `invalid` (the input does not match), `loop` (the module
+is already in this chain of calls), `limit`, `forbidden` (not in `calls`) or `shadow` (see below).
+
+- **One transaction.** A failed method leaves nothing it wrote; the caller decides what to do next. If the caller fails
+  afterwards, what the method wrote is undone too, and the retry calls it again.
+- **`event.data.call` stays the same when the event is retried** (it counts the calls of that method in the run, so make
+  them in the same order). For something physical, prefer `http.send`, which goes out only once everything is saved; or
+  pass the number to the device, so it does not act twice. `kv` cannot remember it across a failure: it is undone too.
+- **Shadow mode.** A module in shadow mode calls for a dry run: the method's writes, messages and events are undone, and
+  a request that could act (anything but GET or HEAD, and any request to the local network) is not sent. If the method
+  cannot finish without it, the caller gets `shadow`. A failed call never pauses the called module.
+- A module that may see something about people passes it on with what its methods return: return only what the caller
+  needs. The admin is warned about it before installing.
+- `module_trace` shows each call as a step under its caller.
 
 ## Messages people hand over
 

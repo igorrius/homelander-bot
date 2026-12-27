@@ -18,6 +18,13 @@ type DryRunner interface {
 	DryRun(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
+// Nester runs fn in a part of the transaction in ctx that an error from fn undoes on its own: what the transaction
+// did before stays, and so does the transaction. What fn gives to AfterCommit runs only if fn went well and the
+// outermost transaction commits. Outside a transaction it is InTx.
+type Nester interface {
+	Nested(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
 type hooksKey struct{}
 
 type commitHooks struct {
@@ -37,6 +44,17 @@ func WithCommitHooks(ctx context.Context) (context.Context, func()) {
 			fn(h.outside)
 		}
 	}
+}
+
+// NestCommitHooks is for Nester implementations: it returns the ctx to run a nested part in and keep, which hands the
+// functions the part gave to AfterCommit to the transaction around it. Call keep only when the part stays.
+func NestCommitHooks(ctx context.Context) (context.Context, func()) {
+	outer, _ := ctx.Value(hooksKey{}).(*commitHooks)
+	if outer == nil {
+		return ctx, func() {}
+	}
+	h := &commitHooks{outside: outer.outside}
+	return context.WithValue(ctx, hooksKey{}, h), func() { outer.fns = append(outer.fns, h.fns...) }
 }
 
 // AfterCommit runs fn once the transaction in ctx has committed, and never

@@ -297,7 +297,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `language_add`, `language_strings_get`, `language_strings_save`, `language_validate` | [додає мову](guide/site.md#add-a-language), якої немає в системі, і перекладає на неї тексти сайту й бота частинами; кожен текст перевіряється (плейсхолдери, форми множини) |
 | `language_delete` | пропонує видалити додану мову з її перекладами |
 | `status_list`, `status_save` | читає, створює, змінює й архівує статуси мешкання (власник, орендар…) і вмикає чи вимикає для кожного [мітку за статусом](guide/chats.md#labels-by-residency-status) (`auto_label`) |
-| `module_list`, `module_enable`, `module_disable` | показує модулі (вбудовані, зібрані агентом і їхні чернетки) і вмикає вбудовані; вимкнення — [пропозиція](#proposals) |
+| `module_list`, `module_enable`, `module_disable` | показує модулі (вбудовані, зібрані агентом разом із методами, які можуть викликати інші, і їхні чернетки) і вмикає вбудовані; вимкнення — [пропозиція](#proposals) |
 | `module_guide` | як [створити модуль](#modules) разом з адміном: процес, маніфест, події, налаштування, API ядра, обмеження, приклад (також ресурс `homelander://guide/module`) |
 | `module_get` | встановлений модуль (маніфест, код, стан, налаштування з прихованими секретами) і його чернетка з останнім тестом |
 | `module_draft_save`, `module_test`, `module_propose` | зберегти чернетку модуля, запустити її в пісочниці на сценарії подій, запропонувати встановлення |

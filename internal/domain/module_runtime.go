@@ -896,6 +896,14 @@ type moduleRun struct {
 	test *moduleTest
 	// did is what the run changed and sent, for the event trace.
 	did []ModuleTraceDid
+	// Calls between modules: who called this run, the calls it made, and what the whole chain shares.
+	parent   *moduleRun
+	children []childRun
+	chain    *callChain
+	callsOf  map[string]int
+	// dry: nothing the run does is kept or reaches outside; blocked is what it needed and did not get.
+	dry     bool
+	blocked string
 }
 
 func newRunID() string {
@@ -949,11 +957,15 @@ func (r *ModuleRuntime) handle(ctx context.Context, ev QueuedModuleEvent) error 
 		if _, err := slot.inst.Call(ctx, "on_event", event); err != nil {
 			return err
 		}
+		if err := run.broke(); err != nil {
+			return err
+		}
 		// In the same transaction, so the step is there before anything it caused runs.
 		run.traceStep(ctx, TraceOK, nil, time.Since(start))
+		run.traceChildren(ctx, false)
 		return r.R.InstalledModules.Done(ctx, ev.ID)
 	})
-	if runErr == nil && run.sends > 0 && !mod.Shadow {
+	if runErr == nil && run.queuedSends() {
 		r.wakeSends()
 	}
 	return r.finish(ctx, run, runErr, time.Since(start))
@@ -1075,7 +1087,9 @@ func (r *ModuleRuntime) finish(ctx context.Context, run *moduleRun, runErr error
 			state = TraceFailed
 		}
 		run.traceStep(ctx, state, runErr, d)
+		run.traceChildren(ctx, true)
 	}
+	r.finishCalls(ctx, run, runErr != nil)
 
 	return r.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		m, err := r.R.InstalledModules.Get(ctx, run.mod.Code)

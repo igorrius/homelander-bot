@@ -36,6 +36,8 @@ type ModuleTestEvent struct {
 	// HTTP answers this event's http.fetch requests, before the scenario's
 	// own answers: a site that answers differently later in the scenario.
 	HTTP []ModuleTestHTTP `json:"http,omitempty"`
+	// Calls answers this event's modules.call, before the scenario's own answers.
+	Calls []ModuleTestCall `json:"calls,omitempty"`
 }
 
 // ModuleTestScenario is what module_test runs a draft on.
@@ -48,6 +50,9 @@ type ModuleTestScenario struct {
 	// HTTP answers the module's http.fetch requests by URL prefix. A GET
 	// without one goes out for real; other methods need one.
 	HTTP []ModuleTestHTTP `json:"http,omitempty"`
+	// Calls answers the module's modules.call. A method without an answer runs for real when its module is installed,
+	// and everything it did is undone.
+	Calls []ModuleTestCall `json:"calls,omitempty"`
 	// Files are files the module keeps for the test (#499): what files.get, files.list and messages with files see.
 	Files []ModuleTestFile `json:"files,omitempty"`
 }
@@ -90,6 +95,8 @@ type ModuleTestRun struct {
 	Answer *ModuleActionResult `json:"answer,omitempty"`
 	// Page is what a view:, call: or form: event answered, as the core checked it: a page's blocks, or a reply.
 	Page any `json:"page,omitempty"`
+	// Output is what a method:<name> event returned to the calling module.
+	Output any `json:"output,omitempty"`
 }
 
 // ModuleTestAction is a host call that would have changed something.
@@ -102,7 +109,9 @@ type ModuleTestAction struct {
 
 // ModuleTestLine is a line of the module's log during a test.
 type ModuleTestLine struct {
-	Event   int             `json:"event"`
+	Event int `json:"event"`
+	// Module is the module a call ran, "" for the tested one.
+	Module  string          `json:"module,omitempty"`
 	Level   string          `json:"level"`
 	Message string          `json:"message"`
 	Attrs   json.RawMessage `json:"attrs,omitempty"`
@@ -128,6 +137,8 @@ type moduleTest struct {
 	series  map[string]map[string]bool // metric name → label sets
 	http    []ModuleTestHTTP
 	evHTTP  []ModuleTestHTTP     // the current event's own answers, tried first
+	calls   []ModuleTestCall     // answers to modules.call
+	evCalls []ModuleTestCall     // the current event's own, tried first
 	refs    int                  // refs msg.send gave so far
 	files   map[int64]StoredFile // the files the scenario says the module keeps
 }
@@ -141,7 +152,7 @@ type moduleTestKV struct {
 // replayed before the next event, so the module reads what it wrote.
 var moduleTestWrites = map[string]bool{"data.set": true, "table.upsert": true, "table.delete": true, "kv.set": true, "bus.publish": true,
 	"msg.send": true, "msg.send_premise": true, "msg.dm": true, "msg.reply": true, "msg.delete": true, "msg.edit": true, "msg.pin": true, "msg.unpin": true, "msg.delete_group": true,
-	"chat.approve": true, "chat.decline": true, "chat.invite": true, "chat.remove": true, "msg.tag_members": true, "msg.tag_user": true, "vehicles.call": true, "requests.create": true, "requests.comment": true, "requests.transition": true, "http.fetch": true, "http.send": true,
+	"chat.approve": true, "chat.decline": true, "chat.invite": true, "chat.remove": true, "msg.tag_members": true, "msg.tag_user": true, "vehicles.call": true, "requests.create": true, "requests.comment": true, "requests.transition": true, "http.fetch": true, "http.send": true, "modules.call": true,
 	"pages.badge": true, "files.delete": true}
 
 func moduleTestReplayed(call string) bool {
@@ -176,6 +187,8 @@ func (s ModuleTestScenario) check(m ModuleManifest) ([]time.Duration, error) {
 		return nil, &ValidationError{Fields: map[string]string{"events": "required"}}
 	case len(s.Events) > moduleTestEvents:
 		return nil, &ValidationError{Fields: map[string]string{"events": "too_many"}, Details: map[string]string{"max": strconv.Itoa(moduleTestEvents)}}
+	case len(s.Calls) > moduleTestEvents:
+		return nil, &ValidationError{Fields: map[string]string{"calls": "too_many"}, Details: map[string]string{"max": strconv.Itoa(moduleTestEvents)}}
 	case len(s.HTTP) > moduleTestEvents:
 		return nil, &ValidationError{Fields: map[string]string{"http": "too_many"}, Details: map[string]string{"max": strconv.Itoa(moduleTestEvents)}}
 	}
@@ -197,6 +210,20 @@ func (s ModuleTestScenario) check(m ModuleManifest) ([]time.Duration, error) {
 		if len(ev.Data) > 0 && string(ev.Data) != "null" && !json.Valid(ev.Data) {
 			return nil, &ValidationError{Fields: map[string]string{f + ".data": "invalid"}}
 		}
+		if name, ok := strings.CutPrefix(ev.Type, ModuleEventMethod); ok {
+			// The core checks a call's input before the module sees it.
+			var in struct {
+				Input json.RawMessage `json:"input"`
+			}
+			_ = json.Unmarshal(ev.Data, &in)
+			if len(in.Input) == 0 {
+				in.Input = json.RawMessage("{}")
+			}
+			method, _ := m.Method(name)
+			if problem := method.Input.CheckPayload(in.Input); problem != "" {
+				return nil, &ValidationError{Fields: map[string]string{f + ".data.input": "invalid"}, Details: map[string]string{"problem": problem}}
+			}
+		}
 		offsets[i] = at
 	}
 	return offsets, nil
@@ -216,6 +243,18 @@ func (d ModuleDraft) eventData(ev ModuleTestEvent) json.RawMessage {
 		case ModuleEventUpgrade:
 			return mustJSON(map[string]any{"version": d.Version, "previous": "0.0.0"})
 		}
+	}
+	if strings.HasPrefix(ev.Type, ModuleEventMethod) {
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(data, &fields) != nil || fields == nil {
+			return data
+		}
+		for k, v := range map[string]string{"call": `"test"`, "from": `"test"`, "input": "{}"} {
+			if _, given := fields[k]; !given {
+				fields[k] = json.RawMessage(v)
+			}
+		}
+		return mustJSON(fields)
 	}
 	message := strings.HasPrefix(ev.Type, ModuleEventMessage)
 	if _, _, page := pageEvent(ev.Type); ev.Type != ModuleEventButton && !strings.HasPrefix(ev.Type, ModuleEventAction) && !page && !message {
@@ -296,7 +335,8 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 	mod := InstalledModule{Code: d.Code, Version: d.Version, Manifest: d.Manifest, Source: d.Source, Enabled: true,
 		Settings: settings, InstalledAt: start, UpdatedAt: start, Shadow: shadow, ShadowLabels: shadowLabels}
 	test := &moduleTest{kv: map[string]moduleTestKV{}, kinds: map[string]bool{}, series: map[string]map[string]bool{}, http: sc.HTTP,
-		files: files}
+		calls: sc.Calls, files: files}
+	defer sb.closeAll() // the modules it called
 	secrets := d.Manifest.Settings.Secrets(settings)
 
 	var cur atomic.Pointer[moduleRun]
@@ -317,7 +357,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 		at := start.Add(offsets[i])
 		clock.Store(at.UnixNano())
 		test.event = i
-		test.evHTTP = ev.HTTP
+		test.evHTTP, test.evCalls = ev.HTTP, ev.Calls
 		run := &moduleRun{rt: sb, mod: mod, id: newRunID(), test: test,
 			ev: QueuedModuleEvent{ID: int64(i + 1), Module: code, Kind: ev.Type, Payload: d.eventData(ev), CreatedAt: at}}
 		event, err := json.Marshal(map[string]any{"type": ev.Type, "id": run.ev.ID, "at": at.Format(time.RFC3339Nano),
@@ -327,7 +367,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 		}
 		kvBefore := maps.Clone(test.kv)
 		var answer *ModuleActionResult
-		var page json.RawMessage
+		var page, output json.RawMessage
 		began := time.Now()
 		runErr := r.R.Tx.InTx(context.WithValue(ctx, runKey{}, run), func(ctx context.Context) error {
 			if err := sb.replay(ctx, mod, test, start, offsets, &clock); err != nil {
@@ -348,6 +388,15 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 			out, err := inst.Call(ctx, "on_event", event)
 			if err != nil {
 				return err
+			}
+			if err := run.broke(); err != nil {
+				return err
+			}
+			if name, ok := strings.CutPrefix(ev.Type, ModuleEventMethod); ok {
+				method, _ := d.Manifest.Method(name)
+				if output, err = parseMethodAnswer(method, out); err != nil {
+					return err
+				}
 			}
 			if strings.HasPrefix(ev.Type, ModuleEventAction) || strings.HasPrefix(ev.Type, ModuleEventMessage) {
 				res, ok := parseActionResult(out, d.Manifest)
@@ -372,7 +421,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 			inst = nil
 		}
 		rr := ModuleTestRun{Event: i, Type: ev.Type, At: at, Result: "ok", DurationMS: float64(took.Microseconds()) / 1000,
-			HostCalls: run.calls, Answer: answer, Page: rawValue(page)}
+			HostCalls: run.calls, Answer: answer, Page: rawValue(page), Output: rawValue(output)}
 		if runErr != nil {
 			res.Passed = false
 			rr.Result = code
@@ -397,6 +446,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 		for _, l := range run.logs {
 			res.Log = append(res.Log, ModuleTestLine{Event: i, Level: l.Level, Message: l.Message, Attrs: l.Attrs})
 		}
+		res.Log = append(res.Log, run.callLines(i)...)
 	}
 	if inst != nil {
 		res.MemoryBytes = inst.MemoryBytes()
@@ -410,6 +460,21 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 	res.Metrics = append(res.Metrics, test.metrics...)
 	res.KV = test.kvSummary()
 	return res, r.keepTest(ctx, d, res)
+}
+
+// callLines are the log lines of the installed modules a test's run called.
+func (run *moduleRun) callLines(event int) []ModuleTestLine {
+	var out []ModuleTestLine
+	for _, c := range run.children {
+		if c.err != nil {
+			c.run.add("error", c.run.ev.Kind+" failed: "+c.err.Error(), nil)
+		}
+		for _, l := range c.run.logs {
+			out = append(out, ModuleTestLine{Event: event, Module: c.run.mod.Code, Level: l.Level, Message: l.Message, Attrs: l.Attrs})
+		}
+		out = append(out, c.run.callLines(event)...)
+	}
+	return out
 }
 
 // replay redoes the data writes of the events before the current one in this

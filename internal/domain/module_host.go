@@ -45,6 +45,9 @@ func (r *ModuleRuntime) host(ctx context.Context, name string, raw json.RawMessa
 	if run == nil {
 		return nil, modrt.Refuse("not_in_event", "host calls work only while handling an event")
 	}
+	if err := run.broke(); err != nil {
+		return nil, err
+	}
 	run.calls++
 	var args []json.RawMessage
 	if err := json.Unmarshal(raw, &args); err != nil {
@@ -159,6 +162,8 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return norm, nil
 	case "bus.publish":
 		return run.busPublish(ctx, args)
+	case "modules.call":
+		return run.modulesCall(ctx, args)
 	case "msg.send":
 		return run.msgSend(ctx, args)
 	case "msg.delete":

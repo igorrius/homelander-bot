@@ -139,7 +139,7 @@ func (r *ModuleRuntime) Traces(ctx context.Context, f ModuleTraceFilter) ([]Modu
 // the first argument names what it was about.
 var traceCalls = map[string]bool{
 	"data.set": true, "table.upsert": true, "table.delete": true, "bus.publish": true,
-	"http.fetch": true, "http.send": true,
+	"http.fetch": true, "http.send": true, "modules.call": true,
 	"msg.send": false, "msg.send_premise": false, "msg.edit": false, "msg.delete": false, "msg.delete_group": false,
 	"msg.pin": false, "msg.unpin": false, "msg.tag_members": false,
 	"chat.approve": false, "chat.decline": false, "chat.invite": false,
@@ -187,6 +187,17 @@ func traceTarget(name string, arg json.RawMessage) string {
 	return s
 }
 
+// fetched are the requests among what a run did: they happened even when the rest was rolled back.
+func fetched(did []ModuleTraceDid) []ModuleTraceDid {
+	var out []ModuleTraceDid
+	for _, x := range did {
+		if x.Call == "http.fetch" {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
 // traceStep records how the run went. A failure to write it never fails the run.
 func (run *moduleRun) traceStep(ctx context.Context, state string, runErr error, d time.Duration) {
 	s := ModuleTraceStep{Trace: run.ev.Trace, Step: run.ev.Step, Parent: run.ev.Parent, Module: run.mod.Code, Kind: run.ev.Kind,
@@ -197,12 +208,7 @@ func (run *moduleRun) traceStep(ctx context.Context, state string, runErr error,
 			s.Error = string([]rune(s.Error)[:moduleTraceMaxError]) + "…"
 		}
 		// The run's writes and messages were rolled back with it; only a request already made has happened.
-		s.Did = nil
-		for _, x := range run.did {
-			if x.Call == "http.fetch" {
-				s.Did = append(s.Did, x)
-			}
-		}
+		s.Did = fetched(run.did)
 	}
 	if err := run.rt.R.InstalledModules.TraceSave(ctx, s); err != nil {
 		run.rt.Log.Warn("writing the event trace failed", "module", run.mod.Code, "err", err)

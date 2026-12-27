@@ -80,7 +80,7 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
 modules, newest first. Each row is one chain: what started it (a signal from outside, a schedule, a change in the
 data), when, how many modules ran and how it ended: **OK**, **Retried**, **Retrying** or **Error**. Open a row
 to see each module as a step under the one that passed it the event: what it got, what it changed or sent, how long
-it took and the error, if there was one. Choose one module, or turn on **Only with errors**.
+it took and the error, if there was one. A module that another one called is a step under its caller. Choose one module, or turn on **Only with errors**.
 
 The trace keeps the last 7 days and up to 10 000 steps of each module. It never holds the contents of events or
 messages, and secrets in errors are masked. The agent reads the same trace with `module_trace`.

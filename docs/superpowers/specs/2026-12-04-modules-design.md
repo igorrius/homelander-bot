@@ -154,6 +154,9 @@ site pages that read it; no module pages in the cabinet.
 
 ## 6. Reactive bus between modules
 
+**Changed 2026-12-27:** modules may also call each other's declared methods and wait for the answer (`methods`, `calls`,
+`modules.call`; see the module guide, "Calling another module"). Events stay for telling whoever cares.
+
 Modules talk to each other through events, not calls. Power publishes `power.state_changed`; any module
 subscribed to `bus:power.state_changed` reacts.
 

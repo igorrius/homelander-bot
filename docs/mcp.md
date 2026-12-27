@@ -285,7 +285,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `language_add`, `language_strings_get`, `language_strings_save`, `language_validate` | [add a language](guide/site.md#add-a-language) the system does not ship and translate the site's and the bot's texts into it, part by part; each text is checked (placeholders, plural forms) |
 | `language_delete` | propose deleting an added language and its translations |
 | `status_list`, `status_save` | read, create, change and archive residency statuses (owner, tenant…), and turn each one's [label by status](guide/chats.md#labels-by-residency-status) on or off (`auto_label`) |
-| `module_list`, `module_enable`, `module_disable` | list the modules (built-in ones, modules built with an agent and their drafts) and turn a built-in one on; turning one off is a [proposal](#proposals) |
+| `module_list`, `module_enable`, `module_disable` | list the modules (built-in ones, modules built with an agent, with the methods others may call, and their drafts) and turn a built-in one on; turning one off is a [proposal](#proposals) |
 | `module_guide` | how to [build a module](#modules) with the admin: the process, the manifest, events, settings, the host API, limits, an example (also the resource `homelander://guide/module`) |
 | `module_get` | an installed module (manifest, code, state, settings with secrets hidden) and its draft with the last test |
 | `module_draft_save`, `module_test`, `module_propose` | save a module's draft, run it in the sandbox on a scenario of events, propose installing it |
