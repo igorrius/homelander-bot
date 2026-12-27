@@ -25,7 +25,8 @@ Walk the admin through these steps. Do not skip the plan.
 5. **Propose.** `module_propose` asks an admin to install the draft as it was tested; give them the
    `admin_url`. Read the decision later with `proposal_get`. The admin sees the permissions, the code and
    the test result.
-6. **Support.** Once installed, read `module_logs` and `module_metrics` when something is wrong, fix the
+6. **Support.** Once installed, read `module_logs` and `module_metrics` when something is wrong, and `module_trace`
+   to follow an event across modules (what started it, who got it, what each did, where it failed). Fix the
    draft (a higher `version`), test it and propose the update. The admin sees the permissions it adds
    and the code diff. An update keeps the settings the new version still accepts, whether the module is on
    and its shadow mode. A new module starts in shadow mode (its messages go to admins privately, or to the people and chats carrying the labels the admin chose for shadow mode); the admin

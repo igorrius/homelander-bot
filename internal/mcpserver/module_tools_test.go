@@ -180,6 +180,12 @@ func TestMCPModuleBuild(t *testing.T) {
 		t.Errorf("logs = %v", logs)
 	}
 
+	trace := ok(t, s, "module_trace", map[string]any{"code": "power"})
+	chain := trace["chains"].([]any)[0].(map[string]any)
+	if step := chain["steps"].([]any)[0].(map[string]any); chain["state"] != "ok" || step["module"] != "power" || step["event"] != "install" {
+		t.Errorf("module_trace = %v", trace)
+	}
+
 	// The module's private state is not a black box: its keys, sizes and limits, then a key's value.
 	if st := inst["kv"].(map[string]any); st["keys"] != float64(1) || st["largest_key"] != "seen" {
 		t.Errorf("module_get kv = %v", st)

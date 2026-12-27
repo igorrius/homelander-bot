@@ -20,6 +20,7 @@ func registerInstalledModules(h handlerCtx, routes map[string]adminRoute) {
 	routes["GET /api/v1/admin/installed-modules/{code}"] = adminRoute{domain.PermModulesManage, h.getInstalled}
 	routes["PUT /api/v1/admin/installed-modules/{code}"] = adminRoute{domain.PermModulesManage, h.setInstalled}
 	routes["PUT /api/v1/admin/installed-modules/{code}/settings"] = adminRoute{domain.PermModulesManage, h.saveInstalledSettings}
+	routes["GET /api/v1/admin/module-traces"] = adminRoute{domain.PermModulesManage, h.moduleTraces}
 	routes["GET /api/v1/admin/installed-modules/{code}/logs"] = adminRoute{domain.PermModulesManage, h.installedLogs}
 	routes["GET /api/v1/admin/installed-modules/{code}/metrics"] = adminRoute{domain.PermModulesManage, h.installedMetrics}
 	routes["GET /api/v1/admin/installed-modules/{code}/kv"] = adminRoute{domain.PermModulesManage, h.installedKV}
@@ -431,6 +432,54 @@ func (h handlerCtx) installedLogs(w http.ResponseWriter, r *http.Request) {
 		out = append(out, moduleLogDTO{ID: l.ID, At: l.At, Level: l.Level, RunID: l.RunID, Message: l.Message, Attrs: attrs})
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "more": len(lines) == limit})
+}
+
+type moduleTraceStepDTO struct {
+	Step       string                  `json:"step"`
+	Parent     string                  `json:"parent"`
+	Module     string                  `json:"module"`
+	Event      string                  `json:"event"`
+	At         time.Time               `json:"at"`
+	DurationMS float64                 `json:"durationMs"`
+	Attempts   int                     `json:"attempts"`
+	State      string                  `json:"state"`
+	Error      string                  `json:"error"`
+	Did        []domain.ModuleTraceDid `json:"did"`
+}
+
+type moduleTraceDTO struct {
+	ID    int64                `json:"id"`
+	Trace string               `json:"trace"`
+	At    time.Time            `json:"at"`
+	State string               `json:"state"`
+	Steps []moduleTraceStepDTO `json:"steps"`
+}
+
+// moduleTraces lists chains of module runs, newest first: ?module=, ?failed=1, ?before= an id, ?limit=.
+func (h handlerCtx) moduleTraces(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	chains, more, err := h.api.Runtime.Traces(r.Context(), domain.ModuleTraceFilter{Module: q.Get("module"), Failed: q.Get("failed") == "1",
+		Before: before, Limit: limit})
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out := make([]moduleTraceDTO, 0, len(chains))
+	for _, c := range chains {
+		steps := make([]moduleTraceStepDTO, 0, len(c.Steps))
+		for _, s := range c.Steps {
+			did := s.Did
+			if did == nil {
+				did = []domain.ModuleTraceDid{}
+			}
+			steps = append(steps, moduleTraceStepDTO{Step: s.Step, Parent: s.Parent, Module: s.Module, Event: s.Kind, At: s.At,
+				DurationMS: s.DurationMS, Attempts: s.Attempts, State: s.State, Error: s.Error, Did: did})
+		}
+		out = append(out, moduleTraceDTO{ID: c.ID, Trace: c.Trace, At: c.At, State: c.State, Steps: steps})
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "more": more})
 }
 
 // installedMetrics is the module's part of the metrics summary: kept in

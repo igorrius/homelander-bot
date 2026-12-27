@@ -94,6 +94,7 @@ GET /api/v1/admin/meetings/{id}/turnout → meetings.manage
 GET /api/v1/admin/meetings/{id}/voters → meetings.manage
 GET /api/v1/admin/metrics/ → audit.view
 GET /api/v1/admin/module-network → modules.manage
+GET /api/v1/admin/module-traces → modules.manage
 GET /api/v1/admin/modules → staff
 GET /api/v1/admin/outbox/{id} → staff
 GET /api/v1/admin/pages → site.manage

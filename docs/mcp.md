@@ -196,7 +196,7 @@ removed module's data waits hidden for 30 days. See [Modules built by AI agents]
 
 Once installed, a module acts as `module:<code>` in the audit log. Phones, e-mails, tokens and secret
 settings are masked in its log. `module_logs`, `module_metrics` and `module_kv` (its own storage) let the agent see how it is doing
-and propose a fix. A module that fails ten times in a row is paused, and admins get a bot message.
+and propose a fix; `module_trace` follows an event from one module to the next. A module that fails ten times in a row is paused, and admins get a bot message.
 
 For admins, [Build a module with an AI agent](guide/build-a-module.md) walks through it step by step on
 a weather module: connecting the agent, a request to paste, the plan, the test, the proposal and shadow
@@ -291,6 +291,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `module_draft_save`, `module_test`, `module_propose` | save a module's draft, run it in the sandbox on a scenario of events, propose installing it |
 | `module_remove` | propose removing an installed module (its data waits hidden for 30 days) |
 | `module_logs`, `module_metrics` | an installed module's log (masked) and its metrics of the last minutes |
+| `module_trace` | chains of module runs of the last 7 days: what started each, which modules got it, what each did, how long it took and where it failed |
 | `module_kv` | an installed module's own storage (kv), read only: keys with sizes, totals and limits, or one key's value (phones, e-mails, tokens and secret settings in it masked unless the agent has the personal scope) |
 | `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects, vehicles, and every module you installed; a secret setting is filled only in the panel) |
 | `vehicles_stats` | the [Vehicles](guide/vehicles.md#modules) module's numbers: cars, owners, plates and the "call the owner" calls by day with the answer rate; never names, phones or plates |

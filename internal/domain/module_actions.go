@@ -438,7 +438,8 @@ func (r *ModuleRuntime) runSync(ctx context.Context, m InstalledModule, kind str
 		return nil, "", err
 	}
 	now := r.Now()
-	ev := QueuedModuleEvent{Module: m.Code, Kind: kind, Payload: body, CreatedAt: now}
+	from := traceOf(inTrace(ctx))
+	ev := QueuedModuleEvent{Module: m.Code, Kind: kind, Payload: body, CreatedAt: now, Trace: from.Trace, Step: newRunID(), Parent: from.Step}
 	run := &moduleRun{rt: r, mod: m, ev: ev, id: newRunID()}
 	if strings.HasPrefix(kind, ModuleEventForm) || strings.HasPrefix(kind, ModuleEventMessage) {
 		run.claim, _ = ctx.Value(formClaimKey{}).(*formClaim)
@@ -449,7 +450,8 @@ func (r *ModuleRuntime) runSync(ctx context.Context, m InstalledModule, kind str
 		return nil, "", err
 	}
 	start := time.Now()
-	runErr := r.R.Tx.InTx(context.WithValue(ctx, runKey{}, run), func(ctx context.Context) error {
+	runCtx := withTrace(context.WithValue(ctx, runKey{}, run), TraceRef{Trace: ev.Trace, Step: ev.Step})
+	runErr := r.R.Tx.InTx(runCtx, func(ctx context.Context) error {
 		ctx = withModuleHops(ctx, 1)
 		slot, err := r.slot(ctx, m)
 		if err != nil {
@@ -466,7 +468,14 @@ func (r *ModuleRuntime) runSync(ctx context.Context, m InstalledModule, kind str
 		if out, err = parse(raw); err != nil {
 			return err
 		}
-		return run.claim.commit(ctx, r, out)
+		if err := run.claim.commit(ctx, r, out); err != nil {
+			return err
+		}
+		// Opening a page only reads, and people do it all the time: the trace keeps it only when it fails or does something.
+		if !strings.HasPrefix(kind, ModuleEventView) || len(run.did) > 0 {
+			run.traceStep(ctx, TraceOK, nil, time.Since(start))
+		}
+		return nil
 	})
 	if runErr == nil && run.sends > 0 && !m.Shadow {
 		r.wakeSends()
@@ -539,4 +548,7 @@ func (r *ModuleRuntime) finishAction(ctx context.Context, run *moduleRun, runErr
 	}
 	r.Log.Info("module action", "module", run.mod.Code, "event", run.ev.Kind, "run", run.id, "duration_ms", ms, "result", result)
 	r.m.run(ctx, run.mod.Code, eventKind(run.ev.Kind), result, d)
+	if runErr != nil {
+		run.traceStep(ctx, TraceFailed, runErr, d)
+	}
 }

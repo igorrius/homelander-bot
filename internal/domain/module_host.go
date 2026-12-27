@@ -51,6 +51,9 @@ func (r *ModuleRuntime) host(ctx context.Context, name string, raw json.RawMessa
 		return nil, modrt.Refuse("invalid", "bad arguments")
 	}
 	out, err := run.call(ctx, name, args)
+	if err == nil {
+		run.noteDid(name, args)
+	}
 	if err == nil && run.test != nil {
 		err = run.test.record(name, args, out)
 	}

@@ -133,6 +133,9 @@ func TestAdminInstalledModules(t *testing.T) {
 		t.Errorf("cleared shadow labels = %d %s", r.Code, r.Body)
 	}
 
+	if chains, _ := items(t, e.do("GET", "/api/v1/admin/module-traces?failed=1", nil, tok, "")); len(chains) != 0 {
+		t.Errorf("failed chains = %v", chains)
+	}
 	logs, _ := items(t, e.do("GET", base+"/logs?limit=10", nil, tok, ""))
 	if len(logs) == 0 {
 		t.Error("no log lines")

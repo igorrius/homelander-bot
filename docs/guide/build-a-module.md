@@ -248,6 +248,10 @@ with a request to paste, what to check in the plan and how to set the module up,
 - the module's own lines (`info`, `warn`, `error`, `debug`);
 - phones, e-mails, tokens and secret settings are masked; the log keeps up to 10 000 lines or 7 days.
 
+When modules work together, the agent can also follow one event through all of them with `module_trace`: what
+started it, which modules got it, what each did and where it failed. It is kept as long as the log, without the
+events' contents.
+
 Common results:
 
 | Result | Means | What to do |

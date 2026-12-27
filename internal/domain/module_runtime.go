@@ -545,9 +545,9 @@ func (r *ModuleRuntime) enqueue(ctx context.Context, code, kind string, payload 
 	if err != nil {
 		return err
 	}
-	now := r.Now()
+	now, from := r.Now(), traceOf(inTrace(ctx))
 	if err := r.R.InstalledModules.Enqueue(ctx, &QueuedModuleEvent{Module: code, Kind: kind, Payload: b, Hops: hops,
-		NextAt: now, CreatedAt: now}); err != nil {
+		Trace: from.Trace, Step: newRunID(), Parent: from.Step, NextAt: now, CreatedAt: now}); err != nil {
 		return err
 	}
 	storage.AfterCommit(ctx, r.Wake)
@@ -561,7 +561,7 @@ func (r *ModuleRuntime) deliver(ctx context.Context, kind string, payload any, h
 	if err != nil {
 		return 0, err
 	}
-	n := 0
+	n, ctx := 0, inTrace(ctx)
 	err = r.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		for _, m := range mods {
 			if m.Code == skip || !m.Running() || !m.Manifest.Listens(kind) {
@@ -597,7 +597,7 @@ func (r *ModuleRuntime) OnDataChanged(ctx context.Context, e DataChanged) {
 		return
 	}
 	payload := map[string]any{"key": e.Key, "op": string(e.Op), "kind": string(e.Kind), "at": e.At.UTC().Format(time.RFC3339Nano)}
-	if _, err := r.deliver(ctx, ModuleEventDataChanged+e.Key, payload, e.Hops, ModuleOf(e.Owner)); err != nil {
+	if _, err := r.deliver(withTrace(ctx, e.Trace), ModuleEventDataChanged+e.Key, payload, e.Hops, ModuleOf(e.Owner)); err != nil {
 		r.Log.Warn("queueing data.changed for modules failed", "key", e.Key, "err", err)
 	}
 }
@@ -825,6 +825,9 @@ func (r *ModuleRuntime) Prune(ctx context.Context) error {
 	if _, err := r.R.InstalledModules.PruneLogs(ctx, moduleLogKeep, now.Add(-moduleLogMaxAge)); err != nil {
 		return err
 	}
+	if _, err := r.R.InstalledModules.PruneTrace(ctx, moduleLogKeep, now.Add(-moduleLogMaxAge)); err != nil {
+		return err
+	}
 	_, err := r.R.InstalledModules.PruneFailed(ctx, now.Add(-moduleFailedKeep))
 	return err
 }
@@ -891,6 +894,8 @@ type moduleRun struct {
 	// test is set while module_test runs a draft: writes are recorded and
 	// rolled back, key-value state lives in memory.
 	test *moduleTest
+	// did is what the run changed and sent, for the event trace.
+	did []ModuleTraceDid
 }
 
 func newRunID() string {
@@ -909,21 +914,29 @@ func (r *ModuleRuntime) handle(ctx context.Context, ev QueuedModuleEvent) error 
 		}
 		return err
 	}
+	if ev.Trace == "" { // queued by an earlier version
+		ev.Trace, ev.Step = newRunID(), newRunID()
+	}
+	run := &moduleRun{rt: r, mod: mod, ev: ev, id: newRunID()}
 	if !mod.Running() {
+		if ev.Attempts > 0 { // its earlier attempts are in the trace as still retrying
+			run.traceStep(ctx, TraceFailed, errors.New("the module was stopped before the next attempt"), 0)
+		}
 		return r.R.InstalledModules.Done(ctx, ev.ID)
 	}
 	if ev.Hops > ModuleMaxHops {
 		r.Log.Warn("module event dropped: too many hops", "module", mod.Code, "event", ev.Kind, "hops", ev.Hops)
+		run.traceStep(ctx, TraceFailed, fmt.Errorf("the event passed %d modules already", ModuleMaxHops), 0)
 		return r.R.InstalledModules.Done(ctx, ev.ID)
 	}
-	run := &moduleRun{rt: r, mod: mod, ev: ev, id: newRunID()}
 	event, err := json.Marshal(map[string]any{"type": ev.Kind, "id": ev.ID, "at": ev.CreatedAt.UTC().Format(time.RFC3339Nano),
 		"attempt": ev.Attempts + 1, "hops": ev.Hops, "data": ev.Payload})
 	if err != nil {
 		return err
 	}
 	start := time.Now()
-	runErr := r.R.Tx.InTx(context.WithValue(ctx, runKey{}, run), func(ctx context.Context) error {
+	runCtx := withTrace(context.WithValue(ctx, runKey{}, run), TraceRef{Trace: ev.Trace, Step: ev.Step})
+	runErr := r.R.Tx.InTx(runCtx, func(ctx context.Context) error {
 		ctx = withModuleHops(ctx, ev.Hops+1)
 		slot, err := r.slot(ctx, mod)
 		if err != nil {
@@ -936,6 +949,8 @@ func (r *ModuleRuntime) handle(ctx context.Context, ev QueuedModuleEvent) error 
 		if _, err := slot.inst.Call(ctx, "on_event", event); err != nil {
 			return err
 		}
+		// In the same transaction, so the step is there before anything it caused runs.
+		run.traceStep(ctx, TraceOK, nil, time.Since(start))
 		return r.R.InstalledModules.Done(ctx, ev.ID)
 	})
 	if runErr == nil && run.sends > 0 && !mod.Shadow {
@@ -1054,6 +1069,13 @@ func (r *ModuleRuntime) finish(ctx context.Context, run *moduleRun, runErr error
 	r.Log.Info("module run", "module", run.mod.Code, "event", eventKind(run.ev.Kind), "run", run.id,
 		"duration_ms", ms, "result", result)
 	r.m.run(ctx, run.mod.Code, eventKind(run.ev.Kind), result, d)
+	if runErr != nil {
+		state := TraceRetrying
+		if run.ev.Attempts+1 > moduleRetries {
+			state = TraceFailed
+		}
+		run.traceStep(ctx, state, runErr, d)
+	}
 
 	return r.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		m, err := r.R.InstalledModules.Get(ctx, run.mod.Code)
