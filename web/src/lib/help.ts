@@ -60,6 +60,7 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/proposals/:id', page: 'mcp', anchor: 'proposals' },
   { path: '/admin/modules', page: 'guide/modules' },
   { path: '/admin/modules/installed/:code', page: 'guide/modules', anchor: 'installed' },
+  { path: '/admin/modules/trace', page: 'guide/build-a-module', anchor: 'log' },
   { path: '/admin/m/:module/:page', page: 'guide/modules', anchor: 'module-pages' },
   { path: '/admin/service-accounts', page: 'guide/people', anchor: 'service-accounts' },
   { path: '/admin/modules/feed', page: 'guide/modules', anchor: 'feed' },
