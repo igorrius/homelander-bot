@@ -51,10 +51,9 @@ function languageLinks(relativePath: string): HeadConfig[] {
   return links
 }
 
-// The landing page and its slides are static pages in public/, outside the Markdown pages the sitemap lists.
+// The landing page is a static page in public/, outside the Markdown pages the sitemap lists.
 const staticPages = [
   { en: 'presentation/', uk: 'uk/presentation/' },
-  { en: 'presentation/slides/', uk: 'uk/presentation/slides/' },
 ]
 
 function sidebarEn(): DefaultTheme.SidebarItem[] {
