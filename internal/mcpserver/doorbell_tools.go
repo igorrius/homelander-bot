@@ -17,16 +17,33 @@ var signGuide string
 const signGuideURI = "homelander://guide/sign"
 
 type (
+	pointActionIn struct {
+		Module string `json:"module" jsonschema:"the module's code"`
+		Action string `json:"action" jsonschema:"one of its actions (manifest actions[].name)"`
+		Opens  bool   `json:"opens,omitempty" jsonschema:"true: it lets a visitor in; residents get it as a button on a ring from this place"`
+	}
+	pointActionOut struct {
+		pointActionIn
+		Label     map[string]string `json:"label,omitempty"`
+		Available bool              `json:"available" jsonschema:"false: no running module offers it now"`
+	}
+	offeredActionOut struct {
+		Module string            `json:"module"`
+		Action string            `json:"action"`
+		Label  map[string]string `json:"label"`
+	}
 	doorStatsIn struct {
 		Days int `json:"days,omitempty" jsonschema:"how many last days, 1..30, default 30 (rings are kept no longer)"`
 	}
 	pointOut struct {
-		ID    int64  `json:"id"`
-		Kind  string `json:"kind" jsonschema:"entrance, house or community (a place with a name of its own, such as a gate)"`
-		Title string `json:"title"`
-		Link  string `json:"link" jsonschema:"what its QR code carries"`
-		QRSVG string `json:"qr_svg,omitempty" jsonschema:"the bare code as an SVG picture, 80 mm with its empty edge"`
-		Calls int    `json:"calls" jsonschema:"rings in the last 30 days"`
+		ID      int64            `json:"id"`
+		Kind    string           `json:"kind" jsonschema:"entrance, house or community (a place with a name of its own, such as a gate)"`
+		Title   string           `json:"title"`
+		Link    string           `json:"link" jsonschema:"what its QR code carries"`
+		QRSVG   string           `json:"qr_svg,omitempty" jsonschema:"the bare code as an SVG picture, 80 mm with its empty edge"`
+		Calls   int              `json:"calls" jsonschema:"rings in the last 30 days"`
+		Rings   bool             `json:"rings" jsonschema:"a visitor may ring a flat here"`
+		Actions []pointActionOut `json:"actions" jsonschema:"what people who may do it are offered when they scan the code"`
 	}
 	freePlaceOut struct {
 		EntranceID int64  `json:"entrance_id,omitempty"`
@@ -37,14 +54,17 @@ type (
 		QR bool `json:"qr,omitempty" jsonschema:"true: add each code as a bare SVG picture"`
 	}
 	pointListOut struct {
-		Points []pointOut     `json:"points"`
-		Free   []freePlaceOut `json:"free" jsonschema:"entrances and houses without a code"`
+		Points  []pointOut         `json:"points"`
+		Free    []freePlaceOut     `json:"free" jsonschema:"entrances and houses without a code"`
+		Offered []offeredActionOut `json:"offered_actions" jsonschema:"actions of the running modules that a place may get"`
 	}
 	pointSaveIn struct {
-		ID         int64  `json:"id,omitempty" jsonschema:"omit to create a point; with it, only the name of a community point changes"`
-		EntranceID int64  `json:"entrance_id,omitempty"`
-		HouseID    int64  `json:"house_id,omitempty"`
-		Name       string `json:"name,omitempty" jsonschema:"for a place that is neither an entrance nor a house, up to 60 characters: \"Gate on Main Street\""`
+		ID         int64            `json:"id,omitempty" jsonschema:"omit to create a point; with it, omitted fields stay"`
+		EntranceID int64            `json:"entrance_id,omitempty"`
+		HouseID    int64            `json:"house_id,omitempty"`
+		Name       string           `json:"name,omitempty" jsonschema:"for a place that is neither an entrance nor a house, up to 60 characters: \"Gate on Main Street\""`
+		Rings      *bool            `json:"rings,omitempty" jsonschema:"a visitor may ring a flat; default true. false for a barrier or a gate that only opens (it then needs at least one action)"`
+		Actions    *[]pointActionIn `json:"actions,omitempty" jsonschema:"modules' actions at this place, up to 8; replaces the whole list"`
 	}
 	doorIDOut struct {
 		ID int64 `json:"id"`
@@ -86,6 +106,18 @@ type (
 	}
 )
 
+// use is what the point is to do: now with the given fields changed.
+func (in pointSaveIn) use(now domain.PointUse) domain.PointUse {
+	set(&now.Rings, in.Rings)
+	if in.Actions != nil {
+		now.Actions = make([]domain.PointAction, 0, len(*in.Actions))
+		for _, x := range *in.Actions {
+			now.Actions = append(now.Actions, domain.PointAction(x))
+		}
+	}
+	return now
+}
+
 func (t tools) addDoorbell(s *mcp.Server) {
 	d := t.d.Doors
 	url := strings.TrimRight(t.d.PublicURL, "/") + "/admin/modules/doorbell"
@@ -109,22 +141,32 @@ func (t tools) addDoorbell(s *mcp.Server) {
 			}
 			return d.Stats(ctx, in.Days)
 		}))
-	mcp.AddTool(s, &mcp.Tool{Name: "doorbell_point_list", Description: "The places with a printed QR code that rings flats: entrances, houses and places with a name " +
+	mcp.AddTool(s, &mcp.Tool{Name: "doorbell_point_list", Description: "The places with a printed QR code: what each does (rings flats, offers modules' actions such as opening a gate), entrances, houses and places with a name " +
 		"of their own (a gate), and the entrances and houses that have none yet. With qr: true, each code as a bare SVG picture. Flats' own codes are not listed: they are their residents'."},
 		handler(t, func(ctx context.Context, _ domain.Actor, in pointListIn) (pointListOut, error) {
-			out := pointListOut{Points: []pointOut{}, Free: []freePlaceOut{}}
+			out := pointListOut{Points: []pointOut{}, Free: []freePlaceOut{}, Offered: []offeredActionOut{}}
 			ps, err := d.Points(ctx, loc(ctx))
 			if err != nil {
 				return out, err
 			}
 			for _, p := range ps {
-				o := pointOut{ID: p.Point.ID, Kind: p.Point.Kind, Title: p.Title, Link: p.Link, Calls: p.Calls}
+				o := pointOut{ID: p.Point.ID, Kind: p.Point.Kind, Title: p.Title, Link: p.Link, Calls: p.Calls, Rings: p.Point.Rings, Actions: []pointActionOut{}}
+				for _, x := range p.Actions {
+					o.Actions = append(o.Actions, pointActionOut{pointActionIn(x.PointAction), x.Label, x.Available})
+				}
 				if in.QR {
 					if o.QRSVG, err = domain.QRSVG(p.Link); err != nil {
 						return out, err
 					}
 				}
 				out.Points = append(out.Points, o)
+			}
+			offered, err := d.OfferedActions(ctx)
+			if err != nil {
+				return out, err
+			}
+			for _, x := range offered {
+				out.Offered = append(out.Offered, offeredActionOut{x.Module, x.Name, x.Label})
 			}
 			free, err := d.FreePlaces(ctx, loc(ctx))
 			for _, f := range free {
@@ -133,16 +175,18 @@ func (t tools) addDoorbell(s *mcp.Server) {
 			return out, err
 		}))
 	mcp.AddTool(s, &mcp.Tool{Name: "doorbell_point_save", Description: "Gives a place a QR code to print: an entrance (entrance_id), a house (house_id) or a place with a name of its own (name). " +
-		"With id, renames a place of the last kind. An admin prints the sign in the panel."},
+		"With id, changes what is given: the name of a place of the last kind, rings, actions. " +
+		"Actions come from modules (doorbell_point_list, offered_actions) and give nobody a right: whoever scans the code is offered those they may use by the module's permission or a guest pass, " +
+		"and a guest whose phone the pass names needs no link. An admin prints the sign in the panel."},
 		handler(t, func(ctx context.Context, a domain.Actor, in pointSaveIn) (doorIDOut, error) {
 			if in.ID != 0 {
 				if in.EntranceID != 0 || in.HouseID != 0 {
-					return doorIDOut{}, inputError("a point stays where it is: with id, give only name")
+					return doorIDOut{}, inputError("a point stays where it is: with id, give name, rings or actions")
 				}
-				p, err := d.RenamePoint(ctx, in.ID, in.Name, a)
-				return doorIDOut{ID: p.ID}, err
+				return doorIDOut{ID: in.ID}, d.ChangePoint(ctx, in.ID, in.Name, in.use, a)
 			}
-			p, err := d.CreatePoint(ctx, domain.PointInput{EntranceID: in.EntranceID, HouseID: in.HouseID, Name: in.Name}, a)
+			use := in.use(domain.PointUse{Rings: true})
+			p, err := d.CreatePoint(ctx, domain.PointInput{EntranceID: in.EntranceID, HouseID: in.HouseID, Name: in.Name, Use: &use}, a)
 			return doorIDOut{ID: p.ID}, err
 		}))
 	mcp.AddTool(s, &mcp.Tool{Name: "doorbell_point_remove", Description: "Ask to take a place's QR code away. Nothing changes yet: everything printed with it would stop working for good " +

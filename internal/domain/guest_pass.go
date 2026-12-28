@@ -217,6 +217,11 @@ func mayIssueType(ctx context.Context, r Repos, u User, t GuestPassType) (bool, 
 // guestPerms are the permissions the person's passes give at now: of each pass active now, what its type gives that its
 // issuer may do and pass on now.
 func guestPerms(ctx context.Context, r Repos, userID int64, now time.Time) (PermSet, error) {
+	return guestPermsFrom(ctx, r, userID, now, nil)
+}
+
+// guestPermsFrom is guestPerms of the passes whose issuer from accepts; nil: any.
+func guestPermsFrom(ctx context.Context, r Repos, userID int64, now time.Time, from func(issuer int64) (bool, error)) (PermSet, error) {
 	if r.GuestPasses == nil || userID <= 0 {
 		return nil, nil
 	}
@@ -235,6 +240,13 @@ func guestPerms(ctx context.Context, r Repos, userID int64, now time.Time) (Perm
 	modules, risk := modulePermSet(catalog), riskOf(catalog)
 	out := PermSet{}
 	for _, g := range passes {
+		if from != nil {
+			if ok, err := from(g.IssuedBy); err != nil {
+				return nil, err
+			} else if !ok {
+				continue
+			}
+		}
 		t, issuer, ok, err := passSource(ctx, r, g)
 		if err != nil {
 			return nil, err

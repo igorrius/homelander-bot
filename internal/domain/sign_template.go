@@ -224,6 +224,11 @@ func (s *DoorService) sign(ctx context.Context, p QRPoint, loc string) (Sign, er
 	out := Sign{Link: s.QRLink(p), Values: s.SignValues(loc, place), Templates: slices.DeleteFunc(all, func(t SignTemplate) bool {
 		return !t.Enabled || t.Kind != place.Kind || t.HouseID != 0 && t.HouseID != place.HouseID
 	})}
+	if !p.Rings {
+		if err := s.actionWords(ctx, loc, p, out.Values); err != nil {
+			return Sign{}, err
+		}
+	}
 	if out.Modules, err = QRModules(out.Link); err != nil {
 		return Sign{}, err
 	}
@@ -239,6 +244,23 @@ func (s *DoorService) SignValues(loc string, p SignPlace) map[string]string {
 		v["step"+n] = s.t(loc, "sign.step"+n, nil)
 	}
 	return v
+}
+
+// actionWords puts what the code does in place of the ring: the name of the action that opens, or of the first one.
+func (s *DoorService) actionWords(ctx context.Context, loc string, p QRPoint, v map[string]string) error {
+	offered, err := s.OfferedActions(ctx)
+	if err != nil {
+		return err
+	}
+	v["call"], v["step3"] = s.t(loc, "sign.call.action", nil), s.t(loc, "sign.step3Action", nil)
+	views := atPoint(p, offered, true)
+	if len(views) == 0 {
+		views = atPoint(p, offered, false)
+	}
+	if len(views) > 0 {
+		v["call"] = moduleName(views[0].Label, loc, views[0].Name)
+	}
+	return nil
 }
 
 // SignPlaceholders are the words a template may use as {{word}}.

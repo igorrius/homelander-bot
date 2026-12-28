@@ -10,6 +10,8 @@ CREATE TABLE qr_points (
     house_id    INTEGER UNIQUE REFERENCES houses(id) ON DELETE CASCADE,
     premise_id  INTEGER UNIQUE REFERENCES premises(id) ON DELETE CASCADE,
     name        TEXT    NOT NULL DEFAULT '',
+    rings       INTEGER NOT NULL DEFAULT 1,     -- a visitor may ring a flat
+    actions     TEXT    NOT NULL DEFAULT '[]',  -- modules' actions at the place: [{"module", "action", "opens"}]
     created_at  TEXT    NOT NULL,
     CHECK ((kind = 'entrance') = (entrance_id IS NOT NULL) AND (kind = 'house') = (house_id IS NOT NULL)
         AND (kind = 'premise') = (premise_id IS NOT NULL))

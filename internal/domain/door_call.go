@@ -13,6 +13,9 @@ import (
 // DoorVisitors are what a visitor may say they are.
 var DoorVisitors = []string{"guest", "courier", "master", "visitor"}
 
+// AnswerOpened: a resident let the visitor in with a module's action.
+const AnswerOpened = "opened"
+
 // DoorCall is one ring of a flat. Its states and answers are those of calls to a car's owner.
 type DoorCall struct {
 	ID        int64
@@ -222,6 +225,14 @@ func (s *DoorService) Answer(ctx context.Context, userID, callID int64, answer s
 	if err := s.Modules.Require(ctx, DoorbellCode); err != nil {
 		return DoorCall{}, err
 	}
+	if !slices.Contains([]string{AnswerComing, AnswerPhone, AnswerCant, AnswerSpam}, answer) {
+		return DoorCall{}, &ValidationError{Fields: map[string]string{"answer": "invalid"}}
+	}
+	return s.record(ctx, userID, callID, answer)
+}
+
+// record saves a resident's answer and tells everyone.
+func (s *DoorService) record(ctx context.Context, userID, callID int64, answer string) (DoorCall, error) {
 	var c DoorCall
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		var err error
@@ -232,10 +243,9 @@ func (s *DoorService) Answer(ctx context.Context, userID, callID int64, answer s
 			return ErrNotFound
 		}
 		now := s.Now()
-		if !slices.Contains([]string{AnswerComing, AnswerPhone, AnswerCant, AnswerSpam}, answer) {
-			return &ValidationError{Fields: map[string]string{"answer": "invalid"}}
-		}
-		if !slices.Contains(c.answersFor(userID, now), answer) {
+		// Opening goes with any answer that is still possible.
+		may := c.answersFor(userID, now)
+		if !slices.Contains(may, answer) && (answer != AnswerOpened || len(may) == 0) {
 			return ErrCallClosed
 		}
 		if err := s.R.DoorCalls.SetAnswer(ctx, c.ID, userID, answer); err != nil {
@@ -252,7 +262,7 @@ func (s *DoorService) Answer(ctx context.Context, userID, callID int64, answer s
 		switch {
 		case answer == AnswerComing:
 			c.State, c.Answer, c.AnsweredBy, c.ExpiresAt = CallAnswered, answer, &userID, now.Add(DoorPhoneWait)
-		case answer == AnswerPhone:
+		case answer == AnswerPhone || answer == AnswerOpened:
 			c.State, c.Answer, c.AnsweredBy = CallAnswered, answer, &userID
 		case !left && cant: // spam alone tells the visitor nothing: the ring just ends unanswered
 			c.State = CallDeclined
@@ -353,6 +363,14 @@ func (s *DoorService) residentMessage(ctx context.Context, c DoorCall, t DoorTar
 		text += "\n\n" + s.t(loc, "state."+state, nil)
 	}
 	m := OutMessage{Text: text, HTML: true, Keyboard: [][]LinkButton{}}
+	_, open, err := s.openers(ctx, c, t.UserID)
+	if err != nil {
+		return OutMessage{}, err
+	}
+	for _, v := range open {
+		m.Keyboard = append(m.Keyboard, []LinkButton{{Text: "🔓 " + moduleName(v.Label, loc, v.Name),
+			Data: DoorButtonPrefix + "a:" + strconv.FormatInt(c.ID, 10) + ":o." + PointActionKey(v.Module, v.Name)}})
+	}
 	for _, a := range c.answersFor(t.UserID, s.Now()) {
 		m.Keyboard = append(m.Keyboard, []LinkButton{{Text: s.t(loc, "button."+a, nil),
 			Data: DoorButtonPrefix + "a:" + strconv.FormatInt(c.ID, 10) + ":" + a}})
@@ -476,6 +494,7 @@ type MyDoorCall struct {
 	Visitor string
 	Answer  string
 	Answers []string
+	Open    []ModuleActionView // what lets the visitor in
 }
 
 // MyCalls returns the rings that reached a person in the last 30 days, newest first.
@@ -496,6 +515,9 @@ func (s *DoorService) MyCalls(ctx context.Context, userID int64) ([]MyDoorCall, 
 	for _, c := range cs {
 		t, _ := c.target(userID)
 		v := MyDoorCall{Call: c, Answer: t.Answer, Answers: c.answersFor(userID, s.Now())}
+		if _, v.Open, err = s.openers(ctx, c, userID); err != nil {
+			return nil, err
+		}
 		if v.Place, err = s.premiseTitle(ctx, loc, c.PremiseID); err != nil {
 			return nil, err
 		}

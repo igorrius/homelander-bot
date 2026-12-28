@@ -1,0 +1,20 @@
+{
+  "code": "gate",
+  "version": "1.0.0",
+  "api": "homelander/v1",
+  "name": {"en": "Barrier", "uk": "Шлагбаум"},
+  "description": {
+    "en": "Opens the yard's barrier for residents and their guests, through the barrier's controller.",
+    "uk": "Відчиняє шлагбаум у двір мешканцям і їхнім гостям через контролер шлагбаума."
+  },
+  "events": [],
+  "data": {},
+  "http": ["controller.example.org"],
+  "permissions": [{"key": "open", "name": {"en": "Open the barrier", "uk": "Відчиняти шлагбаум"}}],
+  "actions": [{"name": "open", "label": {"en": "Open the barrier", "uk": "Відчинити шлагбаум"}, "permission": "open", "cooldown_s": 5}],
+  "settings": {"fields": [
+    {"key": "point", "type": "number", "label": {"en": "The barrier's QR point", "uk": "QR-місце шлагбаума"},
+      "help": {"en": "Its number in the list of places. Guests then open only by the code on the spot; empty: from anywhere",
+        "uk": "Його номер у списку місць. Тоді гості відчиняють лише за кодом на місці; порожньо: звідусіль"}}
+  ]}
+}

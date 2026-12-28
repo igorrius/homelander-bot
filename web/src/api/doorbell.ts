@@ -1,9 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
+import type { ActionResult, MyAction } from './moduleActions'
 import type { CallAnswer, CallState } from './vehicles'
+
+/** A module's action a code offers to those who may use it. */
+export interface PointAction {
+  module: string
+  action: string
+  /** It lets a visitor in: residents get it as a button on a ring. */
+  opens: boolean
+  moduleName?: Record<string, string> | null
+  label?: Record<string, string> | null
+  /** False: no running module offers it now. */
+  available?: boolean
+}
 
 /** Why a person's rings of a flat come or don't. */
 export type RingReason = 'on' | 'tenant' | 'chosen' | 'muted' | 'no_bot'
+
+/** What is saved of the chosen actions. */
+export const plainActions = (v: readonly PointAction[]) => v.map(({ module, action, opens }) => ({ module, action, opens }))
 
 /** One of the person's flats with its doorbell. */
 export interface MyDoor {
@@ -16,6 +32,7 @@ export interface MyDoor {
   mutedUntil: string | null
   /** Empty: the flat has no code of its own. */
   qrLink: string
+  actions: PointAction[]
 }
 
 /** A ring that reached the person. */
@@ -24,9 +41,11 @@ export interface DoorCall {
   place: string
   visitor: string
   state: CallState
-  answer: '' | CallAnswer
+  answer: '' | CallAnswer | 'opened'
   /** What the person may still answer. */
   answers: CallAnswer[]
+  /** What lets the visitor in. */
+  open: { key: string; label: Record<string, string>; confirm: boolean }[]
   createdAt: string
   expiresAt: string
 }
@@ -72,6 +91,9 @@ export interface DoorPoint {
   link: string
   /** Rings in the last 30 days. */
   calls: number
+  /** A visitor may ring a flat. */
+  rings: boolean
+  actions: PointAction[]
 }
 
 export interface PointInput {
@@ -89,6 +111,8 @@ export interface DoorbellAdmin {
   free: { entranceId?: number; houseId?: number; title: string }[]
   settings: DoorSettings
   stats: { calls: number; answered: number; declined: number; missed: number; spam: number; flatSigns: number }
+  /** Every action the running modules offer. */
+  offered: MyAction[]
 }
 
 const qk = {
@@ -103,7 +127,7 @@ const body = (method: string, v?: unknown): RequestInit => ({ method, body: v ==
 
 /** The person's doorbells and the rings of the last 30 days; refreshed while the page is open. */
 export function useMyDoorbell(enabled = true) {
-  return useQuery({ queryKey: qk.mine, enabled, refetchInterval: 15_000, queryFn: () => api<{ doors: MyDoor[]; calls: DoorCall[] }>('/me/doorbell') })
+  return useQuery({ queryKey: qk.mine, enabled, refetchInterval: 15_000, queryFn: () => api<{ doors: MyDoor[]; calls: DoorCall[]; offered: MyAction[] }>('/me/doorbell') })
 }
 
 function useMyDoorChange<V extends { premiseId: number }>(run: (v: V) => Promise<null>) {
@@ -133,6 +157,18 @@ export function useAnswerDoorCall() {
   })
 }
 
+/** Lets the visitor of a ring in; the module's answer comes back. */
+export function useOpenDoor() {
+  const qc = useQueryClient()
+  return useMutation<ActionResult, ApiError, { id: number; key: string }>({
+    mutationFn: ({ id, key }) => api(`/me/door-calls/${id}/open`, body('POST', { key })),
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.mine }),
+  })
+}
+
+/** Chooses the actions of the flat's own code. */
+export const useSetDoorActions = () => useMyDoorChange<{ premiseId: number; actions: PointAction[] }>(({ premiseId, actions }) => api(`/me/doorbell/${premiseId}/actions`, body('PUT', { actions })))
+
 /** Whose sign to draw: the person's own flat's, or a shared point's. */
 export type SignOwner = { premiseId: number } | { pointId: number }
 
@@ -156,6 +192,7 @@ function useAdminChange<V, R = null>(run: (v: V) => Promise<R>) {
 
 export const useCreatePoint = () => useAdminChange<PointInput, { id: number }>((v) => api('/admin/doorbell/points', body('POST', v)))
 export const useRenamePoint = () => useAdminChange<{ id: number; name: string }>(({ id, name }) => api(`/admin/doorbell/points/${id}`, body('PATCH', { name })))
+export const useSetPointUse = () => useAdminChange<{ id: number; rings: boolean; actions: PointAction[] }>(({ id, ...v }) => api(`/admin/doorbell/points/${id}/use`, body('PUT', v)))
 export const useReplacePoint = () => useAdminChange<number>((id) => api(`/admin/doorbell/points/${id}/replace`, body('POST')))
 export const useRemovePoint = () => useAdminChange<number>((id) => api(`/admin/doorbell/points/${id}`, body('DELETE')))
 export const useSaveDoorSettings = () => useAdminChange<DoorSettings, DoorSettings>((v) => api('/admin/doorbell/settings', body('PUT', v)))

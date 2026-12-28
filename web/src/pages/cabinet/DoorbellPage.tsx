@@ -2,10 +2,12 @@ import { Alert, Anchor, Button, Card, Group, Loader, Modal, SimpleGrid, Stack, S
 import { IconBell, IconBellOff, IconBellZ, IconQrcode } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMakeDoorQr, useMuteDoor, useMyDoorbell, useRemoveDoorQr, useSetRing, type MyDoor } from '../../api/doorbell'
+import { plainActions, useMakeDoorQr, useMuteDoor, useMyDoorbell, useRemoveDoorQr, useSetDoorActions, useSetRing, type MyDoor } from '../../api/doorbell'
+import type { MyAction } from '../../api/moduleActions'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { CountBadge } from '../../components/CountBadge'
 import { DoorCallCard } from '../../components/doorbell/DoorCallCard'
+import { PointActions } from '../../components/doorbell/PointActions'
 import { SignPrint } from '../../components/doorbell/SignPrint'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -52,8 +54,28 @@ function DoorCard({ d, onSign }: { d: MyDoor; onSign(): void }) {
   )
 }
 
+/** What the flat's code does besides ringing: actions of modules the person may use themselves. */
+function FlatActions({ d, offered }: { d: MyDoor; offered: readonly MyAction[] }) {
+  const { t } = useTranslation()
+  const save = useSetDoorActions()
+  const [actions, setActions] = useState(() => plainActions(d.actions))
+  if (offered.length === 0 && d.actions.length === 0) return null
+  const changed = JSON.stringify(actions) !== JSON.stringify(plainActions(d.actions))
+  return (
+    <Stack gap="xs" data-testid="flat-actions">
+      <Text fw={600}>{t('doorbell.actions.flatTitle')}</Text>
+      <Text size="sm" c="dimmed">{t('doorbell.actions.flatHint')}</Text>
+      <PointActions offered={offered} value={actions} onChange={setActions} />
+      {save.error && <Alert color="red" p="xs">{errorText(t, save.error)}</Alert>}
+      <Group justify="flex-end">
+        <Button size="xs" disabled={!changed} loading={save.isPending} onClick={() => save.mutate({ premiseId: d.premiseId, actions })} data-testid="flat-actions-save">{t('common.save')}</Button>
+      </Group>
+    </Stack>
+  )
+}
+
 /** The flat's sign to print, and its code's replacement and removal. */
-function FlatSign({ d, onDone }: { d: MyDoor; onDone(): void }) {
+function FlatSign({ d, offered, onDone }: { d: MyDoor; offered: readonly MyAction[]; onDone(): void }) {
   const { t } = useTranslation()
   const make = useMakeDoorQr()
   const remove = useRemoveDoorQr()
@@ -62,6 +84,7 @@ function FlatSign({ d, onDone }: { d: MyDoor; onDone(): void }) {
     <Stack>
       <Text size="sm">{t('doorbell.sign.intro')}</Text>
       <SignPrint of={{ premiseId: d.premiseId }} kind="flat" />
+      <FlatActions d={d} offered={offered} />
       {error && <Alert color="red" p="xs">{errorText(t, error)}</Alert>}
       <Group justify="space-between" gap="xs">
         <ConfirmButton size="xs" variant="light" message={t('doorbell.sign.replaceConfirm')} onConfirm={() => make.mutate({ premiseId: d.premiseId, replace: true })}>
@@ -83,7 +106,7 @@ export function DoorbellPage() {
   const [signFor, setSignFor] = useState<number | null>(null)
   if (q.isPending) return <Loader />
   if (q.isError) return <Alert color="red">{errorText(t, q.error)}</Alert>
-  const { doors, calls } = q.data
+  const { doors, calls, offered } = q.data
   const signDoor = doors.find((d) => d.premiseId === signFor && d.qrLink)
   return (
     <Stack gap="lg">
@@ -107,7 +130,7 @@ export function DoorbellPage() {
         </Stack>
       )}
       <Modal opened={signDoor !== undefined} onClose={() => setSignFor(null)} title={t('doorbell.sign.title', { place: signDoor?.title })} size="lg">
-        {signDoor && <FlatSign d={signDoor} onDone={() => setSignFor(null)} />}
+        {signDoor && <FlatSign d={signDoor} offered={offered} onDone={() => setSignFor(null)} />}
       </Modal>
     </Stack>
   )

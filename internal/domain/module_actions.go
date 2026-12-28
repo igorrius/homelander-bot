@@ -347,6 +347,11 @@ func (c *actionCooldowns) wait(key string, now time.Time, cool time.Duration) ti
 // ErrActionForbidden and ErrActionUnavailable say why not; a module that fails or does not answer gives a result with
 // Error "failed" or "timeout" (and a line in its log), never an error. Every call is in the audit log (#239).
 func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID int64, surface string) (ModuleActionResult, error) {
+	return r.RunActionAt(ctx, code, name, userID, surface, nil)
+}
+
+// RunActionAt is RunAction at a QR point, which the module gets in the event; nil: at none.
+func (r *ModuleRuntime) RunActionAt(ctx context.Context, code, name string, userID int64, surface string, at *ActionPoint) (ModuleActionResult, error) {
 	m, err := r.R.InstalledModules.Get(ctx, code)
 	if errors.Is(err, ErrNotFound) {
 		return ModuleActionResult{}, ErrActionUnavailable
@@ -390,6 +395,9 @@ func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID
 	perms, resident := rightsOf(m, u)
 	payload := map[string]any{"action": name, "user": userID, "surface": surface, "request": newRunID(),
 		"permissions": perms, "resident": resident}
+	if at != nil {
+		payload["point"] = at
+	}
 	own := u
 	if own.GuestPerms = nil; !mayRun(m, a, own) {
 		payload["guest"] = true // only a guest pass lets them

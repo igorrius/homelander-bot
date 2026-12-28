@@ -70,6 +70,10 @@ type DoorService struct {
 	// OnScan is told of an account that opened a door's code, so that other dialogs waiting for its text end; nil: none.
 	OnScan func(messenger, externalID string)
 
+	// Runtime runs the modules' actions at the points; Guests accepts passes by phone there. nil: neither.
+	Runtime *ModuleRuntime
+	Guests  *GuestPassService
+
 	dialogs doorDialogs
 }
 
@@ -225,6 +229,7 @@ type MyDoor struct {
 	Choice     *bool
 	MutedUntil *time.Time
 	Link       string // "": the flat has no code of its own
+	Actions    []PointActionView
 }
 
 // MyDoors returns a person's flats with their doorbells.
@@ -239,6 +244,10 @@ func (s *DoorService) MyDoors(ctx context.Context, userID int64) ([]MyDoor, erro
 	out := []MyDoor{}
 	if !u.Resident() {
 		return out, nil
+	}
+	offered, err := s.OfferedActions(ctx)
+	if err != nil {
+		return nil, err
 	}
 	rs, err := s.R.Residencies.ListByUser(ctx, userID)
 	if err != nil {
@@ -266,7 +275,7 @@ func (s *DoorService) MyDoors(ctx context.Context, userID int64) ([]MyDoor, erro
 		}
 		p, err := s.R.QRPoints.ByPremise(ctx, r.PremiseID)
 		if err == nil {
-			d.Link = s.QRLink(p)
+			d.Link, d.Actions = s.QRLink(p), p.ActionsOf(offered)
 		} else if !errors.Is(err, ErrNotFound) {
 			return nil, err
 		}

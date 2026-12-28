@@ -98,6 +98,8 @@ type issuableTypeDTO struct {
 	MaxActive   int    `json:"maxActive"`
 	// Left is how many more live passes of the type the person may have; null: no limit.
 	Left *int `json:"left"`
+	// Places are where a guest whose phone was typed may just scan the QR code.
+	Places []string `json:"places"`
 }
 
 // myGuestPasses lists the types the person may issue now and the passes they issued.
@@ -118,9 +120,16 @@ func (h handlerCtx) myGuestPasses(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	places := map[int64][]string{}
+	if h.api.Doors != nil {
+		if places, err = h.api.Doors.GuestPlaces(r.Context(), u.ID, types); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	out := make([]issuableTypeDTO, 0, len(types))
 	for _, t := range types {
-		out = append(out, issuableTypeDTO{t.ID, t.Name, t.Description, t.MaxHours, t.MaxActive, t.Left})
+		out = append(out, issuableTypeDTO{t.ID, t.Name, t.Description, t.MaxHours, t.MaxActive, t.Left, append([]string{}, places[t.ID]...)})
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"types": out, "passes": passes})
 }

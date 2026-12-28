@@ -97,7 +97,8 @@
       "revokeSure": "Revoke the pass “{{.Type}}”{{if .Name}} ({{.Name}}){{end}}? It stops working at once.",
       "yes": "Yes, revoke",
       "no": "Cancel",
-      "revoked": "The pass is revoked."
+      "revoked": "The pass is revoked.",
+      "arrived": "🎫 Your guest pass: {{.Type}}\nIt works until {{.Until}}.\n\nWhoever gave you the pass sees your name. Your name and phone number are erased {{.Days}} days after the pass ends, unless you have other access here."
     },
     "cabinet": {
       "offer": "Your resident cabinet is one tap away. The link logs you in, works once and only for 5 minutes — do not forward it.",
@@ -630,7 +631,8 @@
         "cant": "You answered: I can’t.",
         "spam": "You marked this as spam. This person can’t ring you any more.",
         "taken": "Someone has already answered.",
-        "missed": "Missed ring."
+        "missed": "Missed ring.",
+        "opened": "🔓 You opened."
       },
       "button": {
         "coming": "🏃 I’m coming",
@@ -642,7 +644,8 @@
         "coming": "🏃 {{.Place}}: someone is coming.",
         "phone": "📞 {{.Place}}: call {{.Phone}}",
         "cant": "🙅 {{.Place}}: nobody can come now.",
-        "expired": "{{.Place}}: nobody answered."
+        "expired": "{{.Place}}: nobody answered.",
+        "opened": "🔓 {{.Place}}: it is open for you."
       },
       "bot": {
         "askPhone": "🔔 {{.Place}}\n\nTo ring, share your phone number with the button below. Only the people you ring see it, with your name. You can’t ring without a number.\n\nYour name and number are erased {{.Days}} days after your last ring.",
@@ -658,7 +661,11 @@
         "cancel": "Cancel",
         "cancelled": "Cancelled.",
         "scanAgain": "Time is up. Scan the QR code again.",
-        "closed": "This ring has ended or someone has answered it."
+        "closed": "This ring has ended or someone has answered it.",
+        "askPhoneActions": "📍 {{.Place}}\n\nTo find out whether you are expected here, share your phone number with the button below. If there is a guest pass for it, you will see at once what you can do.\n\nIf there is none, the number is not kept.",
+        "menu": "📍 {{.Place}}\n\nHere is what you can do:",
+        "nothing": "There is nothing here for you now. If someone expects you, ask them for a guest pass for your phone number.",
+        "seen": "The residents you ring will see your name and number."
       },
       "sign": {
         "entrance": "Entrance",
@@ -667,7 +674,8 @@
         "nonresidential": "Unit",
         "call": {
           "entrance": "Ring an apartment",
-          "flat": "Ring the doorbell"
+          "flat": "Ring the doorbell",
+          "action": "Open"
         },
         "step1": "Scan the code",
         "step2": "Share your number",
@@ -677,7 +685,8 @@
           "embroidery": "Embroidery",
           "graphic": "Graphic",
           "artdeco": "Art deco"
-        }
+        },
+        "step3Action": "Press the button"
       }
     },
     "access": {

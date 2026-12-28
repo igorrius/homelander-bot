@@ -11,7 +11,7 @@ const pass: GuestPass = { id: 5, type: 'Відвідувач', note: 'Майст
   createdAt: '2026-12-27T10:00:00Z', startsAt: '2026-12-27T10:00:00Z', endsAt: '2099-12-27T13:00:00Z', longestEnd: '2099-12-28T10:00:00Z' }
 const type: GuestPassType = { id: 3, name: 'Відвідувач', description: '', enabled: true, permissions: ['module:gate.open'],
   issuers: { residents: true, statusIds: [], roleIds: [] }, maxActive: 2, maxHours: 24, active: 1 }
-const issuable = { id: 3, name: 'Відвідувач', description: '', maxHours: 24, maxActive: 2, left: 1 }
+const issuable = { id: 3, name: 'Відвідувач', description: '', maxHours: 24, maxActive: 2, left: 1, places: ['Шлагбаум'] }
 const routes = {
   ...adminRoutes,
   'GET /admin/permissions': { body: [...permissionCatalog, ...gatePermissions] },

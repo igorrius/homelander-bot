@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -24,26 +25,38 @@ var (
 	_ domain.SignTemplateRepo = SignTemplates{}
 )
 
-const pointSelect = `SELECT id, code, kind, entrance_id, house_id, premise_id, name, created_at FROM qr_points `
+const pointSelect = `SELECT id, code, kind, entrance_id, house_id, premise_id, name, rings, actions, created_at FROM qr_points `
 
 func scanPoint(s scanner) (domain.QRPoint, error) {
 	var (
 		p                        domain.QRPoint
 		entrance, house, premise sql.NullInt64
-		at                       string
+		actions, at              string
 	)
-	if err := s.Scan(&p.ID, &p.Code, &p.Kind, &entrance, &house, &premise, &p.Name, &at); err != nil {
+	if err := s.Scan(&p.ID, &p.Code, &p.Kind, &entrance, &house, &premise, &p.Name, &p.Rings, &actions, &at); err != nil {
 		return domain.QRPoint{}, mapErr(err)
 	}
 	p.EntranceID, p.HouseID, p.PremiseID, p.CreatedAt = intPtr(entrance), intPtr(house), intPtr(premise), parseTime(at)
-	return p, nil
+	return p, json.Unmarshal([]byte(actions), &p.Actions)
+}
+
+func pointActions(p domain.QRPoint) (string, error) {
+	if len(p.Actions) == 0 {
+		return "[]", nil
+	}
+	b, err := json.Marshal(p.Actions)
+	return string(b), err
 }
 
 // Create stores a point; a place that has one is ErrConflict.
 func (r QRPoints) Create(ctx context.Context, p *domain.QRPoint) error {
-	return mapErr(r.DB.Q(ctx).QueryRowContext(ctx, `INSERT INTO qr_points (code, kind, entrance_id, house_id, premise_id, name, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`, p.Code, p.Kind, nullInt(p.EntranceID), nullInt(p.HouseID), nullInt(p.PremiseID),
-		p.Name, fmtTime(p.CreatedAt)).Scan(&p.ID))
+	actions, err := pointActions(*p)
+	if err != nil {
+		return err
+	}
+	return mapErr(r.DB.Q(ctx).QueryRowContext(ctx, `INSERT INTO qr_points (code, kind, entrance_id, house_id, premise_id, name, rings, actions, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, p.Code, p.Kind, nullInt(p.EntranceID), nullInt(p.HouseID), nullInt(p.PremiseID),
+		p.Name, p.Rings, actions, fmtTime(p.CreatedAt)).Scan(&p.ID))
 }
 
 func (r QRPoints) one(ctx context.Context, where string, arg any) (domain.QRPoint, error) {
@@ -75,9 +88,14 @@ func (r QRPoints) CountPremise(ctx context.Context) (int, error) {
 	return queryInt(ctx, r.DB, `SELECT count(*) FROM qr_points WHERE kind = 'premise'`)
 }
 
-// Update saves a point's code and name.
+// Update saves a point's code, name and what it does.
 func (r QRPoints) Update(ctx context.Context, p domain.QRPoint) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE qr_points SET code = ?, name = ? WHERE id = ?`, p.Code, p.Name, p.ID)
+	actions, err := pointActions(p)
+	if err != nil {
+		return err
+	}
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE qr_points SET code = ?, name = ?, rings = ?, actions = ? WHERE id = ?`, p.Code, p.Name, p.Rings,
+		actions, p.ID)
 	return affectedOne(res, err)
 }
 

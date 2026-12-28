@@ -20,8 +20,10 @@ type doorDialog struct {
 	userID    int64  // a resident; 0: someone from outside
 	name      string // of someone from outside, as in their messenger account
 	phone     string // "" until they shared it
+	known     bool   // the phone is a guest's account's: they are told who will see it
 	houseID   int64  // the house chosen at a community's gate
 	premiseID int64
+	menu      bool // the point's actions are shown: a text is not a flat's number yet
 	expires   time.Time
 }
 
@@ -111,7 +113,7 @@ func (s *DoorService) OnStart(ctx context.Context, messenger, fromExternalID, ch
 	}
 	d := doorDialog{code: code, chatID: chatID, loc: loc}
 	if u.Resident() {
-		d.userID = u.ID
+		d.userID, d.phone = u.ID, u.Phone
 	} else {
 		o, err := s.R.Outsiders.ByAccount(ctx, messenger, fromExternalID)
 		if err == nil { // they rang or called before: the phone is known
@@ -119,17 +121,36 @@ func (s *DoorService) OnStart(ctx context.Context, messenger, fromExternalID, ch
 		} else if !errors.Is(err, ErrNotFound) {
 			return true, err
 		}
+		if d.phone == "" && u.Status == StatusActive { // a guest
+			d.name, d.phone = strings.TrimSpace(u.FirstName+" "+u.LastName), u.Phone
+			d.known = true
+		}
 	}
-	if d.userID == 0 && d.phone == "" {
+	if d.phone == "" {
 		place, err := s.pointTitle(ctx, loc, p, false)
 		if err != nil {
 			return true, err
 		}
 		s.dialogs.set(key, d, s.Now())
-		return say(OutMessage{Text: s.t(loc, "bot.askPhone", map[string]any{"Place": place, "Days": int(OutsiderKeep / (24 * time.Hour))}),
+		ask := "bot.askPhone"
+		if !p.Rings {
+			ask = "bot.askPhoneActions"
+		}
+		return say(OutMessage{Text: s.t(loc, ask, map[string]any{"Place": place, "Days": int(OutsiderKeep / (24 * time.Hour))}),
 			AskPhone: s.I18n.T(loc, "bot.start.button", nil, nil)})
 	}
-	m, err := s.next(ctx, key, d, p)
+	var passes []GuestPass
+	who := u.ID
+	if err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		g, taken, err := s.expected(ctx, p, account{typ: messenger, externalID: fromExternalID, chatID: chatID}, d.name, d.phone)
+		if g != nil {
+			who, passes = g.ID, taken
+		}
+		return err
+	}); err != nil {
+		return true, err
+	}
+	m, err := s.arrive(ctx, key, d, p, who, passes)
 	if err != nil {
 		return true, err
 	}
@@ -168,11 +189,20 @@ func (s *DoorService) takePhone(ctx context.Context, acct account, name, phone s
 		return Activation{}, false, err
 	}
 	d.name, d.phone = truncateRunes(strings.Join(strings.Fields(name), " "), maxOutsiderName), phone
-	m, err := s.next(ctx, key, d, p)
+	out := Activation{Result: DoorPhoneTaken}
+	g, passes, err := s.expected(ctx, p, acct, name, phone)
 	if err != nil {
 		return Activation{}, false, err
 	}
-	return Activation{Result: DoorPhoneTaken, Then: &m}, true, nil
+	if g != nil {
+		out.Result, out.User = GuestPassGranted, *g
+	}
+	m, err := s.arrive(ctx, key, d, p, out.User.ID, passes)
+	if err != nil {
+		return Activation{}, false, err
+	}
+	out.Then = &m
+	return out, true, nil
 }
 
 // next keeps the dialog and asks for what it still lacks.
@@ -242,7 +272,7 @@ func (s *DoorService) flats(ctx context.Context, p QRPoint, d doorDialog) ([]Pre
 func (s *DoorService) OnText(ctx context.Context, messenger, fromExternalID, text string) (bool, error) {
 	key := dialogKey(messenger, fromExternalID)
 	d, ok := s.dialogs.get(key, s.Now())
-	if !ok || d.premiseID != 0 || d.userID == 0 && d.phone == "" || strings.HasPrefix(strings.TrimSpace(text), "/") {
+	if !ok || d.menu || d.premiseID != 0 || d.userID == 0 && d.phone == "" || strings.HasPrefix(strings.TrimSpace(text), "/") {
 		return false, nil
 	}
 	p, err := s.pointByCode(ctx, d.code)
@@ -299,8 +329,11 @@ func (s *DoorService) OnButton(ctx context.Context, messenger, fromExternalID, _
 		return ButtonReply{Keep: true}, err
 	}
 	kind, arg, _ := strings.Cut(strings.TrimPrefix(data, DoorButtonPrefix), ":")
-	if kind == "a" {
+	switch kind {
+	case "a":
 		return s.answerButton(ctx, messenger, fromExternalID, arg)
+	case "m":
+		return s.menuButton(ctx, messenger, fromExternalID, arg)
 	}
 	key := dialogKey(messenger, fromExternalID)
 	d, ok := s.dialogs.get(key, s.Now())
@@ -326,7 +359,12 @@ func (s *DoorService) OnButton(ctx context.Context, messenger, fromExternalID, _
 		return ButtonReply{Keep: true}, err
 	}
 	id, _ := strconv.ParseInt(arg, 10, 64)
+	if !p.Rings {
+		return done("bot.scanAgain", nil)
+	}
 	switch kind {
+	case "r":
+		d.menu = false
 	case "h":
 		hs, err := s.R.Houses.List(ctx, false)
 		if err != nil {
@@ -375,6 +413,9 @@ func (s *DoorService) OnButton(ctx context.Context, messenger, fromExternalID, _
 	if err != nil {
 		return ButtonReply{Keep: true}, err
 	}
+	if kind == "r" && d.known {
+		m.Text += "\n\n" + s.t(d.loc, "bot.seen", nil)
+	}
 	return ButtonReply{Text: m.Text, Keyboard: m.Keyboard}, nil
 }
 
@@ -388,6 +429,13 @@ func (s *DoorService) answerButton(ctx context.Context, messenger, fromExternalI
 	if err != nil {
 		return ButtonReply{Keep: true}, nil
 	}
+	u, err := s.R.Users.Get(ctx, ch.UserID)
+	if err != nil {
+		return ButtonReply{Keep: true}, err
+	}
+	if key, ok := strings.CutPrefix(answer, "o."); ok {
+		return s.openButton(ctx, u, id, key)
+	}
 	c, err := s.Answer(ctx, ch.UserID, id, answer)
 	toast := "state." + answer
 	if errors.Is(err, ErrCallClosed) {
@@ -395,10 +443,6 @@ func (s *DoorService) answerButton(ctx context.Context, messenger, fromExternalI
 	} else if errors.Is(err, ErrNotFound) {
 		return ButtonReply{Keep: true}, nil
 	} else if err != nil {
-		return ButtonReply{Keep: true}, err
-	}
-	u, err := s.R.Users.Get(ctx, ch.UserID)
-	if err != nil {
 		return ButtonReply{Keep: true}, err
 	}
 	t, _ := c.target(ch.UserID)

@@ -1,22 +1,25 @@
-import { Alert, Button, Card, Group, Loader, Modal, NumberInput, Select, SimpleGrid, Stack, Tabs, Text, TextInput } from '@mantine/core'
-import { IconBell, IconDoor, IconPalette, IconPencil, IconPlus, IconPrinter, IconSettings } from '@tabler/icons-react'
+import { Alert, Anchor, Button, Card, Group, Loader, Modal, NumberInput, Select, SimpleGrid, Stack, Switch, Tabs, Text, TextInput } from '@mantine/core'
+import { IconBell, IconDoor, IconPalette, IconPencil, IconPlus, IconPrinter, IconQrcode, IconSettings } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
-import { useCreatePoint, useDoorbellAdmin, useRemovePoint, useRenamePoint, useReplacePoint, useSaveDoorSettings, useSignTemplates, type DoorbellAdmin,
+import { plainActions, useCreatePoint, useDoorbellAdmin, useRemovePoint, useRenamePoint, useReplacePoint, useSaveDoorSettings, useSetPointUse, useSignTemplates, type DoorbellAdmin,
   type DoorPoint } from '../../api/doorbell'
+import { pickText } from '../../api/installedModules'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { CountBadge } from '../../components/CountBadge'
+import { PointActions } from '../../components/doorbell/PointActions'
 import { SignPrint } from '../../components/doorbell/SignPrint'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText, useApiErrors } from '../../lib/errors'
+import { helpUrl } from '../../lib/help'
 import { useCan } from '../../lib/permissions'
 import { ModuleGate } from './ModuleOff'
 import { SignDesigns } from './SignDesigns'
 
-function PointCard({ p, onPrint, onRename }: { p: DoorPoint; onPrint(): void; onRename(): void }) {
-  const { t } = useTranslation()
+function PointCard({ p, onPrint, onUse, onRename }: { p: DoorPoint; onPrint(): void; onUse(): void; onRename(): void }) {
+  const { t, i18n } = useTranslation()
   const replace = useReplacePoint()
   const remove = useRemovePoint()
   const error = replace.error ?? remove.error
@@ -25,11 +28,15 @@ function PointCard({ p, onPrint, onRename }: { p: DoorPoint; onPrint(): void; on
       <Group justify="space-between" gap="sm">
         <Stack gap={2} style={{ minWidth: 0 }}>
           <Text fw={600}>{p.title}</Text>
-          <Text size="sm" c="dimmed">{t('admin.doorbell.points.calls', { n: p.calls })}</Text>
+          <Text size="sm" c="dimmed">
+            {[...(p.rings ? [t('admin.doorbell.points.calls', { n: p.calls })] : []),
+              ...p.actions.map((a) => (pickText(a.label ?? {}, i18n.language) || a.action) + (a.available === false ? ` (${t('admin.doorbell.use.off')})` : ''))].join(' · ')}
+          </Text>
           {error && <Text size="sm" c="red">{errorText(t, error)}</Text>}
         </Stack>
         <Group gap="xs" grow preventGrowOverflow={false}>
           <Button size="xs" leftSection={<IconPrinter size={14} />} onClick={onPrint} data-testid={`point-print-${p.id}`}>{t('admin.doorbell.points.print')}</Button>
+          <Button size="xs" variant="light" leftSection={<IconQrcode size={14} />} onClick={onUse} data-testid={`point-use-${p.id}`}>{t('admin.doorbell.use.button')}</Button>
           {p.kind === 'community' && (
             <Button size="xs" variant="light" leftSection={<IconPencil size={14} />} onClick={onRename}>{t('admin.doorbell.points.rename')}</Button>
           )}
@@ -76,6 +83,34 @@ function AddPoint({ free, onDone }: { free: DoorbellAdmin['free']; onDone(id: nu
   )
 }
 
+/** What a place's code does: rings flats, offers modules' actions, or both. */
+function PointUse({ p, offered, onDone }: { p: DoorPoint; offered: DoorbellAdmin['offered']; onDone(): void }) {
+  const { t, i18n } = useTranslation()
+  const save = useSetPointUse()
+  const [rings, setRings] = useState(p.rings)
+  const [actions, setActions] = useState(() => plainActions(p.actions))
+  const { message } = useApiErrors(save.error)
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); save.mutate({ id: p.id, rings, actions }, { onSuccess: onDone }) }}>
+      <Stack>
+        <Switch checked={rings} onChange={(e) => setRings(e.currentTarget.checked)} label={t('admin.doorbell.use.rings')} description={t('admin.doorbell.use.ringsHint')} data-testid="use-rings" />
+        <Stack gap={4}>
+          <Text fw={600}>{t('admin.doorbell.use.actions')}</Text>
+          <Text size="sm" c="dimmed">{t('admin.doorbell.use.actionsHint')}</Text>
+        </Stack>
+        {offered.length + actions.length > 0 ? <PointActions offered={offered} value={actions} onChange={setActions} /> : (
+          <Text size="sm">
+            {t('admin.doorbell.use.none')}{' '}
+            <Anchor href={helpUrl({ page: 'guide/doorbell', anchor: 'actions' }, i18n.language)} target="_blank" rel="noopener" size="sm">{t('admin.doorbell.use.how')}</Anchor>
+          </Text>
+        )}
+        {message && <Alert color="red" p="xs">{message}</Alert>}
+        <Group justify="flex-end"><Button type="submit" disabled={!rings && actions.length === 0} loading={save.isPending} data-testid="use-save">{t('common.save')}</Button></Group>
+      </Stack>
+    </form>
+  )
+}
+
 function RenamePoint({ p, onDone }: { p: DoorPoint; onDone(): void }) {
   const { t } = useTranslation()
   const rename = useRenamePoint()
@@ -98,6 +133,8 @@ function Points({ data }: { data: DoorbellAdmin }) {
   const [adding, setAdding] = useState(false)
   const [printId, setPrintId] = useState<number | null>(null)
   const [renaming, setRenaming] = useState<DoorPoint | null>(null)
+  const [useId, setUseId] = useState<number | null>(null)
+  const using = data.points.find((p) => p.id === useId)
   const print = data.points.find((p) => p.id === printId)
   const add = <Button leftSection={<IconPlus size={16} />} onClick={() => setAdding(true)} data-testid="point-add">{t('admin.doorbell.points.add')}</Button>
   return (
@@ -114,7 +151,7 @@ function Points({ data }: { data: DoorbellAdmin }) {
       {data.points.length === 0 ? <EmptyState icon={IconDoor} title={t('admin.doorbell.points.empty')} hint={t('admin.doorbell.points.emptyHint')} action={add} /> : (
         <>
           <Group justify="flex-end">{add}</Group>
-          <Stack gap="sm">{data.points.map((p) => <PointCard key={p.id} p={p} onPrint={() => setPrintId(p.id)} onRename={() => setRenaming(p)} />)}</Stack>
+          <Stack gap="sm">{data.points.map((p) => <PointCard key={p.id} p={p} onPrint={() => setPrintId(p.id)} onUse={() => setUseId(p.id)} onRename={() => setRenaming(p)} />)}</Stack>
         </>
       )}
       <Modal opened={adding} onClose={() => setAdding(false)} title={t('admin.doorbell.points.add')}>
@@ -122,6 +159,9 @@ function Points({ data }: { data: DoorbellAdmin }) {
       </Modal>
       <Modal opened={print !== undefined} onClose={() => setPrintId(null)} title={t('admin.doorbell.points.signTitle', { place: print?.title })} size="xl">
         {print && <SignPrint of={{ pointId: print.id }} kind="entrance" />}
+      </Modal>
+      <Modal opened={using !== undefined} onClose={() => setUseId(null)} title={t('admin.doorbell.use.title', { place: using?.title })} size="lg">
+        {using && <PointUse p={using} offered={data.offered} onDone={() => setUseId(null)} />}
       </Modal>
       <Modal opened={renaming !== null} onClose={() => setRenaming(null)} title={t('admin.doorbell.points.rename')}>
         {renaming && <RenamePoint p={renaming} onDone={() => setRenaming(null)} />}

@@ -17,6 +17,7 @@ export function CarQrPage() {
   const site = useSite()
   const q = useCarQr(code)
   const door = q.data?.kind === 'door'
+  const what = !door ? 'car' : q.data?.rings === false ? 'action' : 'door'
   const dead = q.error instanceof ApiError && q.error.status === 404
   return (
     <>
@@ -28,8 +29,8 @@ export function CarQrPage() {
           {q.isError && <Alert color={dead ? 'yellow' : 'red'}>{dead ? t('carQr.dead') : errorText(t, q.error)}</Alert>}
           {q.data && (
             <>
-              <Text>{t(door ? 'carQr.doorIntro' : 'carQr.intro')}</Text>
-              <Text>{t(door ? 'carQr.doorPhone' : 'carQr.phone')}</Text>
+              <Text>{t({ car: 'carQr.intro', door: 'carQr.doorIntro', action: 'carQr.actionIntro' }[what])}</Text>
+              <Text>{t({ car: 'carQr.phone', door: 'carQr.doorPhone', action: 'carQr.actionPhone' }[what])}</Text>
               <Button component="a" href={q.data.botLink} size="md" leftSection={<IconBrandTelegram size={20} />} data-testid="car-qr-open">
                 {t('carQr.open')}
               </Button>

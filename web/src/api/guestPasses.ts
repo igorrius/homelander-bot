@@ -35,6 +35,8 @@ export interface IssuableType {
   maxHours: number
   maxActive: number
   left: number | null
+  /** Where a guest whose phone was typed may just scan the QR code. */
+  places: string[]
 }
 
 export interface MyGuestPasses {

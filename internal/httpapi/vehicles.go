@@ -166,11 +166,11 @@ func (h handlerCtx) printedQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code, botURL := r.PathValue("code"), h.api.Messenger.BotURL()
-	out := map[string]string{"kind": "car"}
+	out := map[string]any{"kind": "car"}
 	link, err := h.api.Vehicles.QRBotLink(r.Context(), botURL, code)
 	if errors.Is(err, domain.ErrNotFound) && h.api.Doors != nil {
 		out["kind"] = "door"
-		link, out["place"], err = h.api.Doors.QRBotLink(r.Context(), botURL, code, h.reportLocale(r))
+		link, out["place"], out["rings"], err = h.api.Doors.QRBotLink(r.Context(), botURL, code, h.reportLocale(r))
 	}
 	if err != nil {
 		h.fail(w, err)

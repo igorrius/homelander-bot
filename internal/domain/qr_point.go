@@ -14,7 +14,7 @@ import (
 )
 
 // QR points: places of the community that carry a printed code. A point says only where it is; the housing stock says
-// everything else about the place. The doorbell is what a point does today.
+// everything else about the place. Its code rings flats and offers modules' actions (door_actions.go).
 
 // Kinds of points: where the printed code hangs.
 const (
@@ -35,7 +35,8 @@ type QRPoint struct {
 	HouseID    *int64
 	PremiseID  *int64
 	Name       string // only of a community's point
-	CreatedAt  time.Time
+	PointUse
+	CreatedAt time.Time
 }
 
 // QRPointRepo stores points. A place has at most one; the community may have many.
@@ -68,14 +69,16 @@ type PointInput struct {
 	EntranceID int64
 	HouseID    int64
 	Name       string
+	Use        *PointUse // nil: rings only
 }
 
 // PointView is a point as those who manage it see it.
 type PointView struct {
-	Point QRPoint
-	Title string // "House 1, entrance 2"
-	Link  string
-	Calls int // rings in the last 30 days
+	Point   QRPoint
+	Title   string // "House 1, entrance 2"
+	Link    string
+	Calls   int // rings in the last 30 days
+	Actions []PointActionView
 }
 
 // SignPlace is what a sign may say about its place.
@@ -105,13 +108,17 @@ func (s *DoorService) Points(ctx context.Context, loc string) ([]PointView, erro
 	if err != nil {
 		return nil, err
 	}
+	offered, err := s.OfferedActions(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]PointView, 0, len(ps))
 	for _, p := range ps {
 		title, err := s.pointTitle(ctx, loc, p, true)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, PointView{Point: p, Title: title, Link: s.QRLink(p), Calls: calls[p.ID]})
+		out = append(out, PointView{Point: p, Title: title, Link: s.QRLink(p), Calls: calls[p.ID], Actions: p.ActionsOf(offered)})
 	}
 	slices.SortStableFunc(out, func(a, b PointView) int { return strings.Compare(a.Title, b.Title) })
 	return out, nil
@@ -122,7 +129,17 @@ func (s *DoorService) CreatePoint(ctx context.Context, in PointInput, a Actor) (
 	if err := s.Modules.Require(ctx, DoorbellCode); err != nil {
 		return QRPoint{}, err
 	}
-	p := QRPoint{Name: strings.Join(strings.Fields(in.Name), " ")}
+	p := QRPoint{Name: strings.Join(strings.Fields(in.Name), " "), PointUse: PointUse{Rings: true}}
+	if in.Use != nil {
+		offered, err := s.OfferedActions(ctx)
+		if err != nil {
+			return QRPoint{}, err
+		}
+		if err := checkUse(*in.Use, nil, offered); err != nil {
+			return QRPoint{}, err
+		}
+		p.PointUse = *in.Use
+	}
 	switch {
 	case in.EntranceID != 0 && in.HouseID == 0:
 		if _, err := s.R.Entrances.Get(ctx, in.EntranceID); err != nil {
@@ -180,6 +197,13 @@ func (s *DoorService) auditPoint(ctx context.Context, a Actor, action string, p 
 	}
 	if p.Name != "" {
 		d["name"] = p.Name
+	}
+	if action == ActPointChanged {
+		names := make([]string, 0, len(p.Actions))
+		for _, x := range p.Actions {
+			names = append(names, x.Module+"."+x.Action)
+		}
+		d["rings"], d["actions"] = p.Rings, names
 	}
 	return s.audit(ctx, a, action, QRPointTarget(p.ID), d)
 }
@@ -269,7 +293,7 @@ func (s *DoorService) MakeFlatPoint(ctx context.Context, userID, premiseID int64
 	p, err := s.R.QRPoints.ByPremise(ctx, premiseID)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return s.createPoint(ctx, QRPoint{Kind: PointPremise, PremiseID: &premiseID}, a)
+		return s.createPoint(ctx, QRPoint{Kind: PointPremise, PremiseID: &premiseID, PointUse: PointUse{Rings: true}}, a)
 	case err != nil || !replace:
 		return p, err
 	}
@@ -316,6 +340,11 @@ func (s *DoorService) pointByCode(ctx context.Context, code string) (QRPoint, er
 	if err != nil {
 		return QRPoint{}, err
 	}
+	return s.works(ctx, p)
+}
+
+// works returns the point unless its house is archived.
+func (s *DoorService) works(ctx context.Context, p QRPoint) (QRPoint, error) {
 	houseID, err := s.pointHouse(ctx, p)
 	if err != nil || houseID == 0 {
 		return p, err
@@ -342,16 +371,17 @@ func (s *DoorService) pointHouse(ctx context.Context, p QRPoint) (int64, error) 
 	return 0, nil
 }
 
-// QRBotLink is the bot's link for a code that works and the place it is at; ErrNotFound for any other.
-func (s *DoorService) QRBotLink(ctx context.Context, botURL, code, loc string) (link, place string, err error) {
+// QRBotLink is the bot's link for a code that works, the place it is at and whether flats can be rung there;
+// ErrNotFound for any other.
+func (s *DoorService) QRBotLink(ctx context.Context, botURL, code, loc string) (link, place string, rings bool, err error) {
 	p, err := s.pointByCode(ctx, code)
 	if err != nil {
-		return "", "", err
+		return "", "", false, err
 	}
 	if place, err = s.pointTitle(ctx, loc, p, false); err != nil {
-		return "", "", err
+		return "", "", false, err
 	}
-	return strings.TrimRight(botURL, "/") + "?start=" + DoorStartPrefix + code, place, nil
+	return strings.TrimRight(botURL, "/") + "?start=" + DoorStartPrefix + code, place, p.Rings, nil
 }
 
 // inHouse names something in a house: "House 1, entrance 2"; the house is left out when it is the only one, unless full.

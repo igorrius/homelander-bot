@@ -3126,7 +3126,7 @@
     },
     "doorbell": {
       "title": "Doorbell",
-      "description": "QR codes at entrances, houses and gates: a visitor rings an apartment through the bot.",
+      "description": "QR codes at entrances, houses, gates and barriers: a visitor rings an apartment, and residents and guests with a pass open.",
       "tabs": {
         "points": "Places",
         "designs": "Designs",
@@ -3146,7 +3146,7 @@
         "empty": "No place has a code yet",
         "emptyHint": "Add an entrance, a house or a gate and print its sign.",
         "where": "Where the code will hang",
-        "whereHint": "A visitor can ring only the apartments of this place.",
+        "whereHint": "A visitor can ring only the apartments of this place. What else the code does can be changed later.",
         "own": "Another place (a shared gate, a barrier)",
         "name": "Name",
         "nameHint": "The visitor sees it. If there are several houses, the bot asks which one they are visiting.",
@@ -3184,6 +3184,17 @@
         "callsPerDay": "Rings a day by one person",
         "callsPerDayHint": "From 1 to 500.",
         "rules": "Also, the same apartment can be rung once in 2 minutes and at most 3 times an hour. Someone whom three apartments marked as spam in a day can't ring anyone until tomorrow."
+      },
+      "use": {
+        "button": "What the code does",
+        "title": "What the code does: {{place}}",
+        "rings": "Ring apartments",
+        "ringsHint": "Turn it off for a barrier or a gate that only opens.",
+        "actions": "Actions of modules",
+        "actionsHint": "Whoever scans the code sees only the actions they may use: a resident by their role, a guest by a pass for their phone number. The code itself gives no rights.",
+        "none": "No module offers an action yet, such as “Open”. Your AI can build one for your lock or barrier.",
+        "how": "How it works",
+        "off": "not available"
       }
     },
     "residentList": {
@@ -4239,7 +4250,8 @@
         "point_replaced": "QR code of a place replaced",
         "point_removed": "QR code of a place removed",
         "sign_saved": "Sign design saved",
-        "sign_removed": "Sign design deleted"
+        "sign_removed": "Sign design deleted",
+        "point_changed": "What a place's QR code does changed"
       },
       "resident_list": {
         "added": "Numbers added to the resident list",
@@ -5612,8 +5624,16 @@
         "cant": "You couldn't come",
         "spam": "You marked it as spam",
         "taken": "Another resident answered",
-        "missed": "Missed"
+        "missed": "Missed",
+        "opened": "You opened"
       }
+    },
+    "actions": {
+      "flatTitle": "Open with this code",
+      "flatHint": "Choose the actions shown after a scan. Only the residents of this apartment who may use them and guests with your pass see them. Anyone else can only ring.",
+      "opens": "Lets a visitor in",
+      "opensHint": "Residents get an action marked “Lets a visitor in” as a button right on a ring.",
+      "unavailable": "Not available now"
     }
   },
   "guests": {
@@ -5663,7 +5683,8 @@
       "issuer": "whoever issued it may not any more",
       "type": "its type was turned off or deleted",
       "guest": "the guest's account was closed"
-    }
+    },
+    "places": "With a phone, no link is needed: the guest just scans the QR code on the spot and shares their number. Where this works: {{places}}."
   },
   "modulePage": {
     "submit": "Send",
@@ -6986,6 +7007,8 @@
     "dead": "This QR code doesn't work any more: it was replaced or turned off.",
     "deadTitle": "The code doesn't work",
     "doorIntro": "Ring the apartment through our Telegram bot: its residents get a message and answer.",
-    "doorPhone": "The bot will ask you to share your phone number. Only the people you ring see it."
+    "doorPhone": "The bot will ask you to share your phone number. Only the people you ring see it.",
+    "actionIntro": "Open our Telegram bot: it shows what you can do here if you have access or someone expects you.",
+    "actionPhone": "The bot may ask you to share your phone number to find your guest pass."
   }
 }

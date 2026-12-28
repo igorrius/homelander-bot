@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 )
@@ -147,53 +148,129 @@ func (s *GuestPassService) AcceptClaim(ctx context.Context, acct account, name, 
 	} else if err != nil {
 		return Activation{}, false, err
 	}
+	u, g, how, err := s.admit(ctx, acct, name, phone, g)
+	switch {
+	case err != nil:
+		return Activation{}, false, err
+	case how == admitOrdinary:
+		return Activation{}, false, nil
+	case how == admitRefused:
+		return refused, true, nil
+	}
+	m := s.guestMessage(s.I18n.Pick(u.Locale, s.locale(ctx)), g)
+	return Activation{Result: GuestPassGranted, User: u, Then: &m}, true, nil
+}
+
+// admission is how a pass's acceptance by a proved phone went.
+type admission int
+
+const (
+	admitDone     admission = iota
+	admitRefused            // the pass is not for them
+	admitOrdinary           // someone here whose account is not connected yet: the ordinary activation goes on
+)
+
+// admit accepts a pass for an account that proved its phone and belongs to no active person.
+func (s *GuestPassService) admit(ctx context.Context, acct account, name, phone string, g GuestPass) (User, GuestPass, admission, error) {
+	refuse := func(err error) (User, GuestPass, admission, error) { return User{}, g, admitRefused, err }
 	u, err := s.R.Users.GetByPhone(ctx, phone)
 	known := err == nil
 	if err != nil && !errors.Is(err, ErrNotFound) {
-		return Activation{}, false, err
+		return refuse(err)
 	}
 	if known && (u.Status == StatusActive || u.Status == StatusAwaitingActivation) {
-		return Activation{}, false, nil
+		return User{}, g, admitOrdinary, nil
 	}
 	if known && u.Status != StatusRejected {
-		return refused, true, nil // blocked, or with an open application
+		return refuse(nil) // blocked, or with an open application
 	}
 	if ok, err := s.acceptable(ctx, g, phone); err != nil || !ok {
-		return refused, true, err
+		return refuse(err)
 	}
 	// The messenger account may be held only by someone whose account is free to take.
 	held, err := s.R.Channels.GetByExternal(ctx, acct.typ, acct.externalID)
 	if err != nil && !errors.Is(err, ErrNotFound) {
-		return Activation{}, false, err
+		return refuse(err)
 	}
 	linkedHere := err == nil && known && held.UserID == u.ID
 	if err == nil && !linkedHere {
 		owner, err := s.R.Users.Get(ctx, held.UserID)
-		if err != nil {
-			return Activation{}, false, err
-		}
-		if !owner.FreesAccount() {
-			return refused, true, nil
+		if err != nil || !owner.FreesAccount() {
+			return refuse(err)
 		}
 	}
 	if known && !linkedHere {
 		if other, err := hasChannel(ctx, s.R, u.ID, acct.typ); err != nil || other {
-			return refused, true, err
+			return refuse(err)
 		}
 	}
 	if u, err = s.openGuest(ctx, u, g, name, phone); err != nil {
-		return Activation{}, false, err
+		return refuse(err)
 	}
 	if !linkedHere {
 		if err := linkAccount(ctx, s.R, s.Now, u, acct); err != nil {
-			return Activation{}, false, err
+			return refuse(err)
 		}
 	}
-	if g, err = s.accept(ctx, g, u); err != nil {
-		return Activation{}, false, err
+	g, err = s.accept(ctx, g, u)
+	return u, g, admitDone, err
+}
+
+// AcceptExpected accepts the waiting passes made for exactly this phone, without their links, and returns the guest and
+// the passes; nil when there are none. fits says whether a pass matters here, by its issuer and what it gives. The
+// phone is the one the messenger proved for the account. Call it in a transaction.
+func (s *GuestPassService) AcceptExpected(ctx context.Context, acct account, name, phone string, fits func(issuer User, gives []Permission) (bool, error)) (*User, []GuestPass, error) {
+	live, err := s.R.GuestPasses.Live(ctx)
+	if err != nil {
+		return nil, nil, err
 	}
-	m := s.guestMessage(s.I18n.Pick(u.Locale, s.locale(ctx)), g)
-	return Activation{Result: GuestPassGranted, User: u, Then: &m}, true, nil
+	live = slices.DeleteFunc(live, func(g GuestPass) bool { return g.Phone == "" || g.Phone != phone })
+	if len(live) == 0 {
+		return nil, nil, nil
+	}
+	catalog, err := ModulePermissionCatalog(ctx, s.R)
+	if err != nil {
+		return nil, nil, err
+	}
+	modules, risk := modulePermSet(catalog), riskOf(catalog)
+	u, err := s.linkedUser(ctx, acct.typ, acct.externalID)
+	if err != nil || u != nil && u.Phone != phone {
+		return nil, nil, err
+	}
+	var out []GuestPass
+	for _, g := range live {
+		if ok, err := s.acceptable(ctx, g, phone); err != nil {
+			return nil, nil, err
+		} else if !ok {
+			continue
+		}
+		t, issuer, _, err := passSource(ctx, s.R, g)
+		if err != nil {
+			return nil, nil, err
+		}
+		gives := slices.DeleteFunc(passable(t, modules, risk), func(p Permission) bool { return !issuer.Can(p) })
+		if ok, err := fits(issuer, gives); err != nil {
+			return nil, nil, err
+		} else if !ok {
+			continue
+		}
+		if u == nil {
+			x, taken, how, err := s.admit(ctx, acct, name, phone, g)
+			if err != nil || how != admitDone {
+				return nil, nil, err
+			}
+			u, out = &x, append(out, taken)
+			continue
+		}
+		if g, err = s.accept(ctx, g, *u); err != nil {
+			return nil, nil, err
+		}
+		out = append(out, g)
+	}
+	if len(out) == 0 {
+		return nil, nil, nil
+	}
+	return u, out, nil
 }
 
 // openGuest makes the guest's account: a new one, or a rejected applicant's reused (its premises were turned down).

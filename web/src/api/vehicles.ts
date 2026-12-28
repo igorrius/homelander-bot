@@ -84,7 +84,7 @@ export function useRemoveVehicleQr() {
 export function useCarQr(code: string) {
   const { i18n } = useTranslation()
   return useQuery({ queryKey: ['car-qr', code, i18n.language], retry: false,
-    queryFn: () => api<{ kind: 'car' | 'door'; place?: string; botLink: string }>(`/public/car-qr/${encodeURIComponent(code)}?lang=${i18n.language}`) })
+    queryFn: () => api<{ kind: 'car' | 'door'; place?: string; rings?: boolean; botLink: string }>(`/public/car-qr/${encodeURIComponent(code)}?lang=${i18n.language}`) })
 }
 
 /** One page of everyone's cars; q matches any part of the plate or the owner's name. */

@@ -399,6 +399,7 @@ PUT /api/v1/admin/backup/documents-encryption → backups.manage
 PUT /api/v1/admin/backup/settings → backups.manage
 PUT /api/v1/admin/chats/{id}/labels → chats.manage
 PUT /api/v1/admin/data/{key}/rows → data.manage
+PUT /api/v1/admin/doorbell/points/{id}/use → stock.manage
 PUT /api/v1/admin/doorbell/settings → stock.manage
 PUT /api/v1/admin/feed/settings → feed.publish
 PUT /api/v1/admin/guest-pass-types/{id} → roles.manage

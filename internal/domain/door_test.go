@@ -325,7 +325,7 @@ func TestDoorFlatSignAndResident(t *testing.T) {
 	if m := d.scan("901", p.Code); !strings.Contains(m.Text, "doesn’t work") {
 		t.Fatalf("the old code = %q", m.Text)
 	}
-	link, place, err := d.svc.QRBotLink(ctx, "https://t.me/bot", next.Code, "en")
+	link, place, _, err := d.svc.QRBotLink(ctx, "https://t.me/bot", next.Code, "en")
 	if err != nil || link != "https://t.me/bot?start=door_"+next.Code || !strings.Contains(place, "1") {
 		t.Fatalf("link = %q, %q, %v", link, place, err)
 	}

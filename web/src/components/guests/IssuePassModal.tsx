@@ -67,6 +67,7 @@ function IssueForm({ types, onCreated, onCancel }: { types: IssuableType[]; onCr
           onChange={(e) => setNote(e.currentTarget.value)} error={fields.note} />
         <TextInput label={t('guests.phone')} description={t('guests.phoneHint')} placeholder={t('login.phonePlaceholder')} type="tel" value={phone}
           onChange={(e) => setPhone(e.currentTarget.value)} error={fields.phone} />
+        {type && type.places.length > 0 && <Text size="sm" c="dimmed" data-testid="guest-places">{t('guests.places', { places: type.places.join('; ') })}</Text>}
         <DateTimeInput label={t('guests.start')} description={t('guests.startHint')} value={start}
           onChange={(v, bad) => { setStart(v); setBadStart(bad) }} error={issue.error?.fields.startsAt === 'too_far' ? t('guests.tooFar') : fields.startsAt} />
         <NumberInput label={t('guests.hours')} description={t('guests.hoursHint', { max })} value={hours} onChange={setHours} min={1} max={max}

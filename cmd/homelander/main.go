@@ -417,6 +417,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	guests := &domain.GuestPassService{R: repos, Now: now, Secret: cfg.AppSecret, Region: cfg.DefaultPhoneRegion, Limits: limits,
 		Notifier: notifier, Messengers: messengers, I18n: tr, DefaultLocale: siteLocale, BotURL: bot.BotURL, Alerts: alerts, Log: log}
 	auth.Guests, auth.Vehicles, auth.Doors = guests, vehicles, doors
+	doors.Runtime, doors.Guests = moduleRuntime, guests
 	bot.HandleStart(domain.GuestPassStartPrefix, guests)
 	bot.HandleButtons(domain.GuestButtonPrefix, guests, "")
 	bot.HandleCommand("guest", guests)

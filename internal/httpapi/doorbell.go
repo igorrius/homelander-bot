@@ -22,8 +22,10 @@ func registerDoorbellCabinet(h handlerCtx) {
 	m.Handle("POST /api/v1/me/doorbell/{premise}/mute", RequireUser(h.myDoor(h.muteMyDoor)))
 	m.Handle("POST /api/v1/me/doorbell/{premise}/qr", RequireUser(h.myDoor(h.createMyDoorQR)))
 	m.Handle("DELETE /api/v1/me/doorbell/{premise}/qr", RequireUser(h.myDoor(h.deleteMyDoorQR)))
+	m.Handle("PUT /api/v1/me/doorbell/{premise}/actions", RequireUser(h.myDoor(h.setMyDoorActions)))
 	m.Handle("GET /api/v1/me/doorbell/{premise}/sign", RequireUser(http.HandlerFunc(h.myDoorSign)))
 	m.Handle("POST /api/v1/me/door-calls/{id}/answer", RequireUser(http.HandlerFunc(h.answerDoorCall)))
+	m.Handle("POST /api/v1/me/door-calls/{id}/open", RequireUser(http.HandlerFunc(h.openDoorCall)))
 }
 
 // registerDoorbellAdmin adds the shared points and the module's settings (the housing stock's permission) and the
@@ -37,6 +39,7 @@ func registerDoorbellAdmin(h handlerCtx, routes map[string]adminRoute) {
 	routes["PUT /api/v1/admin/doorbell/settings"] = adminRoute{stock, h.saveDoorSettings}
 	routes["POST /api/v1/admin/doorbell/points"] = adminRoute{stock, h.createPoint}
 	routes["PATCH /api/v1/admin/doorbell/points/{id}"] = adminRoute{stock, h.renamePoint}
+	routes["PUT /api/v1/admin/doorbell/points/{id}/use"] = adminRoute{stock, h.setPointUse}
 	routes["DELETE /api/v1/admin/doorbell/points/{id}"] = adminRoute{stock, h.deletePoint}
 	routes["POST /api/v1/admin/doorbell/points/{id}/replace"] = adminRoute{stock, h.replacePoint}
 	routes["GET /api/v1/admin/doorbell/points/{id}/sign"] = adminRoute{stock, h.pointSign}
@@ -47,24 +50,49 @@ func registerDoorbellAdmin(h handlerCtx, routes map[string]adminRoute) {
 }
 
 type myDoorDTO struct {
-	PremiseID  int64      `json:"premiseId"`
-	Title      string     `json:"title"`
-	Rings      bool       `json:"rings"`
-	Reason     string     `json:"reason"`
-	Choice     *bool      `json:"choice"` // the person's own switch; null: by the rule
-	MutedUntil *time.Time `json:"mutedUntil"`
-	QRLink     string     `json:"qrLink"` // "": the flat has no code of its own
+	PremiseID  int64            `json:"premiseId"`
+	Title      string           `json:"title"`
+	Rings      bool             `json:"rings"`
+	Reason     string           `json:"reason"`
+	Choice     *bool            `json:"choice"` // the person's own switch; null: by the rule
+	MutedUntil *time.Time       `json:"mutedUntil"`
+	QRLink     string           `json:"qrLink"` // "": the flat has no code of its own
+	Actions    []pointActionDTO `json:"actions"`
+}
+
+// pointActionDTO is a module's action at a point; available false: no running module offers it now.
+type pointActionDTO struct {
+	domain.PointAction
+	ModuleName map[string]string `json:"moduleName"`
+	Label      map[string]string `json:"label"`
+	Available  bool              `json:"available"`
+}
+
+func toPointActions(vs []domain.PointActionView) []pointActionDTO {
+	out := make([]pointActionDTO, 0, len(vs))
+	for _, v := range vs {
+		out = append(out, pointActionDTO(v))
+	}
+	return out
+}
+
+// doorOpenDTO is a button that lets a visitor in.
+type doorOpenDTO struct {
+	Key     string            `json:"key"`
+	Label   map[string]string `json:"label"`
+	Confirm bool              `json:"confirm"`
 }
 
 type doorCallDTO struct {
-	ID        int64     `json:"id"`
-	Place     string    `json:"place"`
-	Visitor   string    `json:"visitor"`
-	State     string    `json:"state"`
-	Answer    string    `json:"answer"`  // the person's own
-	Answers   []string  `json:"answers"` // what they may still press
-	CreatedAt time.Time `json:"createdAt"`
-	ExpiresAt time.Time `json:"expiresAt"`
+	ID        int64         `json:"id"`
+	Place     string        `json:"place"`
+	Visitor   string        `json:"visitor"`
+	State     string        `json:"state"`
+	Answer    string        `json:"answer"`  // the person's own
+	Answers   []string      `json:"answers"` // what they may still press
+	Open      []doorOpenDTO `json:"open"`
+	CreatedAt time.Time     `json:"createdAt"`
+	ExpiresAt time.Time     `json:"expiresAt"`
 }
 
 func (h handlerCtx) myDoorbell(w http.ResponseWriter, r *http.Request) {
@@ -82,13 +110,22 @@ func (h handlerCtx) myDoorbell(w http.ResponseWriter, r *http.Request) {
 	doors, calls := make([]myDoorDTO, 0, len(ds)), make([]doorCallDTO, 0, len(cs))
 	for _, d := range ds {
 		doors = append(doors, myDoorDTO{PremiseID: d.PremiseID, Title: d.Title, Rings: d.Rings, Reason: d.Reason, Choice: d.Choice,
-			MutedUntil: d.MutedUntil, QRLink: d.Link})
+			MutedUntil: d.MutedUntil, QRLink: d.Link, Actions: toPointActions(d.Actions)})
 	}
 	for _, c := range cs {
+		open := make([]doorOpenDTO, 0, len(c.Open))
+		for _, v := range c.Open {
+			open = append(open, doorOpenDTO{Key: domain.PointActionKey(v.Module, v.Name), Label: v.Label, Confirm: v.Confirm})
+		}
 		calls = append(calls, doorCallDTO{ID: c.Call.ID, Place: c.Place, Visitor: c.Visitor, State: c.Call.State, Answer: c.Answer,
-			Answers: c.Answers, CreatedAt: c.Call.CreatedAt, ExpiresAt: c.Call.ExpiresAt})
+			Answers: c.Answers, Open: open, CreatedAt: c.Call.CreatedAt, ExpiresAt: c.Call.ExpiresAt})
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"doors": doors, "calls": calls})
+	offered, err := h.api.Doors.OwnActions(r.Context(), u.ID)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"doors": doors, "calls": calls, "offered": offered})
 }
 
 // myDoor runs a change of one of the person's flats and answers with 204.
@@ -139,6 +176,17 @@ func (h handlerCtx) createMyDoorQR(r *http.Request, userID, premiseID int64) err
 	}
 	_, err := h.api.Doors.MakeFlatPoint(r.Context(), userID, premiseID, in.Replace, h.actor(r))
 	return err
+}
+
+// setMyDoorActions chooses what the code on the flat's own door does besides ringing.
+func (h handlerCtx) setMyDoorActions(r *http.Request, userID, premiseID int64) error {
+	var in struct {
+		Actions []domain.PointAction `json:"actions"`
+	}
+	if err := decode(r, &in); err != nil {
+		return err
+	}
+	return h.api.Doors.SetFlatActions(r.Context(), userID, premiseID, in.Actions, h.actor(r))
 }
 
 func (h handlerCtx) deleteMyDoorQR(r *http.Request, userID, premiseID int64) error {
@@ -204,13 +252,38 @@ func (h handlerCtx) answerDoorCall(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// openDoorCall lets the visitor of a ring in with one of its "open" keys and returns what the module answered.
+func (h handlerCtx) openDoorCall(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		Key string `json:"key"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	o, err := h.api.Doors.Open(r.Context(), u.ID, id, in.Key, domain.ActionSurfaceCabinet)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, o.Result)
+}
+
 type pointDTO struct {
-	ID    int64  `json:"id"`
-	Kind  string `json:"kind"`
-	Name  string `json:"name"` // only of a point with a name of its own
-	Title string `json:"title"`
-	Link  string `json:"link"`
-	Calls int    `json:"calls"` // rings in the last 30 days
+	ID      int64            `json:"id"`
+	Kind    string           `json:"kind"`
+	Name    string           `json:"name"` // only of a point with a name of its own
+	Title   string           `json:"title"`
+	Link    string           `json:"link"`
+	Calls   int              `json:"calls"` // rings in the last 30 days
+	Rings   bool             `json:"rings"` // a visitor may ring a flat
+	Actions []pointActionDTO `json:"actions"`
 }
 
 type freePlaceDTO struct {
@@ -247,12 +320,18 @@ func (h handlerCtx) adminDoorbell(w http.ResponseWriter, r *http.Request) {
 	}
 	points, places := make([]pointDTO, 0, len(ps)), make([]freePlaceDTO, 0, len(free))
 	for _, p := range ps {
-		points = append(points, pointDTO{ID: p.Point.ID, Kind: p.Point.Kind, Name: p.Point.Name, Title: p.Title, Link: p.Link, Calls: p.Calls})
+		points = append(points, pointDTO{ID: p.Point.ID, Kind: p.Point.Kind, Name: p.Point.Name, Title: p.Title, Link: p.Link, Calls: p.Calls,
+			Rings: p.Point.Rings, Actions: toPointActions(p.Actions)})
 	}
 	for _, f := range free {
 		places = append(places, freePlaceDTO(f))
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"points": points, "free": places, "settings": set, "stats": st})
+	offered, err := h.api.Doors.OfferedActions(ctx)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"points": points, "free": places, "settings": set, "stats": st, "offered": offered})
 }
 
 func (h handlerCtx) saveDoorSettings(w http.ResponseWriter, r *http.Request) {
@@ -279,7 +358,7 @@ func (h handlerCtx) createPoint(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	p, err := h.api.Doors.CreatePoint(r.Context(), domain.PointInput(in), h.actor(r))
+	p, err := h.api.Doors.CreatePoint(r.Context(), domain.PointInput{EntranceID: in.EntranceID, HouseID: in.HouseID, Name: in.Name}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -297,6 +376,22 @@ func (h handlerCtx) renamePoint(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		_, err = h.api.Doors.RenamePoint(r.Context(), id, in.Name, h.actor(r))
+	}
+	h.noContent(w, err)
+}
+
+// setPointUse chooses what a point's code does: rings flats, offers modules' actions, or both.
+func (h handlerCtx) setPointUse(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Rings   bool                 `json:"rings"`
+		Actions []domain.PointAction `json:"actions"`
+	}
+	id, err := pathID(r, "id")
+	if err == nil {
+		err = decode(r, &in)
+	}
+	if err == nil {
+		_, err = h.api.Doors.SetPointUse(r.Context(), id, domain.PointUse{Rings: in.Rings, Actions: in.Actions}, h.actor(r))
 	}
 	h.noContent(w, err)
 }
