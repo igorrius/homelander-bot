@@ -12,8 +12,10 @@ const pass: GuestPass = { id: 5, type: 'Відвідувач', note: 'Майст
 const type: GuestPassType = { id: 3, name: 'Відвідувач', description: '', enabled: true, permissions: ['module:gate.open'],
   issuers: { residents: true, statusIds: [], roleIds: [] }, maxActive: 2, maxHours: 24, active: 1 }
 const issuable = { id: 3, name: 'Відвідувач', description: '', maxHours: 24, maxActive: 2, left: 1, places: ['Шлагбаум'] }
+const guestModule = { code: 'guestpasses', nameKey: 'modules.guestpasses.name', descriptionKey: 'modules.guestpasses.description', enabled: true, defaultEnabled: false, updatedAt: null, updatedBy: null }
 const routes = {
   ...adminRoutes,
+  'GET /admin/modules': { body: [guestModule] },
   'GET /admin/permissions': { body: [...permissionCatalog, ...gatePermissions] },
   'GET /admin/roles': { body: [...roles, residentsRole] },
   'GET /admin/guest-passes': { body: { items: [pass], total: 1 } },
@@ -34,6 +36,13 @@ describe('guest passes', () => {
     await user.click(within(row).getByRole('button', { name: uk.guests.revoke }))
     await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
     await waitFor(() => expect(callsTo(calls, 'DELETE /admin/guest-passes/5')).toHaveLength(1))
+  })
+
+  it('offers to turn the module on while it is off', async () => {
+    const { calls } = mockApi({ ...routes, 'GET /admin/modules': { body: [{ ...guestModule, enabled: false }] } })
+    renderApp('/admin/guests')
+    expect(await screen.findByText(uk.admin.moduleOff.title)).toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/guest-passes')).toHaveLength(0)
   })
 
   it('makes a type from modules\' ordinary permissions only', async () => {

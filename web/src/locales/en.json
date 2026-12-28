@@ -4751,6 +4751,10 @@
       "name": "Doorbell",
       "description": "A visitor scans the QR code at an entrance or on an apartment's door and rings its residents through the bot. Signs and stickers are printed from the panel and the cabinet."
     },
+    "guestpasses": {
+      "name": "Guest passes",
+      "description": "People from outside use a module's function in the bot for a while, such as opening a barrier: a resident or an admin issues a pass by a link or a phone number. Admins set up the types of passes."
+    },
     "requests": {
       "name": "Requests",
       "description": "Residents, admins and a dispatcher file requests (a leak, a stopped lift); a team accepts, assigns and closes them, with a public part for the resident and a closed part for the team."

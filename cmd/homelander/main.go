@@ -234,7 +234,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Signatures: signatures, Notifier: notifier, PublicURL: cfg.PublicURL.String()}
 	signatures.Sources = map[string]domain.SignSource{domain.SignSourceMeeting: meetings.SignSource()}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def(),
-		vehicles.Def(), doors.Def(), requests.Def(), signatures.Def(), meetings.Def(), domain.JoinGuardDef()}
+		vehicles.Def(), doors.Def(), requests.Def(), signatures.Def(), meetings.Def(), domain.JoinGuardDef(), domain.GuestPassesDef()}
 	users.EraseHooks = append(users.EraseHooks, signatures.EraseSigner)
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {

@@ -46,6 +46,9 @@ func (s *GuestPassService) InMenuFor(ctx context.Context, u User) bool {
 
 // OnCommand answers /guest.
 func (s *GuestPassService) OnCommand(ctx context.Context, messenger, fromExternalID, chatID string) (bool, error) {
+	if on, err := guestPassesOn(ctx, s.R); err != nil || !on {
+		return false, err
+	}
 	u, loc, err := s.botUser(ctx, messenger, fromExternalID)
 	if errors.Is(err, ErrNotFound) {
 		return false, nil
@@ -133,6 +136,9 @@ func (s *GuestPassService) OnButton(ctx context.Context, messenger, fromExternal
 	rest, ok := strings.CutPrefix(data, GuestButtonPrefix)
 	if !ok {
 		return ButtonReply{}, ErrNotFound
+	}
+	if on, err := guestPassesOn(ctx, s.R); err != nil || !on {
+		return ButtonReply{Keep: true}, err
 	}
 	u, loc, err := s.botUser(ctx, messenger, fromExternalID)
 	if err != nil {

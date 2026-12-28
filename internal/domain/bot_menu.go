@@ -72,7 +72,7 @@ func queueMenus(ctx context.Context, r Repos, userIDs ...int64) error {
 }
 
 // menuModules are the built-in modules whose commands are in the menus (Pages: /rules).
-var menuModules = []string{PollsCode, ProjectsCode, VehiclesCode, PagesCode}
+var menuModules = []string{PollsCode, ProjectsCode, VehiclesCode, PagesCode, GuestPassesCode}
 
 // queueAllMenus queues everyone's menu when a module with commands was turned on or off.
 func queueAllMenus(ctx context.Context, r Repos, code string) error {

@@ -236,7 +236,7 @@ and those of installed [modules](guide/modules.md#permissions), with risky ones 
 - **Types of [guest passes](guide/people.md#guest-passes)** (`guest_pass_type_list`, `guest_pass_type_save`,
   `guest_pass_type_delete`): a change that only narrows a type, a new type that is off, and deleting one without live passes happen at
   once. What lets people do or give more, and deleting a type with live passes, is a proposal. The agent sees how many passes
-  live, never whose, and issues none.
+  live, never whose, and issues none. The tools need the **Guest passes** module on (`module_enable`, code `guestpasses`).
 
 More in [Roles and permissions](guide/people.md#agents-and-roles).
 

@@ -18,45 +18,54 @@ import { errorText } from '../../lib/errors'
 import { useLocalized } from '../../lib/localized'
 import { roleName, useCan } from '../../lib/permissions'
 import { GuestPassTypeForm } from './GuestPassTypeForm'
+import { ModuleGate } from './ModuleOff'
 
 /** Guest passes: everyone's passes (people.manage) and the types they are made of (roles.manage). */
 export function GuestsPage() {
+  const { t } = useTranslation()
+  const issuable = useMyGuestPasses().data?.types ?? []
+  const [issuing, setIssuing] = useState(false)
+  return (
+    <Stack>
+      <PageHeader icon={IconTicket} title={t('admin.guests.title')} description={t('admin.guests.intro')}
+        actions={issuable.length > 0 && <Button leftSection={<IconPlus size={16} />} onClick={() => setIssuing(true)}>{t('guests.issue')}</Button>} />
+      <ModuleGate code="guestpasses">
+        <GuestTabs />
+        <IssuePassModal opened={issuing} onClose={() => setIssuing(false)} types={issuable} />
+      </ModuleGate>
+    </Stack>
+  )
+}
+
+function GuestTabs() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const mayPasses = useCan('people.manage')
   const mayTypes = useCan('roles.manage')
   const live = useGuestPasses(false, 1, mayPasses)
   const types = useGuestPassTypes()
-  const mine = useMyGuestPasses()
-  const [issuing, setIssuing] = useState(false)
   // Without a type there is nothing to issue: the types come first then.
   const first = mayPasses && !(mayTypes && types.data?.length === 0) ? 'passes' : 'types'
   const asked = params.get('tab')
   const tab = (asked === 'types' && mayTypes) || (asked === 'passes' && mayPasses) ? asked : first
-  const issuable = mine.data?.types ?? []
   if (types.isPending) return <Loader />
   return (
-    <Stack>
-      <PageHeader icon={IconTicket} title={t('admin.guests.title')} description={t('admin.guests.intro')}
-        actions={issuable.length > 0 && <Button leftSection={<IconPlus size={16} />} onClick={() => setIssuing(true)}>{t('guests.issue')}</Button>} />
-      <Tabs variant="pills" value={tab} keepMounted={false} onChange={(v) => v && setParams({ tab: v }, { replace: true })}>
-        <Tabs.List mb="md">
-          {mayPasses && (
-            <Tabs.Tab value="passes" rightSection={live.data ? <CountBadge size="xs" variant="light" n={live.data.total} /> : undefined}>
-              {t('admin.guests.tabs.passes')}
-            </Tabs.Tab>
-          )}
-          {mayTypes && (
-            <Tabs.Tab value="types" rightSection={types.data ? <CountBadge size="xs" variant="light" n={types.data.length} /> : undefined}>
-              {t('admin.guests.tabs.types')}
-            </Tabs.Tab>
-          )}
-        </Tabs.List>
-        {mayPasses && <Tabs.Panel value="passes"><PassList /></Tabs.Panel>}
-        {mayTypes && <Tabs.Panel value="types"><TypeList /></Tabs.Panel>}
-      </Tabs>
-      <IssuePassModal opened={issuing} onClose={() => setIssuing(false)} types={issuable} />
-    </Stack>
+    <Tabs variant="pills" value={tab} keepMounted={false} onChange={(v) => v && setParams({ tab: v }, { replace: true })}>
+      <Tabs.List mb="md">
+        {mayPasses && (
+          <Tabs.Tab value="passes" rightSection={live.data ? <CountBadge size="xs" variant="light" n={live.data.total} /> : undefined}>
+            {t('admin.guests.tabs.passes')}
+          </Tabs.Tab>
+        )}
+        {mayTypes && (
+          <Tabs.Tab value="types" rightSection={types.data ? <CountBadge size="xs" variant="light" n={types.data.length} /> : undefined}>
+            {t('admin.guests.tabs.types')}
+          </Tabs.Tab>
+        )}
+      </Tabs.List>
+      {mayPasses && <Tabs.Panel value="passes"><PassList /></Tabs.Panel>}
+      {mayTypes && <Tabs.Panel value="types"><TypeList /></Tabs.Panel>}
+    </Tabs>
   )
 }
 

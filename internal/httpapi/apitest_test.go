@@ -143,7 +143,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Notifier: &domain.Notifier{R: r, Now: clock, I18n: tr}, PublicURL: "https://example.com", Secret: []byte("0123456789abcdef0123456789abcdef")}
 	vehicles := &domain.VehicleService{R: r, Now: clock, Modules: modules}
 	modules.Defs = []domain.ModuleDef{on(feed.Def()), on(simplePages.Def()), on(penalties.Def()), on(polls.Def()), on(property.Def()), on(projects.Def()),
-		vehicles.Def(), doors.Def(), domain.JoinGuardDef()}
+		vehicles.Def(), doors.Def(), domain.JoinGuardDef(), domain.GuestPassesDef()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)

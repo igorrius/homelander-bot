@@ -50,7 +50,7 @@ from the ring.
 **How to turn it on** (admins): you need a module for your lock or barrier; your AI agent can build one by
 [this recipe](guide/module-playbook.md#gate). Then in **Doorbell → Places** press **What the code does** and tick its action.
 
-**How to let a guest in** (residents): in **Guests** issue a pass and type the guest's phone. No link is needed: they scan the code
+**How to let a guest in** (residents, with the **Guest passes** module on): in **Guests** issue a pass and type the guest's phone. No link is needed: they scan the code
 on the spot and share their number.
 
 **Good to know:**
@@ -60,6 +60,14 @@ on the spot and share their number.
 - Homelander has no ready module for a particular lock: it depends on your controller.
 
 More: [Open a door or a barrier by the code](guide/doorbell.md#actions).
+
+### Guest passes can be turned off {#v1-65-guest-passes}
+
+Guest passes are now a module of their own, **Guest passes** in **Modules and integrations → Modules**. A community that already uses
+Homelander keeps them on; in a new one they start off. While the module is off, nobody issues passes and the accepted ones open
+nothing.
+
+More: [Guest passes](guide/people.md#guest-passes).
 
 ### The plate on the car's QR card {#v1-65-car-card}
 

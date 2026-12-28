@@ -52,6 +52,9 @@ type GuestPassTypeView struct {
 
 // TypeViews lists every type, by name.
 func (s *GuestPassService) TypeViews(ctx context.Context) ([]GuestPassTypeView, error) {
+	if err := s.require(ctx); err != nil {
+		return nil, err
+	}
 	types, err := s.R.GuestPasses.Types(ctx)
 	if err != nil {
 		return nil, err
@@ -145,6 +148,9 @@ func (s *GuestPassService) typeEditor(ctx context.Context, a Actor) (User, error
 	if a.Service != "" || a.UserID == nil {
 		return User{}, ErrForbidden
 	}
+	if err := s.require(ctx); err != nil {
+		return User{}, err
+	}
 	by, err := actingUser(ctx, s.R, a)
 	if err == nil && !by.Can(PermRolesManage) {
 		err = ErrForbidden
@@ -176,6 +182,9 @@ func (s *GuestPassService) storedType(ctx context.Context, id int64) (GuestPassT
 
 // NeedsApproval reports whether an agent must propose saving in instead of saving it: it widens what people may do.
 func (s *GuestPassService) NeedsApproval(ctx context.Context, in GuestPassType) (bool, error) {
+	if err := s.require(ctx); err != nil {
+		return false, err
+	}
 	old, err := s.storedType(ctx, in.ID)
 	if err != nil {
 		return false, err

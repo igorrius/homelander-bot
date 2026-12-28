@@ -95,7 +95,7 @@ action to whoever scans it.
 ![What the code of a barrier does](/screenshots/en/admin-doorbell-use-light.webp){.shot .light-only}
 ![What the code of a barrier does](/screenshots/en/admin-doorbell-use-dark.webp){.shot .dark-only}
 
-**For guests**, also make a [type of guest pass](people.md#guest-passes) with the same permission and choose who may issue it.
+**For guests**, also turn on the **Guest passes** module and make a [type of guest pass](people.md#guest-passes) with the same permission and choose who may issue it.
 A resident then types the guest's phone in **Guests** and sends nothing: the guest scans the code on the spot, shares their
 number and gets the buttons until the pass ends. The resident hears that the pass was accepted.
 

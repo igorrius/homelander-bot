@@ -51,7 +51,7 @@ export const workGroups: AdminNavGroup[] = [
     items: [
       { to: '/admin/applications', icon: IconInbox, label: 'admin.nav.applications', badge: 'pendingApplications' },
       { to: '/admin/users', icon: IconUsers, label: 'admin.nav.users' },
-      { to: '/admin/guests', icon: IconTicket, label: 'admin.nav.guests' },
+      { to: '/admin/guests', icon: IconTicket, label: 'admin.nav.guests', module: 'guestpasses' },
       { to: '/admin/roles', icon: IconUserShield, label: 'admin.nav.roles' },
       { to: '/admin/property', icon: IconFileCertificate, label: 'admin.nav.property', badge: 'pendingProperty', module: 'property' },
     ],

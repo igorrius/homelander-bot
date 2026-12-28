@@ -21,6 +21,9 @@ func TestGuestPassesAPI(t *testing.T) {
 	rt := &domain.ModuleRuntime{R: e.r, Now: func() time.Time { return e.now }, Engine: eng, Data: e.api.Data, Modules: e.api.Modules,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	e.api.Runtime = rt
+	if _, err := e.api.Modules.SetEnabled(ctx, domain.GuestPassesCode, true, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
 	e.rebuild()
 	label := func(s string) map[string]string { return map[string]string{"en": s} }
 	m := domain.ModuleManifest{Code: "gates", Version: "1.0.0", API: domain.ModuleAPI, Name: label("Gates"),

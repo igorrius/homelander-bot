@@ -93,3 +93,14 @@ func TestMigrationQuestionnairesInPolls(t *testing.T) {
 		})
 	}
 }
+
+// Migration 106 makes guest passes a module: on where people already are, the default (off) in a new community.
+func TestMigrationGuestPassesModule(t *testing.T) {
+	db := oldCommunity(t)
+	if err := Migrate(context.Background(), db, Migrations); err != nil {
+		t.Fatal(err)
+	}
+	if got := count(t, db, `SELECT enabled FROM modules WHERE code = 'guestpasses'`); got != 1 {
+		t.Errorf("guest passes in an existing community = %d, want on", got)
+	}
+}

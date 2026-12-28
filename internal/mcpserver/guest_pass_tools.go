@@ -118,6 +118,9 @@ func (t tools) addGuestPasses(s *mcp.Server) {
 
 	mcp.AddTool(s, &mcp.Tool{Name: "guest_pass_type_delete", Description: "Delete a type of guest pass. One without live passes goes at once; deleting one with live passes ends them and is a proposal an admin applies in the panel: give them the admin_url."},
 		handler(t, func(ctx context.Context, a domain.Actor, in guestPassTypeDeleteIn) (guestPassTypeDeleteOut, error) {
+			if _, err := g.TypeViews(ctx); err != nil { // the module is off
+				return guestPassTypeDeleteOut{}, err
+			}
 			n, err := g.LiveCount(ctx, in.ID)
 			if err != nil {
 				return guestPassTypeDeleteOut{}, err

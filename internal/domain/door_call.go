@@ -13,7 +13,7 @@ import (
 // DoorVisitors are what a visitor may say they are.
 var DoorVisitors = []string{"guest", "courier", "master", "visitor"}
 
-// AnswerOpened: a resident let the visitor in with a module's action.
+// AnswerOpened means a resident let the visitor in with a module's action.
 const AnswerOpened = "opened"
 
 // DoorCall is one ring of a flat. Its states and answers are those of calls to a car's owner.

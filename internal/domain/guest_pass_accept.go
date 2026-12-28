@@ -81,6 +81,9 @@ func (s *GuestPassService) OnStart(ctx context.Context, messenger, fromExternalI
 			loc = s.I18n.Pick(u.Locale, s.locale(ctx))
 		}
 		answer.Text = s.I18n.T(loc, "bot.guest.invalid", nil, nil)
+		if on, err := guestPassesOn(ctx, s.R); err != nil || !on {
+			return err
+		}
 		g, err := s.R.GuestPasses.GetByCodeHash(ctx, HashSecret(s.Secret, code))
 		if errors.Is(err, ErrNotFound) {
 			return nil
@@ -120,11 +123,14 @@ func (s *GuestPassService) OnStart(ctx context.Context, messenger, fromExternalI
 	return true, s.send(ctx, messenger, chatID, answer)
 }
 
-// acceptable reports whether the person with the phone may accept the open pass: the issuer may still issue it, the
-// phone is the one they typed, if any, and is not their own.
+// acceptable reports whether the person with the phone may accept the open pass: the module is on, the issuer may
+// still issue it, the phone is the one they typed, if any, and is not their own.
 func (s *GuestPassService) acceptable(ctx context.Context, g GuestPass, phone string) (bool, error) {
 	if g.Status != GuestPassOpen || !g.LiveAt(s.Now()) || (g.Phone != "" && g.Phone != phone) {
 		return false, nil
+	}
+	if on, err := guestPassesOn(ctx, s.R); err != nil || !on {
+		return false, err
 	}
 	_, issuer, ok, err := passSource(ctx, s.R, g)
 	return ok && issuer.Phone != phone, err

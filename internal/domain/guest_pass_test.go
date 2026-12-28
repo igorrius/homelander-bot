@@ -48,6 +48,7 @@ func newGuestEnv(t *testing.T) *guestEnv {
 		Messenger: g.msgr, I18n: tr, CodeTTL: 5 * time.Minute, MaxAttempts: 5, IdleTTL: 12 * time.Hour, MaxTTL: 168 * time.Hour,
 		PublicURL: invPublicURL, TokenTTL: time.Hour, Deliver: func(f func()) { f() }, Guests: g.s,
 		Events: func(_ ctxT, topic string, _ map[string]any) { g.events = append(g.events, topic) }}
+	g.setModule(true)
 	g.boss = e.mkUser("+380500003000", admin)
 	install(t, rt, gateManifest(), gateSource)
 	g.helpers = e.mkRole("helpers", useGates)
@@ -58,6 +59,15 @@ func newGuestEnv(t *testing.T) *guestEnv {
 	g.typ = g.saveType(domain.GuestPassType{Name: "Visitor", Enabled: true, Permissions: []domain.Permission{useGates},
 		Issuers: domain.GuestPassIssuers{RoleIDs: []int64{g.helpers.ID}}, MaxActive: 2, MaxHours: 24})
 	return g
+}
+
+// setModule turns the guest passes module on or off, as in the panel.
+func (g *guestEnv) setModule(on bool) {
+	g.t.Helper()
+	mods := &domain.ModuleService{R: g.r, Now: g.clock.Now, Defs: []domain.ModuleDef{domain.GuestPassesDef()}}
+	if _, err := mods.SetEnabled(ctx, domain.GuestPassesCode, on, domain.Actor{}); err != nil {
+		g.t.Fatal(err)
+	}
 }
 
 func (g *guestEnv) saveType(in domain.GuestPassType) domain.GuestPassType {
@@ -548,5 +558,43 @@ func TestGuestPassBot(t *testing.T) {
 	}
 	if r = press("gst:y:" + itoa(live[0].ID)); !strings.Contains(r.Text, "revoked") || g.may(*live[0].GuestID) {
 		t.Errorf("revoked = %q", r.Text)
+	}
+}
+
+// While the module is off, an accepted pass gives nothing, nobody issues or accepts one and the types can't be changed;
+// turned on again, a pass whose time is not over works as before.
+func TestGuestPassModuleOff(t *testing.T) {
+	g := newGuestEnv(t)
+	if domain.GuestPassesDef().DefaultEnabled {
+		t.Fatal("the module must be off by default")
+	}
+	p, guest := g.guest("900", "+380500009900", domain.NewGuestPass{})
+	_, waiting := g.issue(domain.NewGuestPass{})
+	if !g.may(guest.ID) {
+		t.Fatal("the guest may not open while the module is on")
+	}
+	g.setModule(false)
+	if g.may(guest.ID) {
+		t.Error("the pass works while the module is off")
+	}
+	if types, err := g.s.Issuable(ctx, g.alice.ID); err != nil || len(types) != 0 {
+		t.Errorf("issuable = %v %v", types, err)
+	}
+	if mine, err := g.s.Mine(ctx, g.alice.ID); err != nil || len(mine) != 0 {
+		t.Errorf("mine = %v %v", mine, err)
+	}
+	if _, _, err := g.s.Issue(ctx, domain.NewGuestPass{TypeID: g.typ.ID, Hours: 1}, actor(g.alice)); !errors.Is(err, domain.ErrModuleOff) {
+		t.Errorf("issue = %v", err)
+	}
+	if _, err := g.s.SaveType(ctx, g.typ, actor(g.boss)); !errors.Is(err, domain.ErrModuleOff) {
+		t.Errorf("save type = %v", err)
+	}
+	if !g.open("901", waiting) { // answered at once: no phone is asked for
+		t.Error("a link asks for a phone while the module is off")
+	}
+	g.sweep(0)
+	g.setModule(true)
+	if !g.may(guest.ID) || g.pass(p.ID).Status != domain.GuestPassAccepted {
+		t.Error("the pass does not work after the module is on again")
 	}
 }

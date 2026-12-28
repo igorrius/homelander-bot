@@ -28,11 +28,8 @@ type PointAction struct {
 	Opens bool `json:"opens"`
 }
 
-// key names the action in a button: codes and names together are too long for Telegram's 64 bytes, and a position could
-// come to mean another action.
-func (a PointAction) key() string { return PointActionKey(a.Module, a.Action) }
-
-// PointActionKey names an action in a button.
+// PointActionKey names an action in a button: codes and names together are too long for Telegram's 64 bytes, and a
+// position could come to mean another action.
 func PointActionKey(module, action string) string {
 	h := sha256.Sum256([]byte(module + "/" + action))
 	return hex.EncodeToString(h[:6])
