@@ -137,9 +137,10 @@ func TestPollReportCabinetRoles(t *testing.T) {
 // busyRenderer answers every drawing as the real one does while another runs.
 type busyRenderer struct{ err error }
 
-func (b busyRenderer) PDF(context.Context, io.Writer, domain.Report) error { return b.err }
-func (b busyRenderer) PNG(context.Context, io.Writer, domain.Report) error { return b.err }
-func (b busyRenderer) SVG(context.Context, io.Writer, domain.Report) error { return b.err }
+func (b busyRenderer) PDF(context.Context, io.Writer, domain.Report) error       { return b.err }
+func (b busyRenderer) PNG(context.Context, io.Writer, domain.Report) error       { return b.err }
+func (b busyRenderer) SVG(context.Context, io.Writer, domain.Report) error       { return b.err }
+func (b busyRenderer) CarQR(context.Context, io.Writer, domain.CarQRPrint) error { return b.err }
 
 func TestPollReportBusy(t *testing.T) {
 	for _, c := range []struct {

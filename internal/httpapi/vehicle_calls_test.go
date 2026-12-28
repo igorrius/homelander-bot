@@ -130,6 +130,17 @@ func TestVehicleQRHTTP(t *testing.T) {
 	if r.Code != 200 || !ok || r.json()["qrOn"] != true {
 		t.Fatalf("make = %d %s", r.Code, r.Body)
 	}
+	for _, layout := range []string{"card", "sticker", "sheet"} {
+		if r := e.do("GET", qr+"/"+layout+"?lang=uk", nil, o, ""); r.Code != 200 || !strings.HasPrefix(r.Body.String(), "%PDF") {
+			t.Fatalf("print %s = %d", layout, r.Code)
+		}
+	}
+	if r := e.do("GET", qr+"/poster", nil, o, ""); r.Code != 422 {
+		t.Fatalf("unknown layout = %d", r.Code)
+	}
+	if r := e.do("GET", qr+"/card", nil, other, ""); r.Code != 404 {
+		t.Fatalf("another's print = %d", r.Code)
+	}
 	pub := "/api/v1/public/car-qr/"
 	r = e.do("GET", pub+code, nil, "", "")
 	if r.Code != 200 || r.json()["botLink"] != "https://t.me/test_bot?start=car_"+code || strings.Contains(r.Body.String(), "1234") {

@@ -468,7 +468,7 @@ const allShots = [
       await page.waitForTimeout(300)
     } },
   // A car's QR code in its dialog, and the page someone from outside sees after scanning it.
-  { name: 'cabinet-vehicle-qr', path: '/my/vehicles', who: 'resident', size: phone,
+  { name: 'cabinet-vehicle-qr', path: '/my/vehicles', who: 'resident', size: { width: 390, height: 1130 },
     act: async (page) => {
       await page.locator('[data-testid^=vehicle-qr-]').first().click()
       await page.getByTestId('vehicle-qr-make').or(page.getByTestId('vehicle-qr-code')).first().waitFor()

@@ -123,6 +123,7 @@ describe('MyVehiclesPage', () => {
     const { calls } = mockApi({
       ...residentRoutes,
       'GET /me/vehicles': () => ({ body: [{ ...skoda, qrOn: true, qrLink: link }] }),
+      'GET /me/vehicles/4/qr/card': { body: '%PDF' },
       'POST /me/vehicles/4/qr': () => { link = 'https://example.org/c/abc'; return { body: { ...skoda, qrOn: true, qrLink: link } } },
     })
     const { user } = renderApp('/my/vehicles')
@@ -131,6 +132,8 @@ describe('MyVehiclesPage', () => {
     expect(await screen.findByTestId('vehicle-qr-code')).toBeInTheDocument()
     await user.click(screen.getByTestId('vehicle-qr-svg'))
     expect(saved).toEqual(['image/svg+xml'])
+    await user.click(screen.getByTestId('vehicle-qr-card'))
+    await waitFor(() => expect(saved).toHaveLength(2))
     await user.click(screen.getByRole('button', { name: uk.vehicles.qr.replace }))
     expect(await screen.findByText(uk.vehicles.qr.replaceConfirm)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: uk.common.confirm }))

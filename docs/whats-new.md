@@ -10,16 +10,17 @@ Your version is at the bottom of the admin menu.
 
 *December 28, 2026*
 
-![A QR code for a resident's car: download it as PNG or SVG](/screenshots/en/cabinet-vehicle-qr-light.webp){.shot .light-only}
-![A QR code for a resident's car: download it as PNG or SVG](/screenshots/en/cabinet-vehicle-qr-dark.webp){.shot .dark-only}
+![A QR code for a resident's car: ready pages to print, or only the code](/screenshots/en/cabinet-vehicle-qr-light.webp){.shot .light-only}
+![A QR code for a resident's car: ready pages to print, or only the code](/screenshots/en/cabinet-vehicle-qr-dark.webp){.shot .dark-only}
 
 **What it is for.** Your car is in someone's way, and they are not from your community: they can't type your plate into the bot.
 Now you can put a QR code under the windshield. Anyone who scans it can call you, and you answer with one button.
 
 **How to turn it on** (admins): open **Community affairs → Vehicles → Settings** and switch on **Calls by a QR code**.
 
-**How to get a code** (residents): open **My cars**, press **QR code** on a car, then **Make a QR code**. Download it as PNG
-or SVG and print it any way you like.
+**How to get a code** (residents): open **My cars**, press **QR code** on a car, then **Make a QR code**. Print a
+ready PDF: a card for the windshield, a small sticker or a sheet of 10 stickers. For a plate of your own design, download
+only the code as PNG or SVG.
 
 **What the other person sees:** a page of your site that leads to the bot. The bot asks for their phone number, then what
 happened, and passes on your answer.

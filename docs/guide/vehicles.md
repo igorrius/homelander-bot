@@ -118,8 +118,10 @@ privately.
 **Call the owner** needs an account. With a QR code on the car, someone from outside can call too: a courier, a driver
 from the next yard. Turn on **Calls by a QR code** on the **Settings** tab; it is off by default.
 
-**The resident** presses **QR code** on a car in **My cars**, then **Make a QR code**, and downloads the bare code, with no
-text or design: PNG for ordinary printing, SVG for a designer. The code carries no plate, name, flat or phone, but it leads
+**The resident** presses **QR code** on a car in **My cars**, then **Make a QR code**, and downloads a page to print (PDF, A4):
+a **card for the windshield**, a **small sticker** or a **sheet of 10 stickers**, each with a cut line and the words "Is
+this car in your way? Scan the code to call its owner" in the language of the cabinet. For a plate of their own there is
+the bare code, with no text or design: PNG for ordinary printing, SVG for a designer. The code carries no plate, name, flat or phone, but it leads
 to your community's site, so whoever scans it can tell which community the car is from. **Replace the code** makes a
 new one and **Turn off** removes it; either way everything already printed stops working. Removing the car does the same.
 

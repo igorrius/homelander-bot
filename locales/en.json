@@ -1237,6 +1237,11 @@
         "until": "Voting is open until {{.Until}}"
       },
       "short": "{{.Missing}} missing"
+    },
+    "carqr": {
+      "title": "QR code for a car",
+      "head": "Is this car in your way?",
+      "body": "Scan the code to call its owner"
     }
   },
   "reports": {

@@ -1,11 +1,14 @@
 package httpapi
 
 import (
+	"bytes"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/report"
 )
 
 // registerVehiclesCabinet adds a person's own cars (any signed-in user, while the module is on).
@@ -20,6 +23,7 @@ func registerVehiclesCabinet(h handlerCtx) {
 	m.Handle("DELETE /api/v1/me/vehicles/{id}", RequireUser(http.HandlerFunc(h.deleteMyVehicle)))
 	m.Handle("POST /api/v1/me/vehicles/{id}/qr", RequireUser(http.HandlerFunc(h.createMyVehicleQR)))
 	m.Handle("DELETE /api/v1/me/vehicles/{id}/qr", RequireUser(http.HandlerFunc(h.deleteMyVehicleQR)))
+	m.Handle("GET /api/v1/me/vehicles/{id}/qr/{layout}", RequireUser(http.HandlerFunc(h.printMyVehicleQR)))
 	m.HandleFunc("GET /api/v1/public/car-qr/{code}", h.vehicleQR)
 }
 
@@ -120,6 +124,33 @@ func (h handlerCtx) deleteMyVehicleQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// printMyVehicleQR draws a car's code to print: {layout} is card, sticker or sheet, ?lang= the language of its words.
+func (h handlerCtx) printMyVehicleQR(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	p, err := h.api.Vehicles.MyQRPrint(r.Context(), u.ID, id, r.PathValue("layout"), h.reportLocale(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var buf bytes.Buffer
+	err = h.api.Reports.CarQR(r.Context(), &buf, p)
+	switch {
+	case errors.Is(err, report.ErrBusy):
+		WriteError(w, http.StatusServiceUnavailable, "report_busy")
+	case errors.Is(err, report.ErrTimeout):
+		WriteError(w, http.StatusServiceUnavailable, "report_timeout")
+	case err != nil:
+		h.fail(w, err)
+	default:
+		writeSheet(w, r, "qr-"+p.Layout+".pdf", buf.Bytes())
+	}
 }
 
 const (
