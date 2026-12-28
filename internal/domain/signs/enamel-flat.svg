@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 170">
+<defs><radialGradient id="g" cx=".35" cy=".2" r="1.1"><stop offset="0" stop-color="#2456b8"/><stop offset=".6" stop-color="#153f97"/><stop offset="1" stop-color="#0d2d74"/></radialGradient></defs>
+<rect width="120" height="170" rx="9" fill="#f7f5ee"/>
+<rect x="2.6" y="2.6" width="114.8" height="164.8" rx="7" fill="url(#g)"/>
+<rect x="6" y="6" width="108" height="158" rx="4.5" fill="none" stroke="#f7f5ee" stroke-width="1.1"/>
+<text x="60" y="20.5" font-size="9" font-family="Oswald" font-weight="700" fill="#f7f5ee" text-anchor="middle" letter-spacing="1.6" data-upper="" data-fit="102">{{word}}</text>
+<text data-fit="94" x="60" y="88.5" font-size="71" font-family="Oswald" font-weight="700" fill="#f7f5ee" text-anchor="middle">{{number}}</text>
+<rect x="32.5" y="95" width="55" height="55" rx="3" fill="#f7f5ee"/>
+<rect data-qr="" x="32.5" y="95" width="55" height="55" fill="#0d2d74"/>
+<text x="60" y="158.5" font-size="5.6" font-family="Oswald" font-weight="700" fill="#f7f5ee" text-anchor="middle" letter-spacing=".5" data-upper="" data-fit="102">{{call}}</text>
+</svg>

@@ -6,6 +6,39 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.65: a doorbell by QR code {#v1-65}
+
+*December 28, 2026*
+
+![A flat's sticker: designs to choose from, and the bare code](/screenshots/en/cabinet-door-sign-light.webp){.shot .phone .light-only}
+![A flat's sticker: designs to choose from, and the bare code](/screenshots/en/cabinet-door-sign-dark.webp){.shot .phone .dark-only}
+
+**What it is for.** A visitor scans a QR code and rings a flat through the bot, with no intercom or wires. The residents see who
+is there and answer with one button.
+
+**How to turn it on** (admins): open **Modules and integrations → Modules** and switch on **Doorbell**. Then in **Community affairs →
+Doorbell** press **Add a place**, choose an entrance, a house or a gate, and print its sign. There the visitor types the flat's number,
+as on an intercom.
+
+**A sticker for your own door** (residents): open **Doorbell** in the cabinet, press **Make a door sticker** and choose a
+design. It has your flat's number, so it can replace the one on the door. Whoever scans it rings you at once.
+
+**Your own designs.** Four designs are ready. Your AI agent can draw more for your house through [MCP](mcp.md), or a designer can change a
+ready template and add it in the panel. You can also download only the code.
+
+![Designs of signs in the panel](/screenshots/en/admin-door-designs-light.webp){.shot .light-only}
+![Designs of signs in the panel](/screenshots/en/admin-door-designs-dark.webp){.shot .dark-only}
+
+**Good to know:**
+
+- There are no anonymous rings: the bot asks the visitor for a phone number first.
+- The visitor never learns who lives in the flat. Admins see only how many rings there were, not who visited whom.
+- While a tenant gets the rings, the owner doesn't. Everyone can turn them on or off for themselves, or mute them for 8 hours.
+- The bot sends a message, not a phone call: on a silenced phone a ring is easy to miss.
+- It doesn't open doors yet.
+
+More: [Doorbell](guide/doorbell.md).
+
 ## 1.64: a QR code on the car {#v1-64}
 
 *December 28, 2026*

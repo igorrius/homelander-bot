@@ -211,6 +211,7 @@
       "proposals": "Agents' proposals",
       "languages": "Languages",
       "vehicles": "Vehicles",
+      "doorbell": "Doorbell",
       "roles": "Roles",
       "guests": "Guest passes",
       "requests": "Requests",
@@ -3123,6 +3124,68 @@
       },
       "export": "Download CSV"
     },
+    "doorbell": {
+      "title": "Doorbell",
+      "description": "QR codes at entrances, houses and gates: a visitor rings an apartment through the bot.",
+      "tabs": {
+        "points": "Places",
+        "designs": "Designs",
+        "settings": "Settings"
+      },
+      "stats": {
+        "calls": "Rings in 30 days",
+        "answered": "Answered",
+        "declined": "Couldn't come",
+        "missed": "Missed",
+        "spam": "Marked as spam",
+        "flatSigns": "Apartments with their own code",
+        "hint": "Counts only: who visited whom is seen by the apartment's residents alone."
+      },
+      "points": {
+        "add": "Add a place",
+        "empty": "No place has a code yet",
+        "emptyHint": "Add an entrance, a house or a gate and print its sign.",
+        "where": "Where the code will hang",
+        "whereHint": "A visitor can ring only the apartments of this place.",
+        "own": "Another place (a shared gate, a barrier)",
+        "name": "Name",
+        "nameHint": "The visitor sees it. If there are several houses, the bot asks which one they are visiting.",
+        "create": "Make the code",
+        "print": "Sign",
+        "rename": "Rename",
+        "remove": "Remove",
+        "removeConfirm": "Take the code of “{{place}}” away? Everything printed with it stops working for good.",
+        "calls": "Rings in the last 30 days: {{n}}",
+        "signTitle": "Sign: {{place}}"
+      },
+      "designs": {
+        "intro": "Your AI can draw designs for your house through MCP, or a designer can: download a ready template, change it and add it here.",
+        "format": "How a template works",
+        "add": "Add a design",
+        "edit": "Edit",
+        "remove": "Delete",
+        "removeConfirm": "Delete the design “{{name}}”? Signs already printed keep working.",
+        "template": "SVG template",
+        "download": "Download the file",
+        "name": "Name",
+        "kind": "Where it goes",
+        "kinds": {
+          "entrance": "For an entrance",
+          "flat": "For an apartment door"
+        },
+        "house": "For which house",
+        "everyHouse": "Every house",
+        "file": "Choose an SVG file",
+        "replaceFile": "Replace the file",
+        "enabled": "Offer it for printing",
+        "off": "Off"
+      },
+      "settings": {
+        "callsPerDay": "Rings a day by one person",
+        "callsPerDayHint": "From 1 to 500.",
+        "rules": "Also, the same apartment can be rung once in 2 minutes and at most 3 times an hour. Someone whom three apartments marked as spam in a day can't ring anyone until tomorrow."
+      }
+    },
     "residentList": {
       "title": "Auto-approve by phone",
       "hint": "Not a register of residents: only phone numbers whose applications approve themselves. An application whose phone the person confirmed in Telegram and whose premises match a line here is approved at once.",
@@ -3468,6 +3531,12 @@
         "view": {
           "name": "See community reports",
           "description": "Community reports."
+        }
+      },
+      "signs": {
+        "manage": {
+          "name": "Design signs",
+          "description": "Add and change the designs of signs and stickers with a QR code."
         }
       },
       "stock": {
@@ -4164,6 +4233,14 @@
         "qr_replaced": "Car QR code replaced",
         "qr_removed": "Car QR code turned off"
       },
+      "doorbell": {
+        "point_created": "QR code of a place made",
+        "point_renamed": "Place with a QR code renamed",
+        "point_replaced": "QR code of a place replaced",
+        "point_removed": "QR code of a place removed",
+        "sign_saved": "Sign design saved",
+        "sign_removed": "Sign design deleted"
+      },
       "resident_list": {
         "added": "Numbers added to the resident list",
         "deleted": "Numbers deleted from the resident list"
@@ -4283,6 +4360,7 @@
       "polls": "Polls",
       "projects": "Projects",
       "vehicles": "My cars",
+      "doorbell": "Doorbell",
       "guests": "Guests",
       "more": "More",
       "requests": "Requests",
@@ -4656,6 +4734,10 @@
     "vehicles": {
       "name": "Vehicles",
       "description": "Residents add their cars (name and plate) in the cabinet; admins see every car and find its owner by plate. Residents call a car's owner from the bot (/car) or the cabinet."
+    },
+    "doorbell": {
+      "name": "Doorbell",
+      "description": "A visitor scans the QR code at an entrance or on an apartment's door and rings its residents through the bot. Signs and stickers are printed from the panel and the cabinet."
     },
     "requests": {
       "name": "Requests",
@@ -5481,6 +5563,56 @@
         "card": "Card for the windshield",
         "sticker": "Small sticker",
         "sheet": "Sheet of 10 stickers"
+      }
+    }
+  },
+  "doorbell": {
+    "title": "Doorbell",
+    "intro": "Whoever scans the QR code at the entrance or on your door rings you through the bot. You see the visitor's name and number; the bot never tells them who lives here.",
+    "noFlats": "You have no apartment on record.",
+    "ring": "Ring me",
+    "auto": "Back to automatic",
+    "mute": "Do not disturb for 8 hours",
+    "unmute": "Turn the sound on now",
+    "why": {
+      "on": "Rings come to you in the bot.",
+      "tenant": "The tenant gets the rings. Once they move out or turn them off, the rings come to you again.",
+      "chosenOn": "You turned the rings on yourself.",
+      "chosenOff": "You turned the rings off yourself. Others in the apartment still get them.",
+      "muted": "No rings until {{until}}. Others in the apartment are not affected.",
+      "no_bot": "Connect the bot to get rings."
+    },
+    "sign": {
+      "open": "Door sticker",
+      "make": "Make a door sticker",
+      "title": "Sticker: {{place}}",
+      "intro": "Print it and put it on your door in place of the number. Whoever scans the code rings your apartment at once.",
+      "choose": "Choose a design",
+      "formats": "The PDF has the sticker's real size. PNG suits ordinary printing; SVG grows to any size without losing quality.",
+      "bare": "Only the QR code",
+      "bareHint": "With no text or design, for a design of your own.",
+      "failed": "The sign could not be drawn. Try another design.",
+      "replace": "Replace the code",
+      "replaceConfirm": "A new code will be made. Everything printed with the old one stops working. Replace it?",
+      "remove": "Turn off",
+      "removeConfirm": "The printed code will stop working for good. You can make a new one at any time. Turn it off?"
+    },
+    "calls": {
+      "title": "Rings in the last 30 days",
+      "now": "Someone is at the door",
+      "answer": {
+        "coming": "I'm coming",
+        "phone": "Send my number",
+        "cant": "I can't",
+        "spam": "Spam"
+      },
+      "outcome": {
+        "coming": "You are coming",
+        "phone": "You sent your number",
+        "cant": "You couldn't come",
+        "spam": "You marked it as spam",
+        "taken": "Another resident answered",
+        "missed": "Missed"
       }
     }
   },
@@ -6851,6 +6983,9 @@
     "phone": "The bot will ask you to share your phone number. The owner will see it; calls are not anonymous.",
     "open": "Open in Telegram",
     "needTelegram": "You need the Telegram app to call.",
-    "dead": "This QR code doesn't work any more: the owner replaced it or turned it off."
+    "dead": "This QR code doesn't work any more: it was replaced or turned off.",
+    "deadTitle": "The code doesn't work",
+    "doorIntro": "Ring the apartment through our Telegram bot: its residents get a message and answer.",
+    "doorPhone": "The bot will ask you to share your phone number. Only the people you ring see it."
   }
 }

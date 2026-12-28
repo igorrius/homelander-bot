@@ -616,6 +616,70 @@
         "spam": "You marked the call as spam. This person can't call this car any more."
       }
     },
+    "doorbell": {
+      "who": {
+        "guest": "Guest",
+        "courier": "Courier",
+        "master": "Repair worker",
+        "visitor": "Visitor"
+      },
+      "neighbour": "resident",
+      "state": {
+        "coming": "✅ You answered: I’m coming.",
+        "phone": "✅ You sent your number.",
+        "cant": "You answered: I can’t.",
+        "spam": "You marked this as spam. This person can’t ring you any more.",
+        "taken": "Someone has already answered.",
+        "missed": "Missed ring."
+      },
+      "button": {
+        "coming": "🏃 I’m coming",
+        "phone": "📞 Send my number",
+        "cant": "🙅 I can’t",
+        "spam": "🚫 Spam"
+      },
+      "visitor": {
+        "coming": "🏃 {{.Place}}: someone is coming.",
+        "phone": "📞 {{.Place}}: call {{.Phone}}",
+        "cant": "🙅 {{.Place}}: nobody can come now.",
+        "expired": "{{.Place}}: nobody answered."
+      },
+      "bot": {
+        "askPhone": "🔔 {{.Place}}\n\nTo ring, share your phone number with the button below. Only the people you ring see it, with your name. You can’t ring without a number.\n\nYour name and number are erased {{.Days}} days after your last ring.",
+        "thanks": "Thank you, I have your number.",
+        "invalid": "This QR code doesn’t work: it was replaced or turned off.",
+        "limited": "Too many rings. Try again later.",
+        "askHouse": "🔔 {{.Place}}\n\nWhich house are you visiting?",
+        "askFlat": "🔔 {{.Place}}\n\nType the apartment number.",
+        "noFlat": "There is no such number here. Check it and type it again.",
+        "askWhich": "Which one do you want to ring?",
+        "askWho": "🔔 {{.Place}}\n\nWho are you?",
+        "ringing": "🔔 {{.Place}}: ringing. I’ll write as soon as someone answers.",
+        "cancel": "Cancel",
+        "cancelled": "Cancelled.",
+        "scanAgain": "Time is up. Scan the QR code again.",
+        "closed": "This ring has ended or someone has answered it."
+      },
+      "sign": {
+        "entrance": "Entrance",
+        "house": "House",
+        "apartment": "Apartment",
+        "nonresidential": "Unit",
+        "call": {
+          "entrance": "Ring an apartment",
+          "flat": "Ring the doorbell"
+        },
+        "step1": "Scan the code",
+        "step2": "Share your number",
+        "step3": "Type the apartment",
+        "style": {
+          "enamel": "Enamel",
+          "embroidery": "Embroidery",
+          "graphic": "Graphic",
+          "artdeco": "Art deco"
+        }
+      }
+    },
     "access": {
       "ended": "⌛ Your role “{{.Role}}” has ended.",
       "nothingLeft": "You have no other access here. If you live here, apply as a resident with /start. Otherwise your data will be erased in {{.Days}} days."
@@ -1332,7 +1396,8 @@
       "meeting_send": "send the reports of the voting \"{{.title}}\" now",
       "guest_pass_type_new": "add the guest pass type «{{.type}}»",
       "guest_pass_type_save": "change the guest pass type «{{.type}}»",
-      "guest_pass_type_delete": "delete the guest pass type «{{.type}}»"
+      "guest_pass_type_delete": "delete the guest pass type «{{.type}}»",
+      "qr_point_remove": "take the QR code away from «{{.place}}»"
     },
     "visibility": {
       "public": "everyone, including guests",

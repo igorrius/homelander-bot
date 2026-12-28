@@ -43,6 +43,9 @@ const (
 	// OutsiderRefused: the code can't be used any more, or not by them.
 	OutsiderKnown   ActivationResult = "outsider_known"
 	OutsiderRefused ActivationResult = "outsider_refused"
+	// DoorPhoneTaken and DoorRefused are the same for someone who opened a door's code.
+	DoorPhoneTaken ActivationResult = "door_phone_taken"
+	DoorRefused    ActivationResult = "door_refused"
 )
 
 // InvitationAcceptor accepts the invitation a messenger account opened (InvitationService). ok false: the account
@@ -88,6 +91,8 @@ type AuthService struct {
 	Guests *GuestPassService
 	// Vehicles takes the phone of someone from outside who opened a car's QR code; nil: none.
 	Vehicles *VehicleService
+	// Doors does the same for a door's code; nil: none.
+	Doors *DoorService
 }
 
 func (s *AuthService) defaultLocale(ctx context.Context) string {
@@ -215,6 +220,12 @@ func (s *AuthService) activate(ctx context.Context, acct account, name, phone st
 	}
 	if s.Vehicles != nil {
 		out, ok, err := s.Vehicles.takePhone(ctx, acct, name, phone)
+		if err != nil || ok {
+			return out, err
+		}
+	}
+	if s.Doors != nil {
+		out, ok, err := s.Doors.takePhone(ctx, acct, name, phone)
 		if err != nil || ok {
 			return out, err
 		}

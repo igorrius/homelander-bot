@@ -548,6 +548,10 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 		key = "bot.guest.invalid"
 	case res == domain.OutsiderKnown:
 		key = "notify.vehicles.outsider.thanks"
+	case res == domain.DoorPhoneTaken:
+		key = "notify.doorbell.bot.thanks"
+	case res == domain.DoorRefused:
+		key = "notify.doorbell.bot.invalid"
 	case res == domain.OutsiderRefused:
 		key = "notify.vehicles.outsider.invalid"
 	default:

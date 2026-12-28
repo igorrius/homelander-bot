@@ -1,4 +1,4 @@
-import { IconBuildingBank, IconCar, IconChartBar, IconClipboardList, IconHammer, IconNews, IconPuzzle, IconSignature, IconTicket, IconTool, IconUserCircle, type Icon } from '@tabler/icons-react'
+import { IconBell, IconBuildingBank, IconCar, IconChartBar, IconClipboardList, IconHammer, IconNews, IconPuzzle, IconSignature, IconTicket, IconTool, IconUserCircle, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { pickText } from '../api/installedModules'
 import { type MyPage, useMyPages } from '../api/modulePages'
@@ -36,6 +36,7 @@ const moduleIcons: Record<string, Icon> = {
   form: IconClipboardList,
   project: IconHammer,
   car: IconCar,
+  bell: IconBell,
   requests: IconTool,
   signatures: IconSignature,
   ballot: IconBuildingBank,

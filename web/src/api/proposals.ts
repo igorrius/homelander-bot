@@ -178,6 +178,13 @@ export interface GuestPassTypeSavePreview {
   active: number
 }
 
+/** The place that would lose its QR code (kind qr_point.remove) and its rings in the last 30 days. */
+export interface QRPointRemovePreview {
+  pointId: number
+  title: string
+  calls: number
+}
+
 /** What deleting a type of guest pass would do (kind guest_pass_type.delete): its live passes end. */
 export interface GuestPassTypeDeletePreview {
   typeId: number

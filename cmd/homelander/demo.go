@@ -559,6 +559,7 @@ func (s *seeder) run() (demoOutput, error) {
 	s.cabinetSubmissions(cookie, rc, houses, premise, people)
 	s.projects(cookie, rc, houses, premise, people, label["residents"])
 	neighbour := s.vehicles(cookie, rc, people)
+	s.doorbell(cookie, houses)
 	s.requests(cookie, rc, neighbour, houses, people)
 	s.meetings(cookie, label["residents"])
 	if s.err != nil {

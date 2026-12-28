@@ -24,7 +24,7 @@ func registerVehiclesCabinet(h handlerCtx) {
 	m.Handle("POST /api/v1/me/vehicles/{id}/qr", RequireUser(http.HandlerFunc(h.createMyVehicleQR)))
 	m.Handle("DELETE /api/v1/me/vehicles/{id}/qr", RequireUser(http.HandlerFunc(h.deleteMyVehicleQR)))
 	m.Handle("GET /api/v1/me/vehicles/{id}/qr/{layout}", RequireUser(http.HandlerFunc(h.printMyVehicleQR)))
-	m.HandleFunc("GET /api/v1/public/car-qr/{code}", h.vehicleQR)
+	m.HandleFunc("GET /api/v1/public/car-qr/{code}", h.printedQR)
 }
 
 // registerVehiclesAdmin adds the admins' view of everyone's cars.
@@ -158,20 +158,27 @@ const (
 	carQRWindow = 10 * time.Minute
 )
 
-// vehicleQR is what the page behind a car's printed code needs: the bot's link. It says nothing about the car, and a
-// code that doesn't work, for any reason, is just not found.
-func (h handlerCtx) vehicleQR(w http.ResponseWriter, r *http.Request) {
+// printedQR is what the page behind a printed code needs: whether it is a car's or a door's, and the bot's link. Of a
+// car it says nothing more; of a door, its place. A code that doesn't work, for any reason, is just not found.
+func (h handlerCtx) printedQR(w http.ResponseWriter, r *http.Request) {
 	if h.api.Limits != nil && !h.api.Limits.Allow("car-qr:"+ClientIP(r, h.api.Cfg.TrustProxy), carQRLimit, carQRWindow) {
 		h.fail(w, domain.ErrRateLimited)
 		return
 	}
-	link, err := h.api.Vehicles.QRBotLink(r.Context(), h.api.Messenger.BotURL(), r.PathValue("code"))
+	code, botURL := r.PathValue("code"), h.api.Messenger.BotURL()
+	out := map[string]string{"kind": "car"}
+	link, err := h.api.Vehicles.QRBotLink(r.Context(), botURL, code)
+	if errors.Is(err, domain.ErrNotFound) && h.api.Doors != nil {
+		out["kind"] = "door"
+		link, out["place"], err = h.api.Doors.QRBotLink(r.Context(), botURL, code, h.reportLocale(r))
+	}
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
+	out["botLink"] = link
 	w.Header().Set("Cache-Control", "no-store")
-	WriteJSON(w, http.StatusOK, map[string]string{"botLink": link})
+	WriteJSON(w, http.StatusOK, out)
 }
 
 func (h handlerCtx) addMyVehicle(w http.ResponseWriter, r *http.Request) {

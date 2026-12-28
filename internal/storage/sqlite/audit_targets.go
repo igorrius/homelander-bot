@@ -55,7 +55,14 @@ var auditTargetKinds = map[string]auditTargetKind{
 	"vehicle":         {query: `SELECT plate_norm, 0, user_id FROM vehicles WHERE id = ?`, personal: true},
 	"guest_pass_type": {query: `SELECT name, 0, 0 FROM guest_pass_types WHERE id = ?`},
 	"guest_pass":      {query: `SELECT type_name, 0, 0 FROM guest_passes WHERE id = ?`},
-	"invitation":      {query: `SELECT trim(first_name || ' ' || last_name), 0, 0 FROM invitations WHERE id = ?`, personal: true},
+	"sign_template":   {query: `SELECT name, 0, 0 FROM sign_templates WHERE id = ?`},
+	"qr_point": {query: `SELECT CASE q.kind
+		WHEN 'entrance' THEN (SELECT coalesce(h.name || ', ', '') || CASE WHEN e.name <> '' THEN e.name ELSE '#' || e.number END
+			FROM entrances e LEFT JOIN houses h ON h.id = e.house_id WHERE e.id = q.entrance_id)
+		WHEN 'house' THEN (SELECT name FROM houses WHERE id = q.house_id)
+		WHEN 'premise' THEN (SELECT ` + premiseLabel + ` FROM premises p WHERE p.id = q.premise_id)
+		ELSE q.name END, 0, 0 FROM qr_points q WHERE q.id = ?`},
+	"invitation": {query: `SELECT trim(first_name || ' ' || last_name), 0, 0 FROM invitations WHERE id = ?`, personal: true},
 }
 
 // liveTarget names target as it is now; ok is false for a kind with no name, gone when the object no longer exists.

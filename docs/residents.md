@@ -161,6 +161,22 @@ phone goes to the caller only if you press **Send my phone number**. See
 If your community allows it, **QR code** on a car gives you a code to print and put under the windshield. Anyone who scans
 it can call you through the bot after sharing their own phone. See [Calls by a QR code](guide/vehicles.md#qr).
 
+## Doorbell {#doorbell}
+
+When the community uses the **Doorbell** module, someone at the entrance or at your door scans a QR code and rings you through
+the bot. You see their name, phone and who they say they are, and answer with **I'm coming**, **Send my number**, **I can't**
+or **Spam**. They never learn who lives in the flat; your phone goes to them only if you press **Send my number**.
+
+**Doorbell** in the cabinet has the rings of the last 30 days and, for each of your flats:
+
+- a switch for the rings, with the reason why they come to you or don't. While your tenant gets them, you, the owner,
+  don't, unless you turn them on;
+- **Do not disturb for 8 hours**;
+- **Make a door sticker**: a sticker with your flat's number and a QR code, to print and put in place of the number. Choose a
+  design, or download only the code. Whoever scans it rings your flat at once.
+
+See [Doorbell](guide/doorbell.md).
+
 ## Guests {#guests}
 
 If your community lets you issue guest passes, **Guests** in the cabinet (or `/guest` in the bot) gives someone access for a while.

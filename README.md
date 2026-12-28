@@ -90,6 +90,9 @@ machine as small as a Raspberry Pi.
   bot is a full channel: `/projects` and project cards, "I contributed" as a short dialog, and the
   team records contributions, adds expenses with receipt photos, closes stages with photos, posts the
   status and opens the collection right from Telegram.
+- 🔔 **A doorbell by QR code.** A visitor scans the sign at the entrance or the sticker on a flat's door and rings the flat
+  through the bot; residents see who is there and answer with a button. Four designs to print, and your AI can draw more for
+  your house.
 - 🚗 **Cars and "call the owner".** Residents register their cars in the cabinet; a car blocks the
   way out, and anyone types its plate (`/car` in the bot or the cabinet) to reach every owner at once.
   Owners answer **I'm coming** or send their phone, only to that caller; nobody answered, and the
@@ -210,7 +213,7 @@ in English and Ukrainian. Its source is the [`docs/`](docs) folder:
   [build a module with AI](docs/guide/build-a-module.md), [module playbook](docs/guide/module-playbook.md),
   [penalties](docs/guide/penalties.md), [polls](docs/guide/polls.md),
   [advanced polls](docs/guide/questionnaires.md), [reports](docs/guide/reports.md),
-  [projects](docs/guide/projects.md), [vehicles](docs/guide/vehicles.md), [requests](docs/guide/requests.md),
+  [projects](docs/guide/projects.md), [vehicles](docs/guide/vehicles.md), [doorbell](docs/guide/doorbell.md), [requests](docs/guide/requests.md),
   [documents for signature](docs/guide/signatures.md), [general meetings](docs/guide/meetings.md), [site](docs/guide/site.md),
   [cabinet](docs/guide/cabinet.md), [bot commands](docs/guide/bot-commands.md),
   [personal data](docs/guide/privacy.md)

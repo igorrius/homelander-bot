@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 170">
+<clipPath id="cf"><rect width="120" height="170" rx="8"/></clipPath><g clip-path="url(#cf)"><rect width="120" height="170" fill="#ffc531"/>
+<circle cx="112" cy="20" r="37" fill="#ff6b3d"/><path d="M0 170V128A42 42 0 0 1 42 170Z" fill="#2f7f79"/>
+<rect x="60" y="102" width="60" height="68" fill="#16213d"/>
+<text x="10" y="20" font-size="8.5" font-family="Unbounded" font-weight="800" fill="#16213d" data-fit="101">{{word}}</text>
+<text data-fit="102" x="60" y="91" font-size="82" font-family="Unbounded" font-weight="800" fill="#16213d" text-anchor="middle">{{number}}</text>
+<rect x="63.5" y="107" width="53" height="53" rx="4" fill="#fff"/>
+<rect data-qr="" x="63.5" y="107" width="53" height="53" fill="#16213d"/>
+<text x="10" y="112" font-size="5" font-family="Unbounded" font-weight="800" fill="#16213d" data-wrap="46" data-leading="6.8">{{call}}</text></g>
+</svg>

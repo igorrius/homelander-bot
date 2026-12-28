@@ -140,6 +140,9 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The doorbell module is not in Defs (off); TestMCPDoorbell turns it on.
+	e.deps.Doors = &domain.DoorService{R: r, Now: c.Now, Modules: modules, I18n: tr, PublicURL: pubURL,
+		DefaultLocale: func(context.Context) string { return "uk" }}
 	e.deps.Life = &domain.CommunityLifeService{R: r, Now: c.Now, Modules: modules, Vehicles: e.deps.Vehicles, Location: time.UTC,
 		Reports: &domain.CommunityReportService{R: r, Now: c.Now, Modules: modules, I18n: tr, Location: time.UTC}}
 	// The requests module is not in Defs (off); TestMCPRequests turns it on.
@@ -155,7 +158,7 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	e.deps.Users = e.users
 	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.RoleProposalKinds(e.deps.Roles, nil),
 		domain.RequestProposalKinds(e.deps.Requests, nil), domain.PersonProposalKinds(e.users, nil),
-		domain.GuestPassProposalKinds(e.deps.Guests, nil))
+		domain.GuestPassProposalKinds(e.deps.Guests, nil), domain.QRPointProposalKinds(e.deps.Doors, nil))
 	if setup != nil {
 		setup(e)
 	}
@@ -482,8 +485,8 @@ func TestMCPPageGuide(t *testing.T) {
 		}
 	}
 	rs, err := s.ListResources(ctx, nil)
-	// The page guide, the simple page guide, the stock guide, the module guide and the questionnaire guide.
-	if err != nil || len(rs.Resources) != 5 || !slices.ContainsFunc(rs.Resources, func(r *mcp.Resource) bool {
+	// The page guide, the simple page guide, the stock guide, the module guide, the questionnaire guide and the sign guide.
+	if err != nil || len(rs.Resources) != 6 || !slices.ContainsFunc(rs.Resources, func(r *mcp.Resource) bool {
 		return r.URI == "homelander://guide/page" && r.MIMEType == "text/markdown"
 	}) {
 		t.Fatalf("resources = %+v, %v", rs, err)

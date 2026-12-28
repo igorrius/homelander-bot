@@ -14,6 +14,11 @@ licensed under the SIL Open Font License, Version 1.1. The font files and the
 licence are in internal/report/fonts; the licence ships as NotoSans-OFL.txt
 next to this file in the release archives and the container image.
 
+Third-party fonts on printed signs: the web app contains Oswald, Rubik, Unbounded and
+Playfair Display (their copyright lines are in web/src/lib/signFonts-OFL.txt), licensed
+under the SIL Open Font License, Version 1.1. The licence ships as SignFonts-OFL.txt next
+to this file in the release archives and the container image.
+
 Third-party icons: module pages embed the outline set of Tabler Icons, Copyright
 (c) 2020-2026 Paweł Kuna (https://github.com/tabler/tabler-icons), licensed under
 the MIT License. The data and the licence are in internal/domain/pageicons.

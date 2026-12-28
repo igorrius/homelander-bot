@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { api, ApiError } from './client'
 
 /** A resident's car: the plate as typed, and its one form that searches and calls match. */
@@ -79,9 +80,11 @@ export function useRemoveVehicleQr() {
   })
 }
 
-/** The bot's link behind a car's printed code; an error for a code that doesn't work. */
+/** What a printed code is of, with a door's place, and the bot's link; an error for a code that doesn't work. */
 export function useCarQr(code: string) {
-  return useQuery({ queryKey: ['car-qr', code], retry: false, queryFn: () => api<{ botLink: string }>(`/public/car-qr/${encodeURIComponent(code)}`) })
+  const { i18n } = useTranslation()
+  return useQuery({ queryKey: ['car-qr', code, i18n.language], retry: false,
+    queryFn: () => api<{ kind: 'car' | 'door'; place?: string; botLink: string }>(`/public/car-qr/${encodeURIComponent(code)}?lang=${i18n.language}`) })
 }
 
 /** One page of everyone's cars; q matches any part of the plate or the owner's name. */

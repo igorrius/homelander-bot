@@ -478,6 +478,19 @@ const allShots = [
     } },
   { name: 'car-qr', path: carQrPath, who: 'guest', size: phone },
   { name: 'admin-vehicles', path: '/admin/modules/vehicles', who: 'admin', size: desktop },
+  // The doorbell: a flat's sticker in the cabinet, the places with a code, and the designs of signs.
+  { name: 'cabinet-door-sign', path: '/my/doorbell', who: 'resident', size: { width: 390, height: 1200 },
+    act: async (page) => {
+      await page.locator('[data-testid^=door-sign-]').first().click()
+      await page.getByTestId('design-artdeco').locator('img').waitFor()
+      await page.waitForTimeout(400)
+    } },
+  { name: 'admin-doorbell', path: '/admin/modules/doorbell', who: 'admin', size: desktop },
+  { name: 'admin-door-designs', path: '/admin/modules/doorbell?tab=designs', who: 'admin', size: desktop,
+    act: async (page) => {
+      await page.getByTestId('design-artdeco-entrance').locator('img').waitFor()
+      await page.waitForTimeout(400)
+    } },
   // Requests: the resident's leak with the team's answers, and the dispatcher's board.
   { name: 'cabinet-request', path: '/my/requests/1', who: 'resident', size: phone },
   { name: 'admin-requests', path: '/admin/requests', who: 'admin', size: desktop },

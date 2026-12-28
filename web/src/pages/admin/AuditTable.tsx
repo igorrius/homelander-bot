@@ -47,7 +47,7 @@ function ModuleActor({ code, names }: { code: string; names?: Record<string, str
   const name = !names && i18n.exists(`modules.${code}.name`) ? t(`modules.${code}.name`) : looked
   const builtIn: Record<string, string> = {
     feed: '/admin/modules/feed', penalties: '/admin/modules/penalties', polls: '/admin/modules/polls',
-    questionnaires: '/admin/modules/questionnaires', projects: '/admin/modules/projects', vehicles: '/admin/modules/vehicles',
+    questionnaires: '/admin/modules/questionnaires', projects: '/admin/modules/projects', vehicles: '/admin/modules/vehicles', doorbell: '/admin/modules/doorbell',
     pages: '/admin/modules/pages', requests: '/admin/requests', property: '/admin/property', signatures: '/admin/signatures',
     meetings: '/admin/meetings',
   }

@@ -58,6 +58,8 @@ type Deps struct {
 	Projects  *domain.ProjectService // also the project_* tools
 	// Vehicles serves vehicles_stats and module_settings_* for the Vehicles module (nil: neither).
 	Vehicles *domain.VehicleService
+	// Doors serves the doorbell_* and sign_* tools (nil: none of them).
+	Doors *domain.DoorService
 	// Life serves community_life (nil: not offered).
 	Life *domain.CommunityLifeService
 	// Requests serves the requests_* tools (nil: none of them).
@@ -113,6 +115,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - Roles (named sets of permissions an admin gives to people) are read with role_list, role_get and permission_catalog. Creating a role, renaming it, narrowing it (role_save) and taking a role from a phone the admin gives you (role_unassign) happen at once. Adding permissions to a role in use (role_save), deleting a role someone holds (role_delete) and giving a role to a phone (role_assign, always) are proposals. You never see people: only how many hold a role, and role_assign answers the same whether or not anyone has the phone. The Administrator role is never changed through you. Residents (key resident) is held by every resident automatically: only its permissions change (modules' ordinary ones), and it is never given, taken or deleted.
 - Guest passes let someone from outside (a visitor, a courier, a contractor) use some modules' actions in the bot for a while, through a one-time link a resident or an admin issues with /guest or in the cabinet. You set up their types with guest_pass_type_list, guest_pass_type_save and guest_pass_type_delete: which modules' ordinary permissions a type gives, who may issue it, how many at once and for how long. What lets people do or give more, and deleting a type in use, are proposals. You never see who issues or uses a pass, and you issue none.
 - General meetings of co-owners (the formal vote by area on signed sheets, the Meetings module; not a poll): list and read them with meeting_list and meeting_get, prepare a draft with meeting_create, meeting_save and meeting_file_upload, and look at the sheet people fill in with meeting_sheet. Starting, closing, cancelling and deleting (meeting_start, meeting_close, meeting_cancel, meeting_delete) are proposals. meeting_results counts a running or closed voting and meeting_turnout lists the premises that took part; its reports are kind meeting of report_data and report_file. meeting_sends_get shows the rules that send those reports to chats; changing them (meeting_sends_save) and sending now (meeting_send_now) are proposals. meeting_protocol_get draws the protocol and meeting_protocol_save writes its number, chair, secretary and how the meeting went. With the personal scope, meeting_voters lists the owners who vote, meeting_voter_sheet gives an owner's filled-in sheet, and paper sheets are entered with meeting_find_voters, meeting_scan_upload and meeting_ballot_add (corrected with meeting_ballot_annul, listed with meeting_ballots); meeting_vote_list draws the list of who voted how.
+- The doorbell (the Doorbell module, off by default: a visitor scans the QR code at an entrance or on a flat's door and rings the flat through the bot): give places codes with doorbell_point_list and doorbell_point_save; doorbell_stats counts rings, never who visited whom. To design printed signs for this house or its flats, call sign_guide first (also the resource homelander://guide/sign), then sign_template_list, sign_template_get and sign_template_save.
 - A person who registered twice (two phones, two accounts): with the personal scope, person_merge proposes to merge the duplicate account into the one to keep, by the two phones the admin gave you. An admin sees both people and what moves in the panel and applies it; you never learn who has the phones.
 - Phone numbers in the data space (phone values and phone columns) are masked for you unless the admin gave you the personal permission: every digit but the last two is •. Never write a masked number back; leave those cells out and they stay as they are.
 - Everything you change is recorded in the audit log as the admin, via MCP; read it with audit_list (this_agent: true for your own changes) to check or explain what was done.
@@ -165,6 +168,9 @@ func New(d Deps) http.Handler {
 		}
 		if d.Vehicles != nil {
 			t.addVehicles(s)
+		}
+		if d.Doors != nil {
+			t.addDoorbell(s)
 		}
 		if d.Life != nil {
 			t.addCommunityLife(s)

@@ -72,7 +72,9 @@ func (r Users) MergeRecords(ctx context.Context, from, into int64) (domain.Merge
 		func() error {
 			return moveUnique(&m.Labels, nil, `label_bindings`, `target_id`, `target_type = 'user'`, true)
 		},
-		func() error { return exec(&m.Owners, `UPDATE property_owners SET user_id = ? WHERE user_id = ?`, into, from) },
+		func() error {
+			return exec(&m.Owners, `UPDATE property_owners SET user_id = ? WHERE user_id = ?`, into, from)
+		},
 		func() error {
 			return exec(&m.POAs, `UPDATE powers_of_attorney SET rep_user_id = ? WHERE rep_user_id = ?`, into, from)
 		},
@@ -86,6 +88,8 @@ func (r Users) MergeRecords(ctx context.Context, from, into int64) (domain.Merge
 		func() error { return moveUnique(&m.RequestFollows, nil, `request_followers`, `user_id`, ``, true) },
 		func() error { return moveUnique(&m.RequestAssigned, nil, `request_assignees`, `user_id`, ``, true) },
 		func() error { return moveUnique(&m.ProjectTeam, nil, `project_team`, `user_id`, ``, true) },
+		func() error { return moveUnique(nil, nil, `door_rings`, `user_id`, ``, true) },
+		func() error { return moveUnique(nil, nil, `door_blocks`, `user_id`, ``, true) },
 		// Guest passes that still live, issued or accepted; ended ones are history.
 		func() error {
 			if err := exec(nil, `UPDATE guest_passes SET issued_by = ? WHERE issued_by = ? AND status <> 'ended'`, into, from); err != nil {

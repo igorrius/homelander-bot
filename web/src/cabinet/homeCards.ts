@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { ConsentReminderCard } from '../pages/cabinet/ConsentReminderCard'
+import { DoorCallsCard } from '../pages/cabinet/DoorCallsCard'
 import { FeedCard } from '../pages/cabinet/FeedCard'
 import { InstallCard } from '../pages/cabinet/InstallCard'
 import { MeetingsHomeCard } from '../pages/cabinet/meetings/MeetingsHomeCard'
@@ -28,7 +29,9 @@ export interface HomeCard {
  */
 export const cabinetHomeCards: readonly HomeCard[] = [
   { key: 'consent', Component: ConsentReminderCard },
-  // A call to the person's car is urgent: it goes above everything else.
+  // Someone stands at the door: above everything else.
+  { key: 'doorCalls', Component: DoorCallsCard, module: 'doorbell', needs: 'resident' },
+  // A call to the person's car is urgent too.
   { key: 'vehicleCalls', Component: VehicleCallsCard, module: 'vehicles', needs: 'resident' },
   // What the person may do now (open the gate): above the news.
   { key: 'actions', Component: ModuleActionsCard, needs: 'resident' },
