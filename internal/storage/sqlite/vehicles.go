@@ -14,14 +14,14 @@ type Vehicles struct{ DB DB }
 
 var _ domain.VehicleRepo = Vehicles{}
 
-const vehicleCols = `v.id, v.user_id, v.name, v.plate_norm, v.created_at, v.updated_at`
+const vehicleCols = `v.id, v.user_id, v.name, v.plate_norm, v.created_at, v.updated_at, v.qr_code`
 
 func scanVehicle(s scanner, extra ...any) (domain.Vehicle, error) {
 	var (
 		v                domain.Vehicle
 		created, updated string
 	)
-	err := s.Scan(append([]any{&v.ID, &v.UserID, &v.Name, &v.PlateNorm, &created, &updated}, extra...)...)
+	err := s.Scan(append([]any{&v.ID, &v.UserID, &v.Name, &v.PlateNorm, &created, &updated, &v.QRCode}, extra...)...)
 	if err != nil {
 		return domain.Vehicle{}, mapErr(err)
 	}
@@ -63,6 +63,20 @@ func (r Vehicles) Delete(ctx context.Context, id int64) error {
 func (r Vehicles) DeleteByUser(ctx context.Context, userID int64) error {
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM vehicles WHERE user_id = ?`, userID)
 	return mapErr(err)
+}
+
+// ByQRCode returns the car a printed code belongs to.
+func (r Vehicles) ByQRCode(ctx context.Context, code string) (domain.Vehicle, error) {
+	if code == "" {
+		return domain.Vehicle{}, domain.ErrNotFound
+	}
+	return scanVehicle(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+vehicleCols+` FROM vehicles v WHERE v.qr_code = ?`, code))
+}
+
+// SetQRCode gives a car a code, or takes it away ("").
+func (r Vehicles) SetQRCode(ctx context.Context, id int64, code string) error {
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE vehicles SET qr_code = ? WHERE id = ?`, code, id)
+	return affectedOne(res, err)
 }
 
 func (r Vehicles) list(ctx context.Context, q string, args ...any) ([]domain.Vehicle, error) {

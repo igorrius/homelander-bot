@@ -358,6 +358,8 @@ a.project { color: inherit; }
     .ph.lo { margin-bottom: -40px; transform: translateY(28px); }
     :root[data-theme="dark"] .ph { border-color: #3b3f47; }
     .ph img { width: 100%; display: block; }
+    .visual.carqr { justify-content: flex-end; padding-right: 36px; }
+    .visual.carqr .printed { position: absolute; left: 22px; bottom: 36px; width: 66%; height: auto; border-radius: 12px; transform: rotate(-3deg); box-shadow: var(--shadow-lg); }
     .duo { display: grid; grid-template-columns: 1.35fr .65fr; gap: 16px; align-items: end; }
     .duo .ph { width: 100%; max-width: none; }
 

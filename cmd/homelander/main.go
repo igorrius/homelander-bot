@@ -217,7 +217,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	projects := &domain.ProjectService{R: repos, Now: now, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: siteLocale,
 		Notifier: notifier, PublicURL: cfg.PublicURL.String(), Limits: limits, Store: documents}
 	vehicles := &domain.VehicleService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
-		Limits: limits}
+		Limits: limits, PublicURL: cfg.PublicURL.String(), Secret: cfg.AppSecret}
 	requests := &domain.RequestService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
 		Region: cfg.DefaultPhoneRegion, PublicURL: cfg.PublicURL.String(), Store: documents}
 	users.EraseHooks = append(users.EraseHooks, requests.EraseAuthor)
@@ -365,6 +365,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleButtons("veh:", vehicles, "")
 	bot.HandleCommand("car", vehicles)
 	bot.HandleText(vehicles)
+	bot.HandleStart(domain.VehicleQRStartPrefix, vehicles)
 	bot.HandleCommand("metrics", &domain.HealthBot{R: repos, Now: now, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
 		Draw:         func(ctx context.Context, w io.Writer) error { return tel.PNG(ctx, w, telemetry.RenderOptions{}) },
 		DashboardURL: strings.TrimRight(cfg.PublicURL.String(), "/") + httpapi.MetricsDashboardPath})
@@ -409,7 +410,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	// Guest passes (#412): temporary use of modules' actions in the bot, issued by residents and admins.
 	guests := &domain.GuestPassService{R: repos, Now: now, Secret: cfg.AppSecret, Region: cfg.DefaultPhoneRegion, Limits: limits,
 		Notifier: notifier, Messengers: messengers, I18n: tr, DefaultLocale: siteLocale, BotURL: bot.BotURL, Alerts: alerts, Log: log}
-	auth.Guests = guests
+	auth.Guests, auth.Vehicles = guests, vehicles
 	bot.HandleStart(domain.GuestPassStartPrefix, guests)
 	bot.HandleButtons(domain.GuestButtonPrefix, guests, "")
 	bot.HandleCommand("guest", guests)

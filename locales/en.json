@@ -604,6 +604,16 @@
         "owner": "Owner",
         "premises": "Premises",
         "added": "Added"
+      },
+      "outsider": {
+        "askPhone": "You want to call the owner of the car {{.Plate}}.\n\nShare your phone number with the button below. The owner will see it, together with your name, so that they can call you back. Without a number the call can't be sent.\n\nYour name and number are erased {{.Days}} days after your last call.",
+        "thanks": "Thank you, I have your number.",
+        "invalid": "This QR code doesn't work: it was replaced or turned off, or you can't call this car.",
+        "scanAgain": "This call was not finished in time. Scan the car's QR code again.",
+        "expired": "The owner of {{.Plate}} did not answer the call.",
+        "caller": "{{if .Name}}{{.Name}}, {{end}}{{.Phone}} (not a resident, by the QR code)",
+        "erased": "not a resident, by the QR code (their data is erased)",
+        "spam": "You marked the call as spam. This person can't call this car any more."
       }
     },
     "access": {
@@ -1227,6 +1237,11 @@
         "until": "Voting is open until {{.Until}}"
       },
       "short": "{{.Missing}} missing"
+    },
+    "carqr": {
+      "title": "QR code for a car",
+      "head": "Is this car in your way?",
+      "body": "Scan the code to call its owner"
     }
   },
   "reports": {

@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, Code, Divider, Group, Input, Loader, NumberInput, Pagination, SegmentedControl, Stack, Table, Text } from '@mantine/core'
+import { Alert, Badge, Button, Card, Code, Divider, Group, Input, Loader, NumberInput, Pagination, SegmentedControl, Stack, Switch, Table, Text } from '@mantine/core'
 import { IconPhoneCall } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -42,7 +42,12 @@ export function VehicleCallLog() {
                   <Table.Td>{formatDateTime(c.createdAt, i18n.language)}</Table.Td>
                   <Table.Td><Code fw={700}>{c.plate}</Code></Table.Td>
                   <Table.Td>
-                    {c.caller ? <PageLink to={`/admin/users/${c.caller.id}`}>{c.caller.name || `#${c.caller.id}`}</PageLink>
+                    {c.caller?.outsider ? (
+                      <Group gap={6}>
+                        <Badge variant="light" color="grape">{t('admin.vehicles.calls.qr')}</Badge>
+                        <Text size="sm">{c.caller.erased ? t('vehicles.calls.erased') : [c.caller.name, c.caller.phone].filter(Boolean).join(', ')}</Text>
+                      </Group>
+                    ) : c.caller ? <PageLink to={`/admin/users/${c.caller.id}`}>{c.caller.name || `#${c.caller.id}`}</PageLink>
                       : (c.module || t('vehicles.calls.unknown'))}
                     {c.caller?.premises && <Text size="xs" c="dimmed">{c.caller.premises}</Text>}
                   </Table.Td>
@@ -112,6 +117,11 @@ function SettingsForm({ initial }: { initial: VehicleSettings }) {
           clearable placeholder={t('admin.vehicles.settings.announceOff')}
           value={v.announceLabelId || null} onChange={(id) => setV((cur) => ({ ...cur, announceLabelId: id ?? 0 }))} error={fields.announceLabelId} />
         {(v.escalateTo !== 'none' || v.announceLabelId > 0) && num('escalateAfterMinutes', 1, 1440)}
+        <Divider />
+        <Switch label={t('admin.vehicles.settings.qrCalls')} description={t('admin.vehicles.settings.qrCallsHint')} checked={v.qrCalls}
+          onChange={(e) => { const qrCalls = e.currentTarget.checked; setV((cur) => ({ ...cur, qrCalls })) }} data-testid="setting-qrCalls" />
+        {v.qrCalls && num('qrCallerPerDay', 1, 100)}
+        {v.qrCalls && num('qrCarPerDay', 1, 1000)}
         {message && <Alert color="red" p="xs">{message}</Alert>}
         <Group justify="flex-end" gap="sm">
           {save.isSuccess && !dirty && <Text size="sm" c="teal">{t('admin.vehicles.settings.saved')}</Text>}

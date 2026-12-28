@@ -39,6 +39,10 @@ const (
 	// resident); Then says what they got. GuestPassRefused: the pass they opened can't be accepted.
 	GuestPassGranted ActivationResult = "guest_pass_accepted" //nolint:gosec // G101: a result, not a credential
 	GuestPassRefused ActivationResult = "guest_pass_refused"  //nolint:gosec // G101: a result, not a credential
+	// OutsiderKnown: someone from outside who opened a car's QR code proved their phone; Then asks what happened.
+	// OutsiderRefused: the code can't be used any more, or not by them.
+	OutsiderKnown   ActivationResult = "outsider_known"
+	OutsiderRefused ActivationResult = "outsider_refused"
 )
 
 // InvitationAcceptor accepts the invitation a messenger account opened (InvitationService). ok false: the account
@@ -82,6 +86,8 @@ type AuthService struct {
 	Invitations InvitationAcceptor
 	// Guests accepts the guest pass an account opened before it shared its phone; nil: none.
 	Guests *GuestPassService
+	// Vehicles takes the phone of someone from outside who opened a car's QR code; nil: none.
+	Vehicles *VehicleService
 }
 
 func (s *AuthService) defaultLocale(ctx context.Context) string {
@@ -203,6 +209,12 @@ func (s *AuthService) activate(ctx context.Context, acct account, name, phone st
 	}
 	if s.Guests != nil {
 		out, ok, err := s.Guests.AcceptClaim(ctx, acct, name, phone)
+		if err != nil || ok {
+			return out, err
+		}
+	}
+	if s.Vehicles != nil {
+		out, ok, err := s.Vehicles.takePhone(ctx, acct, name, phone)
 		if err != nil || ok {
 			return out, err
 		}

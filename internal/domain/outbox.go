@@ -49,6 +49,9 @@ type OutMessage struct {
 	HTML bool
 	// Keyboard, when not nil, replaces Buttons: rows of buttons as given.
 	Keyboard [][]LinkButton
+	// AskPhone, when set, is the text of the button that shares the reader's own phone, shown instead of the other
+	// buttons. For messages sent at once: the outbox does not keep it.
+	AskPhone string
 	// Edit, when set, makes the row edit that message (its id) in the row's
 	// place instead of sending a new one. With an image it replaces the
 	// message's picture, caption and buttons (a media edit), and Pin pins it.

@@ -98,6 +98,7 @@ func (s *VehicleService) OnCommand(ctx context.Context, messenger, fromExternalI
 	if !canCall(u) {
 		return true, s.say(ctx, messenger, chatID, OutMessage{Text: s.t(loc, "bot.noAccess", nil)})
 	}
+	s.scans.drop(dialogKey(messenger, fromExternalID))
 	s.dialogs.set(dialogKey(messenger, fromExternalID), dialog{step: stepPlate, chatID: chatID, expires: s.Now().Add(DialogWait)})
 	return true, s.say(ctx, messenger, chatID, OutMessage{Text: s.t(loc, "bot.askPlate", nil), Keyboard: s.cancelKeyboard(loc)})
 }
@@ -122,6 +123,9 @@ func (s *VehicleService) OnText(ctx context.Context, messenger, fromExternalID, 
 		return false, nil
 	}
 	key := dialogKey(messenger, fromExternalID)
+	if taken, err := s.scanText(ctx, messenger, key, text); taken || err != nil {
+		return taken, err
+	}
 	d, ok := s.dialogs.get(key, s.Now())
 	if !ok {
 		return false, nil
@@ -209,6 +213,9 @@ func (s *VehicleService) botCall(ctx context.Context, messenger, key string, d d
 func (s *VehicleService) OnButton(ctx context.Context, messenger, fromExternalID, messageID, data string) (ButtonReply, error) {
 	if on, err := s.Modules.Enabled(ctx, VehiclesCode); err != nil || !on || s.I18n == nil {
 		return ButtonReply{Keep: true}, err
+	}
+	if step, ok := strings.CutPrefix(data, scanButtonPrefix); ok {
+		return s.scanButton(ctx, messenger, dialogKey(messenger, fromExternalID), step)
 	}
 	u, err := s.botUser(ctx, messenger, fromExternalID)
 	if err != nil {

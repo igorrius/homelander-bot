@@ -126,6 +126,17 @@ func (s *VehicleService) whoText(ctx context.Context, loc string, userID int64, 
 
 // callerText names who called: the person with their premises, or the module.
 func (s *VehicleService) callerText(ctx context.Context, loc string, c VehicleCall, phone showPhone) (string, error) {
+	if c.Outsider {
+		p, err := s.outsiderPerson(ctx, c)
+		if err != nil {
+			return "", err
+		}
+		if p.Erased {
+			return s.t(loc, "outsider.erased", nil), nil
+		}
+		// The owner always sees the phone: the person was told so before they shared it, and has no premises here.
+		return s.t(loc, "outsider.caller", map[string]any{"Name": p.Name, "Phone": p.Phone}), nil
+	}
 	if c.CallerID == nil {
 		if c.CallerModule != "" {
 			return s.moduleCaller(ctx, c.CallerModule, loc), nil
@@ -171,6 +182,8 @@ func (s *VehicleService) ownerText(ctx context.Context, loc string, c VehicleCal
 // ownerState is what an owner's message says under the call once something happened.
 func (s *VehicleService) ownerState(loc string, c VehicleCall, t CallTarget) string {
 	switch {
+	case t.Answer == AnswerSpam && c.Outsider:
+		return s.t(loc, "outsider.spam", nil)
 	case t.Answer != "":
 		return s.t(loc, "owner.state."+t.Answer, nil)
 	case c.State == CallAnswered:
@@ -260,7 +273,13 @@ func (s *VehicleService) refreshOwnerMessages(ctx context.Context, c VehicleCall
 
 // tellCaller tells the caller what an owner answered, or that nobody did (an empty target).
 func (s *VehicleService) tellCaller(ctx context.Context, c VehicleCall, t CallTarget) error {
-	if s.Notifier == nil || s.I18n == nil || c.CallerID == nil {
+	if s.Notifier == nil || s.I18n == nil {
+		return nil
+	}
+	if c.Outsider {
+		return s.tellOutsider(ctx, c, t)
+	}
+	if c.CallerID == nil {
 		return nil
 	}
 	loc := s.userLoc(ctx, *c.CallerID)
@@ -283,6 +302,9 @@ func (s *VehicleService) tellCaller(ctx context.Context, c VehicleCall, t CallTa
 // escalate tells the admins (or a label's people, privately) about a call: why "" is nobody answered in time,
 // else the owner's answer (cant, spam). Nobody answering and "can't" escalate a call once.
 func (s *VehicleService) escalate(ctx context.Context, c VehicleCall, why string) error {
+	if c.Outsider {
+		return nil // the car may stand anywhere in the city: nobody here could help
+	}
 	if why != AnswerSpam {
 		if c.EscalatedAt != nil {
 			return nil

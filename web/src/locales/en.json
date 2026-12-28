@@ -3085,7 +3085,8 @@
           "declined": "Declined",
           "expired": "Unanswered"
         },
-        "escalated": "Admins told"
+        "escalated": "Admins told",
+        "qr": "QR"
       },
       "settings": {
         "limits": "Limits for each caller (0 turns a limit off)",
@@ -3112,7 +3113,13 @@
         "escalateAfterMinutes": "Tell them after, min",
         "escalateAfterMinutesHint": "If no owner answered by then.",
         "saved": "Saved",
-        "save": "Save"
+        "save": "Save",
+        "qrCalls": "Calls by a QR code",
+        "qrCallsHint": "Residents may print a QR code for their car, and anyone who scans it may call them after sharing their phone number with the bot. Such calls are not passed to admins or announced in groups. The caller's name and phone are erased 30 days after their last call.",
+        "qrCallerPerDay": "Calls a day from one outsider",
+        "qrCallerPerDayHint": "How many calls one person from outside may make in a day.",
+        "qrCarPerDay": "Calls a day to one car",
+        "qrCarPerDayHint": "How many calls from outside one car may get in a day."
       },
       "export": "Download CSV"
     },
@@ -4152,7 +4159,10 @@
         "call_escalated": "Call passed to admins",
         "call_announced": "Call announced in the group",
         "lookup": "A module looked up a plate",
-        "exported": "Car register downloaded"
+        "exported": "Car register downloaded",
+        "qr_created": "Car QR code made",
+        "qr_replaced": "Car QR code replaced",
+        "qr_removed": "Car QR code turned off"
       },
       "resident_list": {
         "added": "Numbers added to the resident list",
@@ -5448,7 +5458,30 @@
       "reached": "Owners reached: {{count}}",
       "answeredBy": "Answered: {{who}}",
       "someDeclined": "Owners who can't come: {{count}}. Others may still answer.",
-      "escalated": "The admins were told about the call."
+      "escalated": "The admins were told about the call.",
+      "outsider": "Not a resident, by the QR code",
+      "erased": "data erased",
+      "noName": "no name"
+    },
+    "qr": {
+      "button": "QR code",
+      "title": "QR code of {{plate}}",
+      "intro": "Print the code and put it under the windshield. Anyone who scans it can call you through the bot: they share their phone number first, and you see it. They never see your name, flat or phone unless you send your number.",
+      "siteWarning": "The code leads to your community's site, so whoever scans it can tell which community you are from.",
+      "formats": "With no text or design, for your own plate. PNG suits ordinary printing; SVG is for a designer, it grows without losing quality.",
+      "make": "Make a QR code",
+      "replace": "Replace the code",
+      "replaceConfirm": "A new code will be made. Everything printed with the old one stops working. Replace it?",
+      "remove": "Turn off",
+      "removeConfirm": "The printed code will stop working for good. You can make a new one later. Turn it off?",
+      "print": "Ready to print (PDF)",
+      "printHint": "An A4 page: print it and cut along the line. It has no name, flat, phone or plate.",
+      "bare": "Only the QR code",
+      "layouts": {
+        "card": "Card for the windshield",
+        "sticker": "Small sticker",
+        "sheet": "Sheet of 10 stickers"
+      }
     }
   },
   "guests": {
@@ -6811,5 +6844,13 @@
       "open": "Open the document",
       "again": "Send again"
     }
+  },
+  "carQr": {
+    "title": "Call the car's owner",
+    "intro": "Does the car block your way, or has something happened to it? Our Telegram bot will pass your call to the owner.",
+    "phone": "The bot will ask you to share your phone number. The owner will see it; calls are not anonymous.",
+    "open": "Open in Telegram",
+    "needTelegram": "You need the Telegram app to call.",
+    "dead": "This QR code doesn't work any more: the owner replaced it or turned it off."
   }
 }

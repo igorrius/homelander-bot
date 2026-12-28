@@ -19,6 +19,8 @@ type ReportRenderer interface {
 	PDF(ctx context.Context, w io.Writer, rep domain.Report) error
 	PNG(ctx context.Context, w io.Writer, rep domain.Report) error
 	SVG(ctx context.Context, w io.Writer, rep domain.Report) error
+	// CarQR draws a car's QR code as an A4 page to print.
+	CarQR(ctx context.Context, w io.Writer, p domain.CarQRPrint) error
 }
 
 // reportFormats are the files a report downloads as, with their content types.

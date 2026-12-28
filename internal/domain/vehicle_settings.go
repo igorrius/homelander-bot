@@ -30,11 +30,17 @@ type VehicleSettings struct {
 	AnnounceLabelID int64 `json:"announceLabelId"`
 	// CallMinutes is how long a call may be answered.
 	CallMinutes int `json:"callMinutes"`
+	// QRCalls lets residents print a QR code for their car, by which anyone who shares their phone with the bot may
+	// call them. QRCallerPerDay is how many such calls one person may make in a day, QRCarPerDay how many may reach
+	// one car; both always limit (0 when saving: the default).
+	QRCalls        bool `json:"qrCalls"`
+	QRCallerPerDay int  `json:"qrCallerPerDay"`
+	QRCarPerDay    int  `json:"qrCarPerDay"`
 }
 
 // DefaultVehicleSettings apply to whatever an admin never saved.
 var DefaultVehicleSettings = VehicleSettings{CallsPerHour: 5, CallsPerDay: 20, SamePlateMinutes: 10,
-	EscalateTo: EscalateToAdmins, EscalateAfterMinutes: 10, CallMinutes: 60}
+	EscalateTo: EscalateToAdmins, EscalateAfterMinutes: 10, CallMinutes: 60, QRCallerPerDay: 3, QRCarPerDay: 10}
 
 // Settings returns the module's settings, defaults filled in. A deleted label sends escalations to the admins.
 func (s *VehicleService) Settings(ctx context.Context) (VehicleSettings, error) {
@@ -48,14 +54,18 @@ func (s *VehicleService) Settings(ctx context.Context) (VehicleSettings, error) 
 		EscalateLabelID                             int64
 		AnnounceLabelID                             int64
 		EscalateAfterMinutes, CallMinutes           *int
+		QRCalls                                     bool
+		QRCallerPerDay, QRCarPerDay                 *int
 	}
 	_ = json.Unmarshal(v.Settings, &raw)
 	st := DefaultVehicleSettings
+	st.QRCalls = raw.QRCalls
 	for _, f := range []struct {
 		src *int
 		dst *int
 	}{{raw.CallsPerHour, &st.CallsPerHour}, {raw.CallsPerDay, &st.CallsPerDay}, {raw.SamePlateMinutes, &st.SamePlateMinutes},
-		{raw.EscalateAfterMinutes, &st.EscalateAfterMinutes}, {raw.CallMinutes, &st.CallMinutes}} {
+		{raw.EscalateAfterMinutes, &st.EscalateAfterMinutes}, {raw.CallMinutes, &st.CallMinutes},
+		{raw.QRCallerPerDay, &st.QRCallerPerDay}, {raw.QRCarPerDay, &st.QRCarPerDay}} {
 		if f.src != nil {
 			*f.dst = *f.src
 		}
@@ -85,11 +95,18 @@ func (s *VehicleService) SaveSettings(ctx context.Context, st VehicleSettings, a
 	if err := s.Modules.Require(ctx, VehiclesCode); err != nil {
 		return VehicleSettings{}, err
 	}
+	if st.QRCallerPerDay == 0 {
+		st.QRCallerPerDay = DefaultVehicleSettings.QRCallerPerDay
+	}
+	if st.QRCarPerDay == 0 {
+		st.QRCarPerDay = DefaultVehicleSettings.QRCarPerDay
+	}
 	v := validation{}
 	for name, f := range map[string]struct{ n, lo, hi int }{
 		"callsPerHour": {st.CallsPerHour, 0, 100}, "callsPerDay": {st.CallsPerDay, 0, 1000},
 		"samePlateMinutes": {st.SamePlateMinutes, 0, 24 * 60}, "escalateAfterMinutes": {st.EscalateAfterMinutes, 1, 24 * 60},
-		"callMinutes": {st.CallMinutes, 5, 24 * 60},
+		"callMinutes":    {st.CallMinutes, 5, 24 * 60},
+		"qrCallerPerDay": {st.QRCallerPerDay, 1, 100}, "qrCarPerDay": {st.QRCarPerDay, 1, 1000},
 	} {
 		if f.n < f.lo || f.n > f.hi {
 			v.add(name, "out_of_range")

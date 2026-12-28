@@ -158,6 +158,9 @@ show the call with **I'm coming**, **Send my phone number**, **Can't come soon**
 phone goes to the caller only if you press **Send my phone number**. See
 [Call the owner](guide/vehicles.md#call).
 
+If your community allows it, **QR code** on a car gives you a code to print and put under the windshield. Anyone who scans
+it can call you through the bot after sharing their own phone. See [Calls by a QR code](guide/vehicles.md#qr).
+
 ## Guests {#guests}
 
 If your community lets you issue guest passes, **Guests** in the cabinet (or `/guest` in the bot) gives someone access for a while.

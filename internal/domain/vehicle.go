@@ -33,6 +33,7 @@ type Vehicle struct {
 	Name      string
 	Plate     string
 	PlateNorm string
+	QRCode    string // what the car's printed link carries; "": no code
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -71,6 +72,10 @@ type VehicleRepo interface {
 	// ByPlate returns every car with this normalised plate, whoever's it is.
 	ByPlate(ctx context.Context, norm string) ([]Vehicle, error)
 	DeleteByUser(ctx context.Context, userID int64) error
+	// ByQRCode returns the car a printed code belongs to.
+	ByQRCode(ctx context.Context, code string) (Vehicle, error)
+	// SetQRCode gives a car a code, or takes it away ("").
+	SetQRCode(ctx context.Context, id int64, code string) error
 	// List returns a page of cars with their owners, newest first, and how many match.
 	List(ctx context.Context, q VehicleQuery) ([]VehicleRow, int, error)
 	Count(ctx context.Context) (int, error)
@@ -106,6 +111,11 @@ type VehicleService struct {
 	Events func(ctx context.Context, topic string, payload map[string]any)
 	// Limits bounds how many plates a person looks up (PlateLookupsPerHour); nil: no bound beyond the call limits.
 	Limits *ratelimit.Limiter
+	// PublicURL starts the links the QR codes carry; Secret keys the hashes of blocked outsiders.
+	PublicURL string
+	Secret    []byte
+	// scans are the outsiders' dialogs in progress after they opened a car's code, by messenger account.
+	scans scans
 	// dialogs are the bot's "call the owner" dialogs in progress, by messenger account.
 	dialogs dialogs
 }
