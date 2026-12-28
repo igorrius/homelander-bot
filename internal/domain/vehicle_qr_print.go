@@ -9,10 +9,11 @@ const (
 	CarQRSheet   = "sheet"   // a page of the same stickers
 )
 
-// CarQRPrint is what a printed layout needs. It names neither the car, nor its owner, nor the community.
+// CarQRPrint is what a printed layout needs. It names neither the car's owner nor the community.
 type CarQRPrint struct {
 	Layout string
 	Link   string // what the code carries
+	Plate  string // the normalised plate, printed so that codes of several cars are not mixed up
 	Lang   string
 }
 
@@ -36,5 +37,5 @@ func (s *VehicleService) MyQRPrint(ctx context.Context, userID, id int64, layout
 	if v.UserID != userID || v.QRCode == "" {
 		return CarQRPrint{}, ErrNotFound
 	}
-	return CarQRPrint{Layout: layout, Link: s.QRLink(v), Lang: lang}, nil
+	return CarQRPrint{Layout: layout, Link: s.QRLink(v), Plate: v.PlateNorm, Lang: lang}, nil
 }

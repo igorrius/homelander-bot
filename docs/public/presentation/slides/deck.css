@@ -150,7 +150,7 @@ h2.statement { font-size: 96px; font-weight: 800; line-height: 1.1; }
 .phones { display: flex; gap: 40px; }
 /* A phone with the printed card in front of it. */
 .phones.carqr { position: relative; width: 742px; justify-content: flex-end; }
-.phones.carqr .printed { position: absolute; left: 0; bottom: 70px; width: 560px; border-radius: 16px; rotate: -3deg; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45); }
+.phones.carqr .printed { position: absolute; left: 0; bottom: 70px; width: 560px; border-radius: 19px; rotate: -3deg; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45); }
 .phone {
   width: 351px;
   height: 760px;
