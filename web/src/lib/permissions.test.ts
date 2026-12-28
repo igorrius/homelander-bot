@@ -88,6 +88,7 @@ describe('pagePermission against the server access table', () => {
     '/admin/modules/projects': '/projects',
     '/admin/modules/penalties': '/penalties',
     '/admin/modules/vehicles': '/vehicles',
+    '/admin/modules/doorbell': '/doorbell',
     '/admin/guests': '/guest-passes',
     '/admin/requests': '/requests',
     '/admin/signatures': '/signatures',

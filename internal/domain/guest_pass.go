@@ -26,6 +26,8 @@ import (
 //     staff nor a resident and can't sign in to the site;
 //   - one link is for one person, with a phone the messenger proved; when the issuer typed a phone, only that one;
 //   - the end is exact, checked on every press; Sweep only tidies up and tells the guest;
+//   - while the module is off nobody issues or accepts passes and the accepted ones give nothing; those whose time is not
+//     over work again once it is on;
 //   - GuestDataKeep after the end the typed phone and note go, and so does a guest who has nothing else here.
 
 // GuestPassStatus is where a pass is in its life.
@@ -51,6 +53,8 @@ const (
 )
 
 const (
+	// GuestPassesCode is the module's code.
+	GuestPassesCode = "guestpasses"
 	// GuestPassStartPrefix starts the bot deep-link payload of a pass: t.me/<bot>?start=pass_<code>.
 	GuestPassStartPrefix = "pass_"
 	// GuestPassAhead is how far ahead a pass may start.
@@ -165,6 +169,31 @@ type GuestPassService struct {
 	Log    *slog.Logger
 }
 
+// GuestPassesDef is the module's registry entry: off by default. It has no Nav: the cabinet shows the section only to those who may
+// issue a pass or have issued one.
+func GuestPassesDef() ModuleDef {
+	return ModuleDef{Code: GuestPassesCode, NameKey: "modules.guestpasses.name", DescriptionKey: "modules.guestpasses.description"}
+}
+
+// guestPassesOn reports whether the module is on. It reads the stored state itself, as the rights of guests are worked
+// out from Repos alone; without a row the module has its default, off.
+func guestPassesOn(ctx context.Context, r Repos) (bool, error) {
+	st, err := r.Modules.Get(ctx, GuestPassesCode)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return st.Enabled, err
+}
+
+// require returns ErrModuleOff unless the module is on.
+func (s *GuestPassService) require(ctx context.Context) error {
+	on, err := guestPassesOn(ctx, s.R)
+	if err == nil && !on {
+		err = ErrModuleOff
+	}
+	return err
+}
+
 func (s *GuestPassService) audit(ctx context.Context, a Actor, action, target string, details map[string]any) error {
 	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action,
 		Target: target, Details: a.AuditDetails(details), IP: a.IP})
@@ -217,8 +246,16 @@ func mayIssueType(ctx context.Context, r Repos, u User, t GuestPassType) (bool, 
 // guestPerms are the permissions the person's passes give at now: of each pass active now, what its type gives that its
 // issuer may do and pass on now.
 func guestPerms(ctx context.Context, r Repos, userID int64, now time.Time) (PermSet, error) {
+	return guestPermsFrom(ctx, r, userID, now, nil)
+}
+
+// guestPermsFrom is guestPerms of the passes whose issuer from accepts; nil: any.
+func guestPermsFrom(ctx context.Context, r Repos, userID int64, now time.Time, from func(issuer int64) (bool, error)) (PermSet, error) {
 	if r.GuestPasses == nil || userID <= 0 {
 		return nil, nil
+	}
+	if on, err := guestPassesOn(ctx, r); err != nil || !on {
+		return nil, err
 	}
 	passes, err := r.GuestPasses.AcceptedBy(ctx, userID)
 	if err != nil {
@@ -235,6 +272,13 @@ func guestPerms(ctx context.Context, r Repos, userID int64, now time.Time) (Perm
 	modules, risk := modulePermSet(catalog), riskOf(catalog)
 	out := PermSet{}
 	for _, g := range passes {
+		if from != nil {
+			if ok, err := from(g.IssuedBy); err != nil {
+				return nil, err
+			} else if !ok {
+				continue
+			}
+		}
 		t, issuer, ok, err := passSource(ctx, r, g)
 		if err != nil {
 			return nil, err
@@ -275,6 +319,9 @@ type IssuableType struct {
 // Issuable returns the types the person may issue now: allowed by the type, and giving only what they may do.
 func (s *GuestPassService) Issuable(ctx context.Context, userID int64) ([]IssuableType, error) {
 	out := []IssuableType{}
+	if on, err := guestPassesOn(ctx, s.R); err != nil || !on {
+		return out, err
+	}
 	types, err := s.R.GuestPasses.Types(ctx)
 	if err != nil || len(types) == 0 {
 		return out, err
@@ -333,6 +380,9 @@ func (s *GuestPassService) Issue(ctx context.Context, in NewGuestPass, a Actor) 
 	// An agent never issues passes, as it invites nobody.
 	if a.Via == ViaMCP || a.Service != "" || a.UserID == nil {
 		return GuestPass{}, "", ErrForbidden
+	}
+	if err := s.require(ctx); err != nil {
+		return GuestPass{}, "", err
 	}
 	if s.Limits != nil && !s.Limits.Allow("guestpass:"+strconv.FormatInt(*a.UserID, 10), guestPassIssueLimit, guestPassIssueWindow) {
 		return GuestPass{}, "", ErrRateLimited
@@ -405,6 +455,9 @@ func (s *GuestPassService) Issue(ctx context.Context, in NewGuestPass, a Actor) 
 func (s *GuestPassService) own(ctx context.Context, id int64, a Actor) (GuestPass, error) {
 	if a.Via == ViaMCP || a.Service != "" || a.UserID == nil {
 		return GuestPass{}, ErrForbidden
+	}
+	if err := s.require(ctx); err != nil {
+		return GuestPass{}, err
 	}
 	by, err := actingUser(ctx, s.R, a)
 	if err != nil {
@@ -527,6 +580,10 @@ func (s *GuestPassService) Sweep(ctx context.Context) (int, error) {
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		n = 0
 		now := s.Now()
+		on, err := guestPassesOn(ctx, s.R)
+		if err != nil {
+			return err
+		}
 		live, err := s.R.GuestPasses.Live(ctx)
 		if err != nil {
 			return err
@@ -542,7 +599,7 @@ func (s *GuestPassService) Sweep(ctx context.Context) (int, error) {
 					return err
 				}
 				n++
-			case g.ActiveAt(now) && !g.Begun:
+			case on && g.ActiveAt(now) && !g.Begun:
 				g.Begun = true
 				if err := s.R.GuestPasses.Update(ctx, g); err != nil {
 					return err
@@ -590,11 +647,18 @@ func (s *GuestPassService) overdue(ctx context.Context, g GuestPass, now time.Ti
 
 // List returns a page of everyone's passes, newest first: the live ones, or the ended ones, and how many there are.
 func (s *GuestPassService) List(ctx context.Context, live bool, limit, offset int) ([]GuestPass, int, error) {
+	if err := s.require(ctx); err != nil {
+		return nil, 0, err
+	}
 	return s.R.GuestPasses.List(ctx, live, limit, offset)
 }
 
-// Mine returns the passes the person issued that still live or ended within GuestDataKeep, newest first.
+// Mine returns the passes the person issued that still live or ended within GuestDataKeep, newest first;
+// none while the module is off.
 func (s *GuestPassService) Mine(ctx context.Context, userID int64) ([]GuestPass, error) {
+	if on, err := guestPassesOn(ctx, s.R); err != nil || !on {
+		return nil, err
+	}
 	all, err := s.R.GuestPasses.OfIssuer(ctx, userID)
 	if err != nil {
 		return nil, err

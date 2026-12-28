@@ -65,6 +65,7 @@ const ProposalsPage = lazy(() => loadFresh(() => import('./pages/admin/Proposals
 const MyPrivacyPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyPrivacyPage')).then((m) => ({ default: m.MyPrivacyPage })))
 const ProfilePage = lazy(() => loadFresh(() => import('./pages/cabinet/ProfilePage')).then((m) => ({ default: m.ProfilePage })))
 const MyTokensPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyTokensPage')).then((m) => ({ default: m.MyTokensPage })))
+const DoorbellPage = lazy(() => loadFresh(() => import('./pages/cabinet/DoorbellPage')).then((m) => ({ default: m.DoorbellPage })))
 const MyVehiclesPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyVehiclesPage')).then((m) => ({ default: m.MyVehiclesPage })))
 const MyRequestsPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyRequestsPage')).then((m) => ({ default: m.MyRequestsPage })))
 const MyRequestNewPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyRequestsPage')).then((m) => ({ default: m.MyRequestNewPage })))
@@ -83,6 +84,7 @@ const MySignaturesPage = lazy(() => loadFresh(() => import('./pages/cabinet/MySi
 const MySignaturePage = lazy(() => loadFresh(() => import('./pages/cabinet/MySignaturesPage')).then((m) => ({ default: m.MySignaturePage })))
 const MyGuestsPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyGuestsPage')).then((m) => ({ default: m.MyGuestsPage })))
 const GuestsPage = lazy(() => loadFresh(() => import('./pages/admin/GuestsPage')).then((m) => ({ default: m.GuestsPage })))
+const DoorbellAdminPage = lazy(() => loadFresh(() => import('./pages/admin/DoorbellAdminPage')).then((m) => ({ default: m.DoorbellAdminPage })))
 const VehiclesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/VehiclesAdminPage')).then((m) => ({ default: m.VehiclesAdminPage })))
 const OverviewPage = lazy(() => loadFresh(() => import('./pages/admin/OverviewPage')).then((m) => ({ default: m.OverviewPage })))
 const SiteSection = lazy(() => loadFresh(() => import('./pages/admin/SiteSection')).then((m) => ({ default: m.SiteSection })))
@@ -154,6 +156,7 @@ export default function App() {
           <Route path="privacy" element={<MyPrivacyPage />} />
           <Route path="tokens" element={<MyTokensPage />} />
           <Route path="vehicles" element={<MyVehiclesPage />} />
+          <Route path="doorbell" element={<DoorbellPage />} />
           <Route path="guests" element={<MyGuestsPage />} />
           <Route path="requests" element={<MyRequestsPage />} />
           <Route path="requests/new" element={<MyRequestNewPage />} />
@@ -226,6 +229,7 @@ export default function App() {
           <Route path="modules/questionnaires/:id" element={<QuestionnairePage />} />
           <Route path="modules/projects" element={<ProjectsAdminPage />} />
           <Route path="modules/vehicles" element={<VehiclesAdminPage />} />
+          <Route path="modules/doorbell" element={<DoorbellAdminPage />} />
           <Route path="requests" element={<RequestsAdminPage />} />
           <Route path="requests/:id" element={<RequestPage />} />
           <Route path="requests/processes/:key" element={<ProcessEditorPage />} />

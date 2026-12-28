@@ -126,10 +126,22 @@ func (s *seeder) agent(cookie, dest string) (int64, string) {
 		s.err = fmt.Errorf("demo agent: the module's test failed: %v", res)
 	}
 	p := tool("module_propose", map[string]any{"code": "weather", "note": s.t.moduleNote})
+	// The barrier module is proposed too; demoGateModule applies it.
+	var gate any
+	_ = json.Unmarshal(samples.GateManifest, &gate)
+	tool("module_draft_save", map[string]any{"manifest": gate, "source": samples.GateSource})
+	res = tool("module_test", map[string]any{"code": "gate", "events": []any{map[string]any{"type": "action:open", "data": map[string]any{"user": 1}}},
+		"http": []any{map[string]any{"url": "https://controller.example.org/open", "body": map[string]any{}}}})
+	if s.err == nil && res["passed"] != true {
+		s.err = fmt.Errorf("demo agent: the barrier module's test failed: %v", res)
+	}
+	g := tool("module_propose", map[string]any{"code": "gate"})
 	if s.err != nil {
 		return 0, ""
 	}
 	pid, _ := p["id"].(float64)
+	gid, _ := g["id"].(float64)
+	s.gateModule(cookie, int64(gid))
 
 	// A second connection waiting on the consent screen, for its picture.
 	consent := "/oauth/authorize?" + demoAgentRequest(s.registerAgent(), "read data pages settings modules").Encode()

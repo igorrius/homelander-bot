@@ -1,5 +1,6 @@
 DELETE /api/v1/admin/data/{key} → data.manage
 DELETE /api/v1/admin/data/{key}/rows/{rowId} → data.manage
+DELETE /api/v1/admin/doorbell/points/{id} → stock.manage
 DELETE /api/v1/admin/entrances/{id} → stock.manage
 DELETE /api/v1/admin/feed/posts/{id} → feed.publish
 DELETE /api/v1/admin/guest-pass-types/{id} → roles.manage
@@ -33,6 +34,7 @@ DELETE /api/v1/admin/residencies/{id} → people.manage
 DELETE /api/v1/admin/roles/{id} → roles.manage
 DELETE /api/v1/admin/service-accounts/{id} → integrations.manage
 DELETE /api/v1/admin/signatures/identities/{user} → signatures.manage
+DELETE /api/v1/admin/signs/{id} → signs.manage
 DELETE /api/v1/admin/simple-pages/versions/{vid} → pages.manage
 DELETE /api/v1/admin/simple-pages/{id} → pages.manage
 DELETE /api/v1/admin/site/icon → site.manage
@@ -51,6 +53,8 @@ GET /api/v1/admin/community/life → staff
 GET /api/v1/admin/community/unregistered → people.view
 GET /api/v1/admin/data → data.manage
 GET /api/v1/admin/data/{key} → data.manage
+GET /api/v1/admin/doorbell → stock.manage
+GET /api/v1/admin/doorbell/points/{id}/sign → stock.manage
 GET /api/v1/admin/entrances → staff
 GET /api/v1/admin/feed/posts → feed.publish
 GET /api/v1/admin/feed/posts/{id} → feed.publish
@@ -186,6 +190,7 @@ GET /api/v1/admin/signatures/{id} → signatures.manage
 GET /api/v1/admin/signatures/{id}/bundle → signatures.manage
 GET /api/v1/admin/signatures/{id}/copy → signatures.manage
 GET /api/v1/admin/signatures/{id}/files/{file} → signatures.manage
+GET /api/v1/admin/signs → signs.manage
 GET /api/v1/admin/simple-pages → pages.manage
 GET /api/v1/admin/simple-pages/settings → pages.manage
 GET /api/v1/admin/simple-pages/versions/{vid} → pages.manage
@@ -209,6 +214,7 @@ GET /api/v1/admin/vehicles → vehicles.manage
 GET /api/v1/admin/vehicles/export.csv → privacy.manage
 GET /api/v1/admin/vehicles/settings → vehicles.manage
 PATCH /api/v1/admin/data/{key} → data.manage
+PATCH /api/v1/admin/doorbell/points/{id} → stock.manage
 PATCH /api/v1/admin/entrances/{id} → stock.manage
 PATCH /api/v1/admin/feed/posts/{id} → feed.publish
 PATCH /api/v1/admin/fields/{id} → labels.manage
@@ -249,6 +255,8 @@ POST /api/v1/admin/chats/{id}/test → chats.manage
 POST /api/v1/admin/chats/{id}/unmute → chats.manage
 POST /api/v1/admin/data → data.manage
 POST /api/v1/admin/data/assets → data.manage
+POST /api/v1/admin/doorbell/points → stock.manage
+POST /api/v1/admin/doorbell/points/{id}/replace → stock.manage
 POST /api/v1/admin/feed/assets → feed.publish
 POST /api/v1/admin/feed/posts → feed.publish
 POST /api/v1/admin/feed/posts/{id}/publish → feed.publish
@@ -363,6 +371,7 @@ POST /api/v1/admin/service-accounts/{id}/token → integrations.manage
 POST /api/v1/admin/signatures → signatures.manage
 POST /api/v1/admin/signatures/{id}/cancel → signatures.manage
 POST /api/v1/admin/signatures/{id}/signatures/{sig}/review → signatures.manage
+POST /api/v1/admin/signs → signs.manage
 POST /api/v1/admin/simple-pages → pages.manage
 POST /api/v1/admin/simple-pages/render → pages.manage
 POST /api/v1/admin/simple-pages/versions/{vid}/publish → pages.manage
@@ -390,6 +399,8 @@ PUT /api/v1/admin/backup/documents-encryption → backups.manage
 PUT /api/v1/admin/backup/settings → backups.manage
 PUT /api/v1/admin/chats/{id}/labels → chats.manage
 PUT /api/v1/admin/data/{key}/rows → data.manage
+PUT /api/v1/admin/doorbell/points/{id}/use → stock.manage
+PUT /api/v1/admin/doorbell/settings → stock.manage
 PUT /api/v1/admin/feed/settings → feed.publish
 PUT /api/v1/admin/guest-pass-types/{id} → roles.manage
 PUT /api/v1/admin/installed-modules/{code} → modules.manage
@@ -420,6 +431,7 @@ PUT /api/v1/admin/requests/{id}/merge → requests.dispatch
 PUT /api/v1/admin/service-accounts/{id} → integrations.manage
 PUT /api/v1/admin/settings/notifications → notifications.manage
 PUT /api/v1/admin/signatures/{id}/signers → signatures.manage
+PUT /api/v1/admin/signs/{id} → signs.manage
 PUT /api/v1/admin/simple-pages/settings → pages.manage
 PUT /api/v1/admin/site → site.manage
 PUT /api/v1/admin/site/menu → site.manage

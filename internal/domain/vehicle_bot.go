@@ -99,6 +99,9 @@ func (s *VehicleService) OnCommand(ctx context.Context, messenger, fromExternalI
 		return true, s.say(ctx, messenger, chatID, OutMessage{Text: s.t(loc, "bot.noAccess", nil)})
 	}
 	s.scans.drop(dialogKey(messenger, fromExternalID))
+	if s.OnDialog != nil {
+		s.OnDialog(messenger, fromExternalID)
+	}
 	s.dialogs.set(dialogKey(messenger, fromExternalID), dialog{step: stepPlate, chatID: chatID, expires: s.Now().Add(DialogWait)})
 	return true, s.say(ctx, messenger, chatID, OutMessage{Text: s.t(loc, "bot.askPlate", nil), Keyboard: s.cancelKeyboard(loc)})
 }

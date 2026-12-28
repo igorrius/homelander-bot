@@ -161,11 +161,32 @@ phone goes to the caller only if you press **Send my phone number**. See
 If your community allows it, **QR code** on a car gives you a code to print and put under the windshield. Anyone who scans
 it can call you through the bot after sharing their own phone. See [Calls by a QR code](guide/vehicles.md#qr).
 
+## Doorbell {#doorbell}
+
+When the community uses the **Doorbell** module, someone at the entrance or at your door scans a QR code and rings you through
+the bot. You see their name, phone and who they say they are, and answer with **I'm coming**, **Send my number**, **I can't**
+or **Spam**. They never learn who lives in the flat; your phone goes to them only if you press **Send my number**.
+
+**Doorbell** in the cabinet has the rings of the last 30 days and, for each of your flats:
+
+- a switch for the rings, with the reason why they come to you or don't. While your tenant gets them, you, the owner,
+  don't, unless you turn them on;
+- **Do not disturb for 8 hours**;
+- **Make a door sticker**: a sticker with your flat's number and a QR code, to print and put in place of the number. Choose a
+  design, or download only the code. Whoever scans it rings your flat at once.
+
+Where your community has a module for the lock, a ring also has a button to open, and scanning the code yourself shows what you may
+open. For a lock of your own, choose the actions under **Open with this code** in the sticker's window.
+
+See [Doorbell](guide/doorbell.md).
+
 ## Guests {#guests}
 
 If your community lets you issue guest passes, **Guests** in the cabinet (or `/guest` in the bot) gives someone access for a while.
 Choose what the pass is for and how long it lasts; in the cabinet you can also set a later start, a note for yourself and the
 guest's phone, so that nobody else can use the link. Send the guest the link: they open it in Telegram and share their phone number.
+If you typed their phone and the place has a QR code that opens it, they need no link: they scan the code there and share their
+number. The form says where this works.
 The bot tells you who accepted the pass. You can revoke it at any time; when the time is up, it ends by itself.
 
 ## Requests {#requests}
@@ -182,9 +203,20 @@ closed. See [Requests](guide/requests.md).
 ## Signatures {#signatures}
 
 When the community asks you to sign a document with your qualified electronic signature (Diia.Signature or
-another КЕП), the bot sends a link and **Signatures** in the cabinet shows it. Download the PDF, sign it, for example
-in Diia, and upload the `.p7s` file; the system checks it and tells you the result in the bot. See
+another КЕП), the bot sends a link and **Signatures** in the cabinet shows it. Sign it right on the page with your
+[key file](guide/signatures.md#key-file), which never leaves your device. Or download the PDF, sign it, for example in Diia, and
+upload the file you get. The system checks it and tells you the result in the bot. See
 [Documents for signature](guide/signatures.md#signing).
+
+## General meetings {#meetings}
+
+When the community votes at a general meeting, **Meetings** in the cabinet has the questions, the draft decisions and the files. If
+your ownership is confirmed, or you hold a power of attorney, you vote there: answer every question, look through the finished
+voting sheet and sign it, as in **Signatures**. The vote counts once the signature is checked. The bot invites you and reminds you
+before the end.
+
+Prefer paper? Download **Sheet to print**, fill it in by hand and give it to the board. Who sees how you voted, and how to
+change a vote, is in [Voting in the cabinet](guide/meetings.md#cabinet).
 
 ## A module's pages {#module-pages}
 

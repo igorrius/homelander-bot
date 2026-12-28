@@ -57,6 +57,10 @@ var toolScopes = map[string]string{
 	"chat_set_labels": domain.ScopeSettings, "chat_leave": domain.ScopeSettings,
 
 	"system_health": domain.ScopeRead, "vehicles_stats": domain.ScopeRead, "community_life": domain.ScopeRead,
+	"doorbell_stats": domain.ScopeRead, "doorbell_point_list": domain.ScopeRead,
+	"doorbell_point_save": domain.ScopeStock, "doorbell_point_remove": domain.ScopeStock,
+	"sign_guide": domain.ScopeRead, "sign_template_list": domain.ScopeRead, "sign_template_get": domain.ScopeRead,
+	"sign_template_save": domain.ScopePages, "sign_template_delete": domain.ScopePages,
 	"requests_setup_get": domain.ScopeRead, "requests_stats": domain.ScopeRead,
 	"requests_category_save": domain.ScopeSettings, "requests_urgency_save": domain.ScopeSettings,
 	"requests_deadline_save": domain.ScopeSettings, "requests_deadline_delete": domain.ScopeSettings,
@@ -103,7 +107,7 @@ var toolScopes = map[string]string{
 var scopeWords = map[string]string{
 	domain.ScopeRead:     "read",
 	domain.ScopeData:     "change the data space",
-	domain.ScopePages:    "write page, news, questionnaire and meeting drafts",
+	domain.ScopePages:    "write page, news, questionnaire and meeting drafts and design printed signs",
 	domain.ScopeStock:    "change the housing stock",
 	domain.ScopeSettings: "change the community's settings and its projects' estimates and expenses",
 	domain.ScopeModules:  "build modules",

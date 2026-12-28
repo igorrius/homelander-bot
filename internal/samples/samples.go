@@ -17,3 +17,12 @@ var (
 	//go:embed weather/forecast.json
 	WeatherForecast []byte
 )
+
+// The barrier module: one action that residents and their guests may use, from the bot, the cabinet or a QR code at the
+// barrier. The recipe in docs/guide/module-playbook.md shows it.
+var (
+	//go:embed gate/manifest.json
+	GateManifest []byte
+	//go:embed gate/module.js
+	GateSource string
+)

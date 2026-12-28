@@ -39,8 +39,8 @@ const (
 	ActVehicleQRRemoved  = "vehicles.qr_removed"
 )
 
-// VehicleOutsider is someone from outside the community who called by a car's code.
-type VehicleOutsider struct {
+// Outsider is someone from outside the community who called by a car's code or rang at a door.
+type Outsider struct {
 	ID         int64
 	Messenger  string
 	ExternalID string
@@ -50,12 +50,12 @@ type VehicleOutsider struct {
 	LastCallAt time.Time
 }
 
-// VehicleOutsiderRepo stores the people who called from outside and whom cars' owners blocked.
-type VehicleOutsiderRepo interface {
-	Get(ctx context.Context, id int64) (VehicleOutsider, error)
-	ByAccount(ctx context.Context, messenger, externalID string) (VehicleOutsider, error)
+// OutsiderRepo stores the people from outside, one register for cars and doors, and whom cars' owners blocked.
+type OutsiderRepo interface {
+	Get(ctx context.Context, id int64) (Outsider, error)
+	ByAccount(ctx context.Context, messenger, externalID string) (Outsider, error)
 	// Save stores a person by their account, or updates them, and sets their ID.
-	Save(ctx context.Context, o *VehicleOutsider) error
+	Save(ctx context.Context, o *Outsider) error
 	DeleteBefore(ctx context.Context, t time.Time) (int, error)
 	// Block and Blocked take keyed hashes of the account and the phone, never the values.
 	Block(ctx context.Context, vehicleID int64, who [][]byte, at time.Time) error
@@ -263,7 +263,10 @@ func (s *VehicleService) OnStart(ctx context.Context, messenger, fromExternalID,
 	// The link opened last is the one meant.
 	s.scans.drop(key)
 	s.dialogs.drop(key)
-	if err := s.dropClaims(ctx, messenger, fromExternalID); err != nil {
+	if s.OnDialog != nil {
+		s.OnDialog(messenger, fromExternalID)
+	}
+	if err := dropClaims(ctx, s.R, messenger, fromExternalID); err != nil {
 		return true, err
 	}
 	now := s.Now()
@@ -280,7 +283,7 @@ func (s *VehicleService) OnStart(ctx context.Context, messenger, fromExternalID,
 		return say(OutMessage{Text: s.t(loc, "bot.askReason", map[string]any{"Plate": car.Plate}), Keyboard: s.reasonKeyboard(loc)})
 	}
 	d := scan{code: code, chatID: chatID, expires: now.Add(DialogWait)}
-	o, err := s.R.VehicleOutsiders.ByAccount(ctx, messenger, fromExternalID)
+	o, err := s.R.Outsiders.ByAccount(ctx, messenger, fromExternalID)
 	switch {
 	case err == nil: // they called before: the phone is known
 		d.name, d.phone = o.Name, o.Phone
@@ -295,14 +298,14 @@ func (s *VehicleService) OnStart(ctx context.Context, messenger, fromExternalID,
 }
 
 // dropClaims forgets the invitation and the guest pass the account opened before but did not accept.
-func (s *VehicleService) dropClaims(ctx context.Context, messenger, externalID string) error {
-	if s.R.GuestPasses != nil {
-		if _, err := s.R.GuestPasses.TakeClaim(ctx, messenger, externalID, time.Time{}); err != nil && !errors.Is(err, ErrNotFound) {
+func dropClaims(ctx context.Context, r Repos, messenger, externalID string) error {
+	if r.GuestPasses != nil {
+		if _, err := r.GuestPasses.TakeClaim(ctx, messenger, externalID, time.Time{}); err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
 	}
-	if s.R.Invitations != nil {
-		if _, err := s.R.Invitations.TakeClaim(ctx, messenger, externalID, time.Time{}); err != nil && !errors.Is(err, ErrNotFound) {
+	if r.Invitations != nil {
+		if _, err := r.Invitations.TakeClaim(ctx, messenger, externalID, time.Time{}); err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
 	}
@@ -404,7 +407,7 @@ func (s *VehicleService) scanText(ctx context.Context, messenger, key, text stri
 // scanCall makes the call of a finished dialog and returns the text key of the answer.
 func (s *VehicleService) scanCall(ctx context.Context, messenger, key string, d scan, reason, note string) (string, error) {
 	s.scans.drop(key)
-	o := VehicleOutsider{Messenger: messenger, ExternalID: strings.TrimPrefix(key, messenger+":"), ChatID: d.chatID, Name: d.name, Phone: d.phone}
+	o := Outsider{Messenger: messenger, ExternalID: strings.TrimPrefix(key, messenger+":"), ChatID: d.chatID, Name: d.name, Phone: d.phone}
 	_, err := s.callByCode(ctx, d.code, o, reason, note)
 	switch {
 	case errors.Is(err, ErrRateLimited):
@@ -418,7 +421,7 @@ func (s *VehicleService) scanCall(ctx context.Context, messenger, key string, d 
 }
 
 // outsiderHashes name an outsider in the blocks: their account and their phone.
-func (s *VehicleService) outsiderHashes(o VehicleOutsider) [][]byte {
+func (s *VehicleService) outsiderHashes(o Outsider) [][]byte {
 	return [][]byte{HashSecret(s.Secret, "vehicle-block:account:"+o.Messenger+":"+o.ExternalID),
 		HashSecret(s.Secret, "vehicle-block:phone:"+o.Phone)}
 }
@@ -428,16 +431,16 @@ func (s *VehicleService) blockOutsider(ctx context.Context, outsiderID int64, ve
 	if vehicleID == nil { // the car is gone, and its code with it
 		return nil
 	}
-	o, err := s.R.VehicleOutsiders.Get(ctx, outsiderID)
+	o, err := s.R.Outsiders.Get(ctx, outsiderID)
 	if err != nil {
 		return err
 	}
-	return s.R.VehicleOutsiders.Block(ctx, *vehicleID, s.outsiderHashes(o), s.Now())
+	return s.R.Outsiders.Block(ctx, *vehicleID, s.outsiderHashes(o), s.Now())
 }
 
 // callByCode is an outsider's call by a car's code. It reaches the person who printed the code and nobody else who
 // registered the plate: anyone may register a plate, and the call carries the outsider's phone.
-func (s *VehicleService) callByCode(ctx context.Context, code string, o VehicleOutsider, reason, note string) (VehicleCall, error) {
+func (s *VehicleService) callByCode(ctx context.Context, code string, o Outsider, reason, note string) (VehicleCall, error) {
 	var out VehicleCall
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		car, err := s.carByCode(ctx, code)
@@ -453,7 +456,7 @@ func (s *VehicleService) callByCode(ctx context.Context, code string, o VehicleO
 		} else if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		if blocked, err := s.R.VehicleOutsiders.Blocked(ctx, car.ID, s.outsiderHashes(o)); err != nil {
+		if blocked, err := s.R.Outsiders.Blocked(ctx, car.ID, s.outsiderHashes(o)); err != nil {
 			return err
 		} else if blocked {
 			return ErrForbidden
@@ -470,7 +473,7 @@ func (s *VehicleService) callByCode(ctx context.Context, code string, o VehicleO
 			return ErrRateLimited
 		}
 		o.LastCallAt = now
-		if err := s.R.VehicleOutsiders.Save(ctx, &o); err != nil {
+		if err := s.R.Outsiders.Save(ctx, &o); err != nil {
 			return err
 		}
 		by := CallCaller{Outsider: o.ID}
@@ -501,7 +504,7 @@ func (s *VehicleService) outsiderPerson(ctx context.Context, c VehicleCall) (*Ca
 	if c.OutsiderID == nil {
 		return p, nil
 	}
-	o, err := s.R.VehicleOutsiders.Get(ctx, *c.OutsiderID)
+	o, err := s.R.Outsiders.Get(ctx, *c.OutsiderID)
 	if errors.Is(err, ErrNotFound) {
 		return p, nil
 	} else if err != nil {
@@ -516,7 +519,7 @@ func (s *VehicleService) tellOutsider(ctx context.Context, c VehicleCall, t Call
 	if c.OutsiderID == nil {
 		return nil
 	}
-	o, err := s.R.VehicleOutsiders.Get(ctx, *c.OutsiderID)
+	o, err := s.R.Outsiders.Get(ctx, *c.OutsiderID)
 	if errors.Is(err, ErrNotFound) {
 		return nil
 	} else if err != nil {
@@ -536,4 +539,11 @@ func (s *VehicleService) tellOutsider(ctx context.Context, c VehicleCall, t Call
 	}
 	_, err = s.Notifier.SendPrivate(ctx, o.Messenger, o.ChatID, OutMessage{Text: s.t(s.I18n.Pick(s.locale(ctx)), key, data), HTML: true}, callerOrigin(c.ID))
 	return err
+}
+
+// Forget ends an account's dialogs: it opened a code of something else.
+func (s *VehicleService) Forget(messenger, externalID string) {
+	key := dialogKey(messenger, externalID)
+	s.scans.drop(key)
+	s.dialogs.drop(key)
 }

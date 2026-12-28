@@ -236,7 +236,7 @@ and those of installed [modules](guide/modules.md#permissions), with risky ones 
 - **Types of [guest passes](guide/people.md#guest-passes)** (`guest_pass_type_list`, `guest_pass_type_save`,
   `guest_pass_type_delete`): a change that only narrows a type, a new type that is off, and deleting one without live passes happen at
   once. What lets people do or give more, and deleting a type with live passes, is a proposal. The agent sees how many passes
-  live, never whose, and issues none.
+  live, never whose, and issues none. The tools need the **Guest passes** module on (`module_enable`, code `guestpasses`).
 
 More in [Roles and permissions](guide/people.md#agents-and-roles).
 
@@ -294,8 +294,13 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `module_map` | how the installed modules depend on each other: events, data and calls between them, the rules that open requests, and the links that are broken |
 | `module_trace` | chains of module runs of the last 7 days: what started each, which modules got it, what each did, how long it took and where it failed |
 | `module_kv` | an installed module's own storage (kv), read only: keys with sizes, totals and limits, or one key's value (phones, e-mails, tokens and secret settings in it masked unless the agent has the personal scope) |
-| `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects, vehicles, and every module you installed; a secret setting is filled only in the panel) |
+| `module_files` | the photos and PDFs people attached in an installed module's forms: name, size, who and when, with a link that opens for about an hour (each opening is journaled); how much the module keeps |
+| `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects, vehicles, the doorbell, and every module you installed; a secret setting is filled only in the panel) |
 | `vehicles_stats` | the [Vehicles](guide/vehicles.md#modules) module's numbers: cars, owners, plates and the "call the owner" calls by day with the answer rate; never names, phones or plates |
+| `doorbell_stats` | the [Doorbell](guide/doorbell.md) module's numbers: rings by day, answered, missed, spam; never who visited whom |
+| `doorbell_point_list`, `doorbell_point_save`, `doorbell_point_remove` | the places with a shared QR code (entrances, houses, gates, barriers): read them with their bare codes and the actions modules offer, add or rename one, choose whether its code rings and [what it opens](guide/doorbell.md#actions); removing one is a [proposal](#proposals) |
+| `sign_guide` | how to design a printed sign with a QR code: the [template's format](guide/sign-format.md) (also the resource `homelander://guide/sign`) |
+| `sign_template_list`, `sign_template_get`, `sign_template_save`, `sign_template_delete` | read the designs of signs, and add, change or delete [the community's own](guide/doorbell.md#designs), for every house or one, for entrances or flats' doors |
 | `community_life` | the numbers of the Overview's [Community life](guide/index.md#overview): apartments with residents by day and the entrances with the fewest, chat messages by day and topic, how many people write and how many of them are not registered, cars and calls, open requests; never names, phones, plates or texts |
 | `requests_setup_get`, `requests_stats` | the [Requests](guide/requests.md#mcp) module's setup (categories with their teams, urgency levels, processes) and numbers: open and closed requests by category, urgency and step; never a request, a name or a text |
 | `requests_category_save`, `requests_urgency_save` | create, change or archive a request category (its team, how new requests are handed out, a label to post them to, whether residents may file) or an urgency level; needs `settings` |

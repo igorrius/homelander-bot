@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 170">
+<defs><linearGradient id="a2" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="240" y2="170"><stop offset="0" stop-color="#f3dda0"/><stop offset=".45" stop-color="#cfa550"/><stop offset=".7" stop-color="#ecd08a"/><stop offset="1" stop-color="#b98a35"/></linearGradient><clipPath id="r2"><rect x="9" y="9" width="131" height="143"/></clipPath></defs>
+<rect width="240" height="170" rx="5" fill="#10312b"/>
+<g clip-path="url(#r2)"><path d="M74 152L-53.246827189087185 39.26914809906479" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L-38.73085190093518 24.753172810912815" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L-22.571006944296485 12.092742798078433" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L-5.002939247440651 1.4724756389543074" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L13.717169202768943 -6.9527612565205175" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L33.316337071115186 -13.060108962428842" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L53.50876435659508 -16.760508596669183" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L74 -18" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L94.49123564340492 -16.760508596669183" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L114.68366292888481 -13.060108962428842" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L134.28283079723104 -6.9527612565205175" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L153.00293924744065 1.4724756389543074" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L170.57100694429647 12.092742798078433" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L186.7308519009352 24.753172810912815" stroke="url(#a2)" stroke-width=".4" opacity=".45"/><path d="M74 152L201.24682718908718 39.26914809906479" stroke="url(#a2)" stroke-width=".4" opacity=".45"/></g>
+<path d="M14 5H226A9 9 0 0 0 235 14V156A9 9 0 0 0 226 165H14A9 9 0 0 0 5 156V14A9 9 0 0 0 14 5Z" fill="none" stroke="url(#a2)" stroke-width="1.1"/><path d="M16 8H224A8 8 0 0 0 232 16V154A8 8 0 0 0 224 162H16A8 8 0 0 0 8 154V16A8 8 0 0 0 16 8Z" fill="none" stroke="url(#a2)" stroke-width=".45"/>
+<rect x="44" y="17" width="60" height="18" fill="#10312b"/>
+<text x="74" y="30.5" font-size="14" font-family="Playfair Display" font-weight="800" fill="url(#a2)" text-anchor="middle" data-fit="124">{{word}}</text>
+<text data-fit="112" x="74" y="143" font-size="138" font-family="Playfair Display" font-weight="800" fill="url(#a2)" text-anchor="middle">{{number}}</text>
+<path d="M141 20V80M141 90V150" stroke="url(#a2)" stroke-width=".7"/>
+<path d="M141 81.5L144.5 85L141 88.5L137.5 85Z" fill="url(#a2)"/>
+<text x="188" y="26.5" font-size="6.6" font-family="Playfair Display" font-weight="800" fill="url(#a2)" text-anchor="middle" data-fit="84">{{call}}</text>
+<rect x="150" y="34" width="76" height="76" rx="3" fill="#f6ecd2"/>
+<rect data-qr="" x="150" y="34" width="76" height="76" fill="#10312b"/>
+<circle cx="157.6" cy="123" r="3.6" fill="url(#a2)"/>
+<text x="157.6" y="124.75" font-size="5" font-family="Playfair Display" font-weight="800" fill="#10312b" text-anchor="middle">1</text>
+<text x="164.5" y="125.16" font-size="6" font-family="Playfair Display" font-weight="800" fill="url(#a2)" data-fit="66.5">{{step1}}</text>
+<circle cx="157.6" cy="134.5" r="3.6" fill="url(#a2)"/>
+<text x="157.6" y="136.25" font-size="5" font-family="Playfair Display" font-weight="800" fill="#10312b" text-anchor="middle">2</text>
+<text x="164.5" y="136.66" font-size="6" font-family="Playfair Display" font-weight="800" fill="url(#a2)" data-fit="66.5">{{step2}}</text>
+<circle cx="157.6" cy="146" r="3.6" fill="url(#a2)"/>
+<text x="157.6" y="147.75" font-size="5" font-family="Playfair Display" font-weight="800" fill="#10312b" text-anchor="middle">3</text>
+<text x="164.5" y="148.16" font-size="6" font-family="Playfair Display" font-weight="800" fill="url(#a2)" data-fit="66.5">{{step3}}</text>
+<g data-if="!number"><path data-if="!opens" transform="translate(30 54) scale(3.667)" fill="url(#a2)" d="M12 2a2 2 0 0 0-2 2v.3A7 7 0 0 0 5 11v5l-2 3h18l-2-3v-5a7 7 0 0 0-5-6.700V4a2 2 0 0 0-2-2zM9.500 20.500a2.500 2.500 0 0 0 5 0z"/><path data-if="opens" transform="translate(30 54) scale(3.667)" fill="url(#a2)" d="M12.650 10C11.830 7.670 9.610 6 7 6c-3.310 0-6 2.690-6 6s2.690 6 6 6c2.610 0 4.830-1.670 5.650-4H17v4h4v-4h2v-4zM7 14c-1.100 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></g>
+</svg>

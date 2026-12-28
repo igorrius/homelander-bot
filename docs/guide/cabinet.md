@@ -22,7 +22,7 @@ again without being asked for the phone or getting a new code.
 
 On a wide screen the sections are in a sidebar, on a phone in a bottom bar: **Cabinet**, the
 sections of modules that are on (**News** from the feed, **Polls**, **Projects**, **Requests**,
-**My cars**, **Signatures**), **Guests** for those who may issue [guest passes](people.md#guest-passes), and **Site**. In the middle of the bottom bar sits a big round button. What goes on it and the order of the rest an
+**My cars**, **Doorbell**, **Signatures**, **Meetings**), **Guests** for those who may issue [guest passes](people.md#guest-passes), and **Site**. In the middle of the bottom bar sits a big round button. What goes on it and the order of the rest an
 admin chooses for the community under **Site → Phone menu** (or over MCP, `site_save`): the
 **Cabinet** by default, or the **Site**, any section, or a module's action (say,
 "Open the barrier"). An action in the middle shows only to residents the module allows it; everyone
@@ -54,6 +54,7 @@ The cabinet's home is a column of cards. Each appears only when it has something
 | Card | Shows |
 |---|---|
 | **A module's actions** | One card per module that offers actions the person may use (say, **Gates** with **Open** and **Status**): its current state, a button per action and the last result. An action may ask "Are you sure?" first. Who may use each action is set by an admin with [roles](modules.md#permissions): the action needs a permission of its module, and the people whose role holds it may use it; the server checks it again on every press, the same as [`/services`](bot-commands.md) in the bot. Modules never put their own code in the cabinet: the card is drawn from what the module declares. |
+| **Someone at the door** | A [ring](doorbell.md#resident) waiting for an answer, or a call about the person's car, with the same buttons as in the bot. |
 | **Latest news** | Pinned [important posts](modules.md#important-posts) first, highlighted, then the newest feed posts, with **All posts**. |
 | **Waiting for your vote** | Open [polls](polls.md) where one of the person's premises has not voted yet. |
 | **Penalties** | When the person has an active penalty, an open appeal, or a penalty in the last 90 days. Leads to **My penalties**. |

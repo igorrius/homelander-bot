@@ -1,6 +1,7 @@
 package mcpserver_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -10,7 +11,14 @@ import (
 // answer names a person.
 func TestMCPGuestPassTypes(t *testing.T) {
 	e := newEnv(t)
+	e.deps.Modules.Defs = append(e.deps.Modules.Defs, domain.GuestPassesDef())
 	s := e.rolesSession()
+	if res := call(t, s, "guest_pass_type_list", nil); !res.IsError || !strings.Contains(text(res), "module_off") {
+		t.Fatalf("list while the module is off = %s", text(res))
+	}
+	if _, err := e.deps.Modules.SetEnabled(ctx, domain.GuestPassesCode, true, domain.Actor{UserID: &e.admin.ID}); err != nil {
+		t.Fatal(err)
+	}
 	gate := domain.ModuleManifest{Code: "gate", Version: "1.0.0", API: domain.ModuleAPI, Name: map[string]string{"en": "Gate"},
 		Events: []string{"install"}, Data: domain.ModuleData{Own: []string{"gate.*"}},
 		Permissions: []domain.ModuleRolePermission{{Key: "open", Name: map[string]string{"en": "Open"}},

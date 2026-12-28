@@ -48,12 +48,21 @@ features:
   - icon: ✍️
     title: Documents for signature
     details: Upload a PDF and choose who signs. People sign it with Diia.Signature or any qualified e-signature (КЕП), or right on the page with a key file, and the server checks every signature itself against Ukraine's trusted list.
+  - icon: 🏛
+    title: General meetings
+    details: Co-owners vote with the weight of the area they own, on paper or in the cabinet with a qualified signature. The system prints the sheets, counts the votes, reminds those who haven't voted and prepares the minutes and reports.
+  - icon: 🔔
+    title: Doorbell and doors by QR code
+    details: A visitor scans the sign at the entrance or the sticker on a flat's door and rings the flat through the bot. With a module for your lock or barrier, residents and the guests they expect open it by the same code.
   - icon: 🚗
     title: Cars and "call the owner"
-    details: Residents register their cars; when one blocks the way, anyone types its plate and every owner gets the call at once. A phone number is shared only when its owner taps.
+    details: Residents register their cars; when one blocks the way, anyone types its plate and every owner gets the call at once. A QR code under the windshield lets someone from outside call too. A phone number is shared only when its owner taps.
   - icon: 🏢
     title: Premises register
     details: Houses, entrances and floors from a few rules, areas, owners with shares and documents an admin checks, owners imported from a spreadsheet, custom fields, and an export for an audit.
+  - icon: 🎫
+    title: Roles and guest passes
+    details: Staff get only the rights their role gives, until a date if you like. A guest pass lets a visitor or a repair crew use chosen functions for a while, by a link or just by their phone number.
   - icon: 📊
     title: Reports
     details: A poll, a project, the register or who is in Homelander as a PDF, a card for the chats and the people on a label, and a CSV — entrances ranked, flats on a grid where the rules allow. Custom reports are made by your AI model through MCP.

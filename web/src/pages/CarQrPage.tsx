@@ -9,26 +9,28 @@ import { SiteHeader } from '../components/SiteHeader'
 import { errorText } from '../lib/errors'
 import { useLocalized } from '../lib/localized'
 
-/** The page a car's printed QR code opens: it leads to the bot, where the call is made. */
+/** The page a printed QR code opens, a car's or a door's: it leads to the bot, where the call is made. */
 export function CarQrPage() {
   const { t } = useTranslation()
   const { code = '' } = useParams()
   const text = useLocalized()
   const site = useSite()
   const q = useCarQr(code)
+  const door = q.data?.kind === 'door'
+  const what = !door ? 'car' : q.data?.rings === false ? 'action' : 'door'
   const dead = q.error instanceof ApiError && q.error.status === 404
   return (
     <>
       <SiteHeader title={text(site.data?.communityName) || t('home.title')} />
       <Container size="xs" py="xl">
         <Stack>
-          <Title order={1} size="h2">{t('carQr.title')}</Title>
+          <Title order={1} size="h2">{q.isPending ? null : dead ? t('carQr.deadTitle') : door ? q.data?.place : t('carQr.title')}</Title>
           {q.isPending && <Loader />}
           {q.isError && <Alert color={dead ? 'yellow' : 'red'}>{dead ? t('carQr.dead') : errorText(t, q.error)}</Alert>}
           {q.data && (
             <>
-              <Text>{t('carQr.intro')}</Text>
-              <Text>{t('carQr.phone')}</Text>
+              <Text>{t({ car: 'carQr.intro', door: 'carQr.doorIntro', action: 'carQr.actionIntro' }[what])}</Text>
+              <Text>{t({ car: 'carQr.phone', door: 'carQr.doorPhone', action: 'carQr.actionPhone' }[what])}</Text>
               <Button component="a" href={q.data.botLink} size="md" leftSection={<IconBrandTelegram size={20} />} data-testid="car-qr-open">
                 {t('carQr.open')}
               </Button>

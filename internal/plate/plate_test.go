@@ -42,3 +42,12 @@ func TestValid(t *testing.T) {
 		}
 	}
 }
+
+func TestSpaced(t *testing.T) {
+	for in, want := range map[string]string{"KA4805TB": "KA 4805 TB", "WWM2026XYZ": "WWM 2026 XYZ", "MÜ1": "MÜ 1",
+		"1A2B34": "1A2B34", "TAXI": "TAXI", "": ""} {
+		if got := Spaced(in); got != want {
+			t.Errorf("Spaced(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

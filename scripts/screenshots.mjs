@@ -42,6 +42,14 @@ async function carQrPath(demo) {
   return new URL((await res.json()).qrLink).pathname
 }
 
+/** The page behind the QR code of the demo's barrier, the last of the places. */
+async function barrierQrPath(demo) {
+  const headers = { Cookie: `${demo.admin.name}=${demo.admin.value}` }
+  const { points } = await (await fetch(`${demo.url}/api/v1/admin/doorbell`, { headers })).json()
+  const sign = await fetch(`${demo.url}/api/v1/admin/doorbell/points/${points.at(-1).id}/sign?lang=en`, { headers })
+  return new URL((await sign.json()).link).pathname
+}
+
 /** Waits for the report's card preview. */
 async function reportPreview(page) {
   await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
@@ -478,6 +486,27 @@ const allShots = [
     } },
   { name: 'car-qr', path: carQrPath, who: 'guest', size: phone },
   { name: 'admin-vehicles', path: '/admin/modules/vehicles', who: 'admin', size: desktop },
+  // The doorbell: a flat's sticker in the cabinet, the places with a code, and the designs of signs.
+  { name: 'cabinet-door-sign', path: '/my/doorbell', who: 'resident', size: { width: 390, height: 1200 },
+    act: async (page) => {
+      await page.locator('[data-testid^=door-sign-]').first().click()
+      await page.getByTestId('design-artdeco').locator('img').waitFor()
+      await page.waitForTimeout(400)
+    } },
+  { name: 'admin-doorbell', path: '/admin/modules/doorbell', who: 'admin', size: desktop },
+  { name: 'admin-doorbell-use', path: '/admin/modules/doorbell', who: 'admin', size: { width: 1280, height: 620 },
+    act: async (page) => {
+      await page.locator('[data-testid^=point-use-]').last().click()
+      await page.getByRole('dialog').waitFor()
+      await page.waitForTimeout(500)
+    } },
+  // What someone sees after scanning the barrier's code.
+  { name: 'door-qr', path: barrierQrPath, who: 'guest', size: phone },
+  { name: 'admin-door-designs', path: '/admin/modules/doorbell?tab=designs', who: 'admin', size: desktop,
+    act: async (page) => {
+      await page.getByTestId('design-artdeco-entrance').locator('img').waitFor()
+      await page.waitForTimeout(400)
+    } },
   // Requests: the resident's leak with the team's answers, and the dispatcher's board.
   { name: 'cabinet-request', path: '/my/requests/1', who: 'resident', size: phone },
   { name: 'admin-requests', path: '/admin/requests', who: 'admin', size: desktop },

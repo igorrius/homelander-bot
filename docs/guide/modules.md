@@ -16,10 +16,12 @@ module as it was when it updated.
 | **Projects** | off | Common work in one place: who it is for, stages, statuses, ways to pay, and a team with per-project permissions that runs it from the cabinet. Residents see published projects in the cabinet and on the site, and say "I contributed" to an open collection. See [Projects](projects.md). |
 | **Join requests** | off | The **Form for newcomers** for groups where the bot is the guard in Telegram (Guard Mode): strangers asking to join get the registration form. Groups are chosen in [Chats](chats.md#form-for-newcomers). |
 | **Vehicles** | off | Residents' cars by plate, so admins can find a car's owner, and **Call the owner** from the bot and the cabinet. See [Vehicles](vehicles.md). |
+| **Doorbell** | off | QR codes at entrances, gates and flats' doors: a visitor rings a flat through the bot, and residents and expected guests open a door or a barrier with a module's action. See [Doorbell](doorbell.md). |
+| **Guest passes** | off | Someone from outside (a visitor, a courier, a repair crew) uses a module's function in the bot for a while, by a one-time link or their phone number. Needs a module you built that has such a function. See [Guest passes](people.md#guest-passes). |
 | **Property** | off | Owners of every premise with their shares, powers of attorney and scanned documents, each record checked by an admin against its papers. Admins only. See [Property](property.md). |
 | **Requests** | off | The community's service desk: residents and a dispatcher file requests (a leak, a stopped lift), each category's team takes them through its process, the resident hears about every step. See [Requests](requests.md). |
 | **Signatures (КЕП)** | off | Documents for signature: an admin uploads a PDF and picks the signers, each signs it in Diia or with any КЕП and uploads the signature, or signs right on the page with a key file, and the server checks it against the national trusted list. See [Documents for signature](signatures.md). |
-| **General meetings** | off | Votes of co-owners by area: the agenda, the voting sheet to print, who votes and with what weight. Needs Property. See [General meetings](meetings.md). |
+| **General meetings** | off | Votes of co-owners by area: the agenda, voting on paper and in the cabinet with a signature, the count, the minutes and reports. Needs Property. See [General meetings](meetings.md). |
 
 While a module is off, residents don't see its section in the cabinet, its menu item is hidden in
 the panel, and its data doesn't reach the site. Everything it saved stays and comes back when you
@@ -53,7 +55,8 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
   a house or an entrance, a data item. Secrets are never shown back: leave the field empty to keep
   the saved one.
 - **Resident actions**: for a module that offers residents actions (say, "Open the barrier"; residents find them
-  in the bot under [`/services`](bot-commands.md)), who may
+  in the bot under [`/services`](bot-commands.md), in the cabinet and, where an admin put it, after scanning
+  [a QR code at a door](doorbell.md#actions)), who may
   use each one (the roles holding the permission it names: see [Permissions for roles](#permissions)), a switch per action and **Actions are on** for all of
   them at once: an action switched off disappears from the bot and the cabinet and every call is refused,
   while the rest of the module keeps working. **Last calls** lists who used which action, where and what

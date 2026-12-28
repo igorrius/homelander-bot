@@ -354,7 +354,10 @@ A guest pass lets someone from outside use a function of a [module](modules.md#p
 repair crew. The guest gets a one-time link, opens it in Telegram and shares their phone number. From then on the bot shows them only
 what the pass opens (`/services`). A guest has no role, no cabinet on the site and sees no residents' data.
 
-**First make a type** in **Residents → Guest passes → Types**. This needs the permission to manage roles. A type says:
+**Turn it on** in **Modules and integrations → Modules → Guest passes**. While it is off, nobody can issue or accept a pass, and the
+accepted ones open nothing. Turned on again, passes whose time is not over work as before.
+
+**Then make a type** in **Residents → Guest passes → Types**. This needs the permission to manage roles. A type says:
 
 - **The guest may**: which modules' ordinary permissions the pass gives. Sensitive ones are never offered. While no installed module
   declares permissions, there is nothing to give.
@@ -363,9 +366,12 @@ what the pass opens (`/services`). A guest has no role, no cabinet on the site a
   **Residents** role): nobody gives a guest more than they may do. The form warns when a chosen role lacks one.
 - **Longest time** for one pass (up to 30 days) and **Passes at once** for one issuer.
 
-**Then issue a pass** on the same page, in the cabinet under **Guests**, or with `/guest` in the bot. The issuer chooses how long it
+**Issue a pass** on the same page, in the cabinet under **Guests**, or with `/guest` in the bot. The issuer chooses how long it
 lasts; in the cabinet also a later start (up to 30 days ahead), a note for themselves and the guest's phone. With a phone, only that
 number can accept the pass. Without one, it works for the first person who opens the link. The link is shown once.
+
+**Without a link, by the phone.** When the pass names a phone and what it opens hangs at [a QR code](doorbell.md#actions), the
+guest only scans the code on the spot and shares their number: the pass is accepted right there. The form names these places.
 
 - **Whoever issued it** hears in the bot who accepted the pass, sees it in their list, can move its end within the type's limit
   and revoke it. Administrators see every pass and can revoke any.

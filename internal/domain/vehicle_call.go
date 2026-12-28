@@ -460,7 +460,7 @@ func (s *VehicleService) Calls(ctx context.Context, q CallQuery) ([]VehicleCall,
 // older than CallKeep. It returns how many calls it touched.
 func (s *VehicleService) RunCalls(ctx context.Context) (int, error) {
 	// Outsiders' data goes on time even while the module is off.
-	if _, err := s.R.VehicleOutsiders.DeleteBefore(ctx, s.Now().Add(-OutsiderKeep)); err != nil {
+	if _, err := s.R.Outsiders.DeleteBefore(ctx, s.Now().Add(-OutsiderKeep)); err != nil {
 		return 0, err
 	}
 	if on, err := s.Modules.Enabled(ctx, VehiclesCode); err != nil || !on {

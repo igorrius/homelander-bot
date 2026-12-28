@@ -60,6 +60,8 @@ every 1.x release installs by itself.
      - Railway with `.railway/railway.ts`: change `imageTag`, then run `railway config plan` and
        `railway config apply`.
      - Binary: download the new archive and replace the file.
+   While the new version starts, open pages show **The system is being updated** and continue by themselves; nobody has to
+   reload anything.
 4. **Check** that `/healthz` answers `{"status":"ok"}`, the log shows the new version, and you can
    log in.
 5. **Going back** means restoring the backup from step 2 ([backups.md → Restore](backups.md#restore))

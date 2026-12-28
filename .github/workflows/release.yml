@@ -171,6 +171,8 @@ jobs:
               -o "build/$name/homelander" ./cmd/homelander
             cp LICENSE NOTICE README.md "build/$name/"
             cp internal/report/fonts/OFL.txt "build/$name/NotoSans-OFL.txt"
+            cp web/src/lib/signFonts-OFL.txt "build/$name/SignFonts-OFL.txt"
+            cp internal/report/fonts/Rubik-OFL.txt "build/$name/Rubik-OFL.txt"
             tar -C build -czf "dist/$name.tar.gz" "$name"
           done
       - name: Compose file and variables

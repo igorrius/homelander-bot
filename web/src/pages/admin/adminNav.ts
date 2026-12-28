@@ -1,4 +1,4 @@
-import { IconBell, IconBuildingBank, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconSignature, IconTags, IconTicket, IconTool, IconUserShield, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
+import { IconBell, IconBellRinging, IconBuildingBank, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconSignature, IconTags, IconTicket, IconTool, IconUserShield, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
 import { pickText } from '../../api/installedModules'
 import type { MyPage } from '../../api/modulePages'
 import type { Summary } from '../../api/types'
@@ -51,7 +51,7 @@ export const workGroups: AdminNavGroup[] = [
     items: [
       { to: '/admin/applications', icon: IconInbox, label: 'admin.nav.applications', badge: 'pendingApplications' },
       { to: '/admin/users', icon: IconUsers, label: 'admin.nav.users' },
-      { to: '/admin/guests', icon: IconTicket, label: 'admin.nav.guests' },
+      { to: '/admin/guests', icon: IconTicket, label: 'admin.nav.guests', module: 'guestpasses' },
       { to: '/admin/roles', icon: IconUserShield, label: 'admin.nav.roles' },
       { to: '/admin/property', icon: IconFileCertificate, label: 'admin.nav.property', badge: 'pendingProperty', module: 'property' },
     ],
@@ -79,6 +79,7 @@ export const workGroups: AdminNavGroup[] = [
       { to: '/admin/modules/projects', icon: IconHammer, label: 'admin.nav.projects', badge: 'pendingContributions', module: 'projects' },
       { to: '/admin/modules/penalties', icon: IconGavel, label: 'admin.nav.penalties', badge: 'openAppeals', module: 'penalties' },
       { to: '/admin/modules/vehicles', icon: IconCar, label: 'admin.nav.vehicles', module: 'vehicles' },
+      { to: '/admin/modules/doorbell', icon: IconBellRinging, label: 'admin.nav.doorbell', module: 'doorbell' },
       { to: '/admin/signatures', icon: IconSignature, label: 'admin.nav.signatures', badge: 'signaturesToConfirm', module: 'signatures' },
       { to: '/admin/meetings', icon: IconBuildingBank, label: 'admin.nav.meetings', module: 'meetings' },
     ],

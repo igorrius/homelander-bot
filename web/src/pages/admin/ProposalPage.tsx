@@ -6,7 +6,7 @@ import type { MergeReport } from '../../api/admin'
 import { MergeReportView } from './UserMerge'
 import { Link, useParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
-import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type GuestPassTypeDeletePreview, type GuestPassTypeSavePreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleCallsInfo, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type RoleAssignPreview, type RoleDeletePreview, type RoleSavePreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type GuestPassTypeDeletePreview, type GuestPassTypeSavePreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleCallsInfo, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QRPointRemovePreview, type QuestionnaireProposalPreview, type RoleAssignPreview, type RoleDeletePreview, type RoleSavePreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
 import { useStatuses } from '../../api/admin'
 import { useRequestCatalog, type RequestRule } from '../../api/requests'
 import { usePermissionCatalog, useRoles } from '../../api/roles'
@@ -472,6 +472,19 @@ function GuestTypeDelete({ p }: { p: Proposal }) {
   return <Text size="sm">{t('admin.guests.deleteConfirm', { name: v.name, count: v.active })}</Text>
 }
 
+/** What taking a place's QR code away would stop. */
+function PointRemove({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const v = p.preview as QRPointRemovePreview | null
+  if (!v) return null
+  return (
+    <Stack gap="xs">
+      <Text size="sm">{t('admin.doorbell.points.removeConfirm', { place: v.title })}</Text>
+      <Text size="sm" c="dimmed">{t('admin.doorbell.points.calls', { n: v.calls })}</Text>
+    </Stack>
+  )
+}
+
 /** Who a role would go to: the person found by the phone (a disabled one can't get it), or a note that nobody has it. */
 function RoleAssign({ p }: { p: Proposal }) {
   const { t, i18n } = useTranslation()
@@ -616,6 +629,7 @@ export function ProposalPage() {
           {(p.kind === 'chat.leave' || p.kind === 'label.delete') && <ChatPreview p={p} />}
           {p.kind === 'guest_pass_type.save' && <GuestTypeSave p={p} />}
           {p.kind === 'guest_pass_type.delete' && <GuestTypeDelete p={p} />}
+          {p.kind === 'qr_point.remove' && <PointRemove p={p} />}
           {p.kind === 'role.save' && <RoleSave p={p} />}
           {p.kind === 'role.delete' && <RoleDelete p={p} />}
           {p.kind === 'role.assign' && <RoleAssign p={p} />}

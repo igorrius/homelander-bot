@@ -139,9 +139,11 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://home.example"}
 	// Most modules start off by default; the API tests want every one on.
 	// Vehicles and join requests stay off, as in a new community: their tests turn them on.
+	doors := &domain.DoorService{R: r, Now: clock, Modules: modules, I18n: tr, DefaultLocale: func(context.Context) string { return "uk" },
+		Notifier: &domain.Notifier{R: r, Now: clock, I18n: tr}, PublicURL: "https://example.com", Secret: []byte("0123456789abcdef0123456789abcdef")}
 	vehicles := &domain.VehicleService{R: r, Now: clock, Modules: modules}
 	modules.Defs = []domain.ModuleDef{on(feed.Def()), on(simplePages.Def()), on(penalties.Def()), on(polls.Def()), on(property.Def()), on(projects.Def()),
-		vehicles.Def(), domain.JoinGuardDef()}
+		vehicles.Def(), doors.Def(), domain.JoinGuardDef(), domain.GuestPassesDef()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -173,6 +175,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Languages:        languages,
 		Projects:         projects,
 		Vehicles:         vehicles,
+		Doors:            doors,
 		CommunityReports: &domain.CommunityReportService{R: r, Now: clock, Modules: modules, I18n: tr, DefaultLocale: defLocale, Location: time.UTC},
 		Stock:            stock,
 		Property:         property,

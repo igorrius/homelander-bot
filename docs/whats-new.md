@@ -6,6 +6,80 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.65: a doorbell and doors that open by QR code {#v1-65}
+
+*December 28, 2026*
+
+![A flat's sticker: designs to choose from, and the bare code](/screenshots/en/cabinet-door-sign-light.webp){.shot .phone .light-only}
+![A flat's sticker: designs to choose from, and the bare code](/screenshots/en/cabinet-door-sign-dark.webp){.shot .phone .dark-only}
+
+**What it is for.** A visitor scans a QR code and rings a flat through the bot, with no intercom or wires. The residents see who
+is there and answer with one button.
+
+**How to turn it on** (admins): open **Modules and integrations → Modules** and switch on **Doorbell**. Then in **Community affairs →
+Doorbell** press **Add a place**, choose an entrance, a house or a gate, and print its sign. There the visitor types the flat's number,
+as on an intercom.
+
+**A sticker for your own door** (residents): open **Doorbell** in the cabinet, press **Make a door sticker** and choose a
+design. It has your flat's number, so it can replace the one on the door. Whoever scans it rings you at once.
+
+**Your own designs.** Four designs are ready. Your AI agent can draw more for your house through [MCP](mcp.md), or a designer can change a
+ready template and add it in the panel. You can also download only the code.
+
+![Designs of signs in the panel](/screenshots/en/admin-door-designs-light.webp){.shot .light-only}
+![Designs of signs in the panel](/screenshots/en/admin-door-designs-dark.webp){.shot .dark-only}
+
+**Good to know:**
+
+- There are no anonymous rings: the bot asks the visitor for a phone number first.
+- The visitor never learns who lives in the flat. Admins see only how many rings there were, not who visited whom.
+- While a tenant gets the rings, the owner doesn't. Everyone can turn them on or off for themselves, or mute them for 8 hours.
+- The bot sends a message, not a phone call: on a silenced phone a ring is easy to miss.
+
+More: [Doorbell](guide/doorbell.md).
+
+### Open a door or a barrier by the same code {#v1-65-open}
+
+![What the code of a barrier does](/screenshots/en/admin-doorbell-use-light.webp){.shot .light-only}
+![What the code of a barrier does](/screenshots/en/admin-doorbell-use-dark.webp){.shot .dark-only}
+
+**What it is for.** A code at a door, a gate or a barrier can offer a module's action, such as "Open the barrier". A resident scans it
+and opens. A guest someone expects does the same, only until their pass ends. And when a visitor rings, residents open right
+from the ring.
+
+**How to turn it on** (admins): you need a module for your lock or barrier; your AI agent can build one by
+[this recipe](guide/module-playbook.md#gate). Then in **Doorbell → Places** press **What the code does** and tick its action.
+
+**How to let a guest in** (residents, with the **Guest passes** module on): in **Guests** issue a pass and type the guest's phone. No link is needed: they scan the code
+on the spot and share their number.
+
+**Good to know:**
+
+- The code gives no rights by itself. What opens is a resident's role or a guest's pass, so a photo of the code opens nothing.
+- With a lock and a module of your own, choose what the code on your flat's door opens, right where you make the sticker.
+- Homelander has no ready module for a particular lock: it depends on your controller.
+
+More: [Open a door or a barrier by the code](guide/doorbell.md#actions).
+
+### Guest passes can be turned off {#v1-65-guest-passes}
+
+Guest passes are now a module of their own, **Guest passes** in **Modules and integrations → Modules**. A community that already uses
+Homelander keeps them on; in a new one they start off. While the module is off, nobody issues passes and the accepted ones open
+nothing.
+
+More: [Guest passes](guide/people.md#guest-passes).
+
+### The plate on the car's QR card {#v1-65-car-card}
+
+**What it is for.** With several cars it was easy to mix up the printed codes. Now the card, the sticker and the sheet of
+stickers show the car's plate in large letters, with a handset icon that tells what the code is for. Everything is black on
+white, so an ordinary printer is enough.
+
+**How to use it** (residents): open **My cars**, press **QR code** on a car and download the page again. The code is the
+same, and what you have already printed keeps working.
+
+More: [Calls by a QR code](guide/vehicles.md#qr).
+
 ## 1.64: a QR code on the car {#v1-64}
 
 *December 28, 2026*

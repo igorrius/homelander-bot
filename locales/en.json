@@ -97,7 +97,8 @@
       "revokeSure": "Revoke the pass “{{.Type}}”{{if .Name}} ({{.Name}}){{end}}? It stops working at once.",
       "yes": "Yes, revoke",
       "no": "Cancel",
-      "revoked": "The pass is revoked."
+      "revoked": "The pass is revoked.",
+      "arrived": "🎫 Your guest pass: {{.Type}}\nIt works until {{.Until}}.\n\nWhoever gave you the pass sees your name. Your name and phone number are erased {{.Days}} days after the pass ends, unless you have other access here."
     },
     "cabinet": {
       "offer": "Your resident cabinet is one tap away. The link logs you in, works once and only for 5 minutes — do not forward it.",
@@ -614,6 +615,78 @@
         "caller": "{{if .Name}}{{.Name}}, {{end}}{{.Phone}} (not a resident, by the QR code)",
         "erased": "not a resident, by the QR code (their data is erased)",
         "spam": "You marked the call as spam. This person can't call this car any more."
+      }
+    },
+    "doorbell": {
+      "who": {
+        "guest": "Guest",
+        "courier": "Courier",
+        "master": "Repair worker",
+        "visitor": "Visitor"
+      },
+      "neighbour": "resident",
+      "state": {
+        "coming": "✅ You answered: I’m coming.",
+        "phone": "✅ You sent your number.",
+        "cant": "You answered: I can’t.",
+        "spam": "You marked this as spam. This person can’t ring you any more.",
+        "taken": "Someone has already answered.",
+        "missed": "Missed ring.",
+        "opened": "🔓 You opened."
+      },
+      "button": {
+        "coming": "🏃 I’m coming",
+        "phone": "📞 Send my number",
+        "cant": "🙅 I can’t",
+        "spam": "🚫 Spam"
+      },
+      "visitor": {
+        "coming": "🏃 {{.Place}}: someone is coming.",
+        "phone": "📞 {{.Place}}: call {{.Phone}}",
+        "cant": "🙅 {{.Place}}: nobody can come now.",
+        "expired": "{{.Place}}: nobody answered.",
+        "opened": "🔓 {{.Place}}: it is open for you."
+      },
+      "bot": {
+        "askPhone": "🔔 {{.Place}}\n\nTo ring, share your phone number with the button below. Only the people you ring see it, with your name. You can’t ring without a number.\n\nYour name and number are erased {{.Days}} days after your last ring.",
+        "thanks": "Thank you, I have your number.",
+        "invalid": "This QR code doesn’t work: it was replaced or turned off.",
+        "limited": "Too many rings. Try again later.",
+        "askHouse": "🔔 {{.Place}}\n\nWhich house are you visiting?",
+        "askFlat": "🔔 {{.Place}}\n\nType the apartment number.",
+        "noFlat": "There is no such number here. Check it and type it again.",
+        "askWhich": "Which one do you want to ring?",
+        "askWho": "🔔 {{.Place}}\n\nWho are you?",
+        "ringing": "🔔 {{.Place}}: ringing. I’ll write as soon as someone answers.",
+        "cancel": "Cancel",
+        "cancelled": "Cancelled.",
+        "scanAgain": "Time is up. Scan the QR code again.",
+        "closed": "This ring has ended or someone has answered it.",
+        "askPhoneActions": "📍 {{.Place}}\n\nTo find out whether you are expected here, share your phone number with the button below. If there is a guest pass for it, you will see at once what you can do.\n\nIf there is none, the number is not kept.",
+        "menu": "📍 {{.Place}}\n\nHere is what you can do:",
+        "nothing": "There is nothing here for you now. If someone expects you, ask them for a guest pass for your phone number.",
+        "seen": "The residents you ring will see your name and number."
+      },
+      "sign": {
+        "entrance": "Entrance",
+        "house": "House",
+        "apartment": "Apartment",
+        "nonresidential": "Unit",
+        "call": {
+          "entrance": "Ring an apartment",
+          "flat": "Ring the doorbell",
+          "action": "Open"
+        },
+        "step1": "Scan the code",
+        "step2": "Share your number",
+        "step3": "Type the apartment",
+        "style": {
+          "enamel": "Enamel",
+          "embroidery": "Embroidery",
+          "graphic": "Graphic",
+          "artdeco": "Art deco"
+        },
+        "step3Action": "Press the button"
       }
     },
     "access": {
@@ -1241,7 +1314,7 @@
     "carqr": {
       "title": "QR code for a car",
       "head": "Is this car in your way?",
-      "body": "Scan the code to call its owner"
+      "body": "Scan the code\nto call its owner"
     }
   },
   "reports": {
@@ -1332,7 +1405,8 @@
       "meeting_send": "send the reports of the voting \"{{.title}}\" now",
       "guest_pass_type_new": "add the guest pass type «{{.type}}»",
       "guest_pass_type_save": "change the guest pass type «{{.type}}»",
-      "guest_pass_type_delete": "delete the guest pass type «{{.type}}»"
+      "guest_pass_type_delete": "delete the guest pass type «{{.type}}»",
+      "qr_point_remove": "take the QR code away from «{{.place}}»"
     },
     "visibility": {
       "public": "everyone, including guests",

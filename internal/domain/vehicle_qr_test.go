@@ -196,7 +196,7 @@ func TestVehicleQROutsiderHearsNoAnswer(t *testing.T) {
 	if c := q.calls()[0]; !c.Outsider || c.OutsiderID != nil {
 		t.Fatalf("after erasure = %+v", c)
 	}
-	if _, err := q.r.VehicleOutsiders.ByAccount(ctx, "telegram", "900"); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := q.r.Outsiders.ByAccount(ctx, "telegram", "900"); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("still kept: %v", err)
 	}
 }
@@ -247,7 +247,7 @@ func TestVehicleQRLimits(t *testing.T) {
 	if n := len(q.calls()); n != 3 {
 		t.Fatalf("the car got %d calls", n)
 	}
-	if _, err := q.r.VehicleOutsiders.ByAccount(ctx, "telegram", "902"); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := q.r.Outsiders.ByAccount(ctx, "telegram", "902"); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("a refused caller was kept: %v", err)
 	}
 	q.clock.Advance(25 * time.Hour)

@@ -114,6 +114,8 @@ type VehicleService struct {
 	// PublicURL starts the links the QR codes carry; Secret keys the hashes of blocked outsiders.
 	PublicURL string
 	Secret    []byte
+	// OnDialog is told of an account that started a dialog here, so that others waiting for its text end; nil: none.
+	OnDialog func(messenger, externalID string)
 	// scans are the outsiders' dialogs in progress after they opened a car's code, by messenger account.
 	scans scans
 	// dialogs are the bot's "call the owner" dialogs in progress, by messenger account.

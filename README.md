@@ -90,6 +90,10 @@ machine as small as a Raspberry Pi.
   bot is a full channel: `/projects` and project cards, "I contributed" as a short dialog, and the
   team records contributions, adds expenses with receipt photos, closes stages with photos, posts the
   status and opens the collection right from Telegram.
+- 🔔 **A doorbell by QR code.** A visitor scans the sign at the entrance or the sticker on a flat's door and rings the flat
+  through the bot; residents see who is there and answer with a button. With a module for your lock or barrier, residents and
+  the guests they expect [open it by the same code](docs/guide/doorbell.md#actions). Four designs to print, and your AI can
+  draw more for your house.
 - 🚗 **Cars and "call the owner".** Residents register their cars in the cabinet; a car blocks the
   way out, and anyone types its plate (`/car` in the bot or the cabinet) to reach every owner at once.
   Owners answer **I'm coming** or send their phone, only to that caller; nobody answered, and the
@@ -112,6 +116,9 @@ machine as small as a Raspberry Pi.
   checks every signature itself against Ukraine's trusted list with
   [uapki-go](https://github.com/igorrius/uapki-go): the same PDF, a qualified certificate, not revoked,
   the right person. Admins download the signed set and a copy with a stamp for each valid signature.
+- 🏛 **General meetings.** Co-owners vote with the weight of the area they own: on a printed sheet, or in the
+  cabinet with a qualified signature. The bot invites and reminds, the server checks signatures and counts the
+  votes, and the [minutes and reports](docs/guide/meetings.md) come out as PDFs.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`. Your
   own site (from a zip or written by an AI agent) sits under Homelander's header or takes the whole
   window with a small sign-in widget; it loads in one response, switches pages without flashing,
@@ -122,7 +129,8 @@ machine as small as a Raspberry Pi.
   a private note on a person's card, and every administrator is told in the bot when anyone gets access.
   A role can end on a date by itself.
 - 🎫 **Guest passes.** A one-time bot link lets a visitor or a repair crew use the module functions you chose for
-  a while; admins decide who may issue passes.
+  a while; with the guest's phone typed in, scanning the QR code on the spot is enough. Admins decide who may issue
+  passes.
 - 🧭 **Admin overview.** Where the panel opens: what waits for an admin (applications, chats,
   ownership checks, appeals, proposals, paused modules), setup warnings and the community at a glance.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data, set up the
@@ -210,7 +218,7 @@ in English and Ukrainian. Its source is the [`docs/`](docs) folder:
   [build a module with AI](docs/guide/build-a-module.md), [module playbook](docs/guide/module-playbook.md),
   [penalties](docs/guide/penalties.md), [polls](docs/guide/polls.md),
   [advanced polls](docs/guide/questionnaires.md), [reports](docs/guide/reports.md),
-  [projects](docs/guide/projects.md), [vehicles](docs/guide/vehicles.md), [requests](docs/guide/requests.md),
+  [projects](docs/guide/projects.md), [vehicles](docs/guide/vehicles.md), [doorbell](docs/guide/doorbell.md), [requests](docs/guide/requests.md),
   [documents for signature](docs/guide/signatures.md), [general meetings](docs/guide/meetings.md), [site](docs/guide/site.md),
   [cabinet](docs/guide/cabinet.md), [bot commands](docs/guide/bot-commands.md),
   [personal data](docs/guide/privacy.md)
