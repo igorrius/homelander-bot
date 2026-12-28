@@ -453,11 +453,16 @@ func (b *Bot) askContact(ctx context.Context, chatID int64, lang string) {
 			text += "\n\n" + n
 		}
 	}
-	b.reply(chatID, text, gotgbot.ReplyKeyboardMarkup{
-		Keyboard:        [][]gotgbot.KeyboardButton{{{Text: b.tr.T(lang, "bot.start.button", nil, nil), RequestContact: true}}},
+	b.reply(chatID, text, contactKeyboard(b.tr.T(lang, "bot.start.button", nil, nil)))
+}
+
+// contactKeyboard is one button that shares the person's own phone.
+func contactKeyboard(button string) gotgbot.ReplyKeyboardMarkup {
+	return gotgbot.ReplyKeyboardMarkup{
+		Keyboard:        [][]gotgbot.KeyboardButton{{{Text: button, RequestContact: true}}},
 		ResizeKeyboard:  true,
 		OneTimeKeyboard: true,
-	})
+	}
 }
 
 // handleCabinet answers /cabinet with a one-time login link for a linked,
@@ -541,6 +546,10 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 		key = "bot.guest.granted"
 	case res == domain.GuestPassRefused:
 		key = "bot.guest.invalid"
+	case res == domain.OutsiderKnown:
+		key = "notify.vehicles.outsider.thanks"
+	case res == domain.OutsiderRefused:
+		key = "notify.vehicles.outsider.invalid"
 	default:
 		key = "bot.notRegistered"
 	}

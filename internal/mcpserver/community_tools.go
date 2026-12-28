@@ -150,7 +150,8 @@ func (t tools) moduleSettingsTable() map[string]moduleSettings {
 	}
 	if d.Vehicles != nil {
 		out[domain.VehiclesCode] = settingsOf(d.Vehicles.Settings, d.Vehicles.SaveSettings,
-			"callsPerHour, callsPerDay: calls one person may make (0: no limit). samePlateMinutes: the same person can't call the same plate again sooner. callMinutes (5–1440): how long owners may answer a call. escalateTo: \"admins\", \"label\" (the people with escalateLabelId, from label_list; never its chats) or \"none\": who hears, privately, about a call nobody answered in escalateAfterMinutes, one an owner can't come to, or spam. announceLabelId (0: off): a label whose chats and forum topics (and people) get a public post, the plate and reason only, about a call nobody answered in escalateAfterMinutes; separate from escalateTo.")
+			"callsPerHour, callsPerDay: calls one person may make (0: no limit). samePlateMinutes: the same person can't call the same plate again sooner. callMinutes (5–1440): how long owners may answer a call. escalateTo: \"admins\", \"label\" (the people with escalateLabelId, from label_list; never its chats) or \"none\": who hears, privately, about a call nobody answered in escalateAfterMinutes, one an owner can't come to, or spam. announceLabelId (0: off): a label whose chats and forum topics (and people) get a public post, the plate and reason only, about a call nobody answered in escalateAfterMinutes; separate from escalateTo. "+
+				"qrCalls (default false): residents may print a QR code for their car, by which anyone from outside who shares their phone with the bot may call them; such calls are never escalated or announced. qrCallerPerDay (1–100) and qrCarPerDay (1–1000): how many calls a day one outsider may make and one car may get this way. Send all fields.")
 	}
 	return out
 }

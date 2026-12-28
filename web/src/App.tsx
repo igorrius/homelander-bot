@@ -11,6 +11,7 @@ import { SiteTitle } from './components/SiteTitle'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SitePageRoute } from './pages/SitePageRoute'
+import { CarQrPage } from './pages/CarQrPage'
 import { useLaunchWatch } from './cabinet/startPage'
 import { loadFresh } from './lib/staleBuild'
 
@@ -133,6 +134,7 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/tg/form/:key" element={<MiniAppFormPage />} />
         <Route path="/tg/page/:key" element={<MiniAppPagePage />} />
+        <Route path="/c/:code" element={<CarQrPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/login/link" element={<LoginLinkPage />} />
         <Route path="/oauth/authorize" element={<OAuthAuthorizePage />} />

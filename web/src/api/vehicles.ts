@@ -16,6 +16,12 @@ export interface AdminVehicle extends Vehicle {
   owner: { id: number; firstName: string; lastName: string }
 }
 
+/** One's own car with its QR code: qrOn says the community lets outsiders call by one, qrLink is empty until it is made. */
+export interface MyVehicle extends Vehicle {
+  qrOn: boolean
+  qrLink: string
+}
+
 export interface VehicleInput {
   name: string
   plate: string
@@ -29,7 +35,7 @@ export const qkv = {
 const body = (method: string, v?: unknown): RequestInit => ({ method, body: v === undefined ? undefined : JSON.stringify(v) })
 
 export function useMyVehicles() {
-  return useQuery({ queryKey: qkv.mine, queryFn: () => api<Vehicle[]>('/me/vehicles') })
+  return useQuery({ queryKey: qkv.mine, queryFn: () => api<MyVehicle[]>('/me/vehicles') })
 }
 
 export function useAddMyVehicle() {
@@ -54,6 +60,28 @@ export function useRemoveMyVehicle() {
     mutationFn: (id) => api(`/me/vehicles/${id}`, body('DELETE')),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qkv.mine }),
   })
+}
+
+/** Makes a car's QR code; replace makes a new one, and the printed one stops working. */
+export function useMakeVehicleQr() {
+  const qc = useQueryClient()
+  return useMutation<MyVehicle, ApiError, { id: number; replace: boolean }>({
+    mutationFn: ({ id, replace }) => api(`/me/vehicles/${id}/qr`, body('POST', { replace })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qkv.mine }),
+  })
+}
+
+export function useRemoveVehicleQr() {
+  const qc = useQueryClient()
+  return useMutation<null, ApiError, number>({
+    mutationFn: (id) => api(`/me/vehicles/${id}/qr`, body('DELETE')),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qkv.mine }),
+  })
+}
+
+/** The bot's link behind a car's printed code; an error for a code that doesn't work. */
+export function useCarQr(code: string) {
+  return useQuery({ queryKey: ['car-qr', code], retry: false, queryFn: () => api<{ botLink: string }>(`/public/car-qr/${encodeURIComponent(code)}`) })
 }
 
 /** One page of everyone's cars; q matches any part of the plate or the owner's name. */
@@ -100,6 +128,10 @@ export interface CallPerson {
   name: string
   premises: string
   phone?: string
+  /** Not one of the community: called by the car's QR code, so id is 0. */
+  outsider?: boolean
+  /** An outsider whose name and phone are erased. */
+  erased?: boolean
 }
 
 export interface VehicleCall {
@@ -156,6 +188,9 @@ export interface VehicleSettings {
   announceLabelId: number
   escalateAfterMinutes: number
   callMinutes: number
+  qrCalls: boolean
+  qrCallerPerDay: number
+  qrCarPerDay: number
 }
 
 const qkc = {

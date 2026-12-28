@@ -1,14 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
-import type { IncomingCall, OutgoingCall, Vehicle } from '../../api/vehicles'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { IncomingCall, MyVehicle, OutgoingCall } from '../../api/vehicles'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
 import { renderApp } from '../../test/render'
 import { residentRoutes } from '../../test/fixtures'
 
-const skoda: Vehicle = { id: 4, name: 'Синя Шкода', plate: 'АА 1234 ВВ', plateNorm: 'AA1234BB', createdAt: '2026-12-09T10:00:00Z',
-  updatedAt: '2026-12-09T10:00:00Z' }
+const skoda: MyVehicle = { id: 4, name: 'Синя Шкода', plate: 'АА 1234 ВВ', plateNorm: 'AA1234BB', createdAt: '2026-12-09T10:00:00Z',
+  updatedAt: '2026-12-09T10:00:00Z', qrOn: false, qrLink: '' }
 const vehiclesNav = [{ code: 'vehicles', nav: [{ key: 'vehicles', path: '/my/vehicles', labelKey: 'cabinet.nav.vehicles', icon: 'car' }] }]
 
 describe('MyVehiclesPage', () => {
@@ -114,4 +114,47 @@ describe('MyVehiclesPage', () => {
     expect(await within(card).findByText(uk.vehicles.calls.myAnswer.coming)).toBeInTheDocument()
     expect(within(card).queryByTestId('answer-9-spam')).not.toBeInTheDocument()
   }, 15000)
+
+  it('makes a QR code for a car, saves it bare and warns before replacing it', async () => {
+    const saved: string[] = []
+    URL.createObjectURL = vi.fn((b: Blob) => { saved.push(b.type); return 'blob:qr' })
+    URL.revokeObjectURL = vi.fn()
+    let link = ''
+    const { calls } = mockApi({
+      ...residentRoutes,
+      'GET /me/vehicles': () => ({ body: [{ ...skoda, qrOn: true, qrLink: link }] }),
+      'POST /me/vehicles/4/qr': () => { link = 'https://example.org/c/abc'; return { body: { ...skoda, qrOn: true, qrLink: link } } },
+    })
+    const { user } = renderApp('/my/vehicles')
+    await user.click(await screen.findByTestId('vehicle-qr-4'))
+    await user.click(await screen.findByTestId('vehicle-qr-make'))
+    expect(await screen.findByTestId('vehicle-qr-code')).toBeInTheDocument()
+    await user.click(screen.getByTestId('vehicle-qr-svg'))
+    expect(saved).toEqual(['image/svg+xml'])
+    await user.click(screen.getByRole('button', { name: uk.vehicles.qr.replace }))
+    expect(await screen.findByText(uk.vehicles.qr.replaceConfirm)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /me/vehicles/4/qr').map((c) => c.body)).toEqual([{ replace: false }, { replace: true }]))
+  }, 15000)
+
+  it('shows the phone of someone who called by the QR code', async () => {
+    const call: IncomingCall = { id: 9, plate: 'AA1234BB', plateNorm: 'AA1234BB', reason: 'blocking', note: '', state: 'open', answer: '', escalated: false,
+      createdAt: '2026-12-09T10:00:00Z', expiresAt: '2026-12-09T11:00:00Z', carName: '', carPlate: 'AA1234BB', myAnswer: '', answers: ['coming'],
+      caller: { id: 0, name: 'Taras', premises: '', phone: '+380671112233', outsider: true } }
+    mockApi({ ...residentRoutes, 'GET /me/vehicles': { body: [skoda] }, 'GET /me/vehicle-calls': { body: { incoming: [call], outgoing: [] } } })
+    renderApp('/my/vehicles')
+    expect(await screen.findByTestId('outsider-phone-9')).toHaveAttribute('href', 'tel:+380671112233')
+    expect(screen.getByText(uk.vehicles.calls.outsider)).toBeInTheDocument()
+    expect(screen.queryByTestId('vehicle-qr-4')).not.toBeInTheDocument()
+  })
+
+  it('leads a scanned code to the bot and says when it is dead', async () => {
+    mockApi({ 'GET /public/car-qr/abc': { body: { botLink: 'https://t.me/bot?start=car_abc' } } })
+    const { unmount } = renderApp('/c/abc')
+    expect(await screen.findByTestId('car-qr-open')).toHaveAttribute('href', 'https://t.me/bot?start=car_abc')
+    unmount()
+    mockApi({ 'GET /public/car-qr/old': { status: 404, body: { error: { code: 'not_found' } } } })
+    renderApp('/c/old')
+    expect(await screen.findByText(uk.carQr.dead)).toBeInTheDocument()
+  })
 })

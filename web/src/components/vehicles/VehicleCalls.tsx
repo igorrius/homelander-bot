@@ -8,6 +8,7 @@ import { formatDateTime } from '../../lib/format'
 /** "Olena Koval, apt. 12" — the name and premises of a person in a call. */
 function personLine(p: CallPerson | null, unknown: string): string {
   if (!p) return unknown
+  if (p.outsider) return p.name
   return [p.name, p.premises].filter(Boolean).join(', ') || unknown
 }
 
@@ -28,7 +29,14 @@ export function IncomingCallCard({ c }: { c: IncomingCall }) {
           <Text size="xs" c="dimmed" style={{ flex: 'none' }}>{formatDateTime(c.createdAt, i18n.language)}</Text>
         </Group>
         <Text size="sm">{t('vehicles.calls.reasonLine', { reason })}</Text>
-        <Text size="sm">{t('vehicles.calls.callerLine', { who: c.module || personLine(c.caller, t('vehicles.calls.unknown')) })}</Text>
+        <Text size="sm">{t('vehicles.calls.callerLine', { who: c.module || personLine(c.caller, t('vehicles.calls.unknown')) || t('vehicles.calls.noName') })}</Text>
+        {c.caller?.outsider && (
+          <Group gap="xs">
+            <Badge variant="light" color="grape">{t('vehicles.calls.outsider')}</Badge>
+            {c.caller.erased ? <Text size="sm" c="dimmed">{t('vehicles.calls.erased')}</Text>
+              : <Anchor href={`tel:${c.caller.phone}`} fw={600} data-testid={`outsider-phone-${c.id}`}>{c.caller.phone}</Anchor>}
+          </Group>
+        )}
         {c.myAnswer && <Badge variant="light" color={answerColor[c.myAnswer]}>{t(`vehicles.calls.myAnswer.${c.myAnswer}`)}</Badge>}
         {!c.myAnswer && c.state === 'answered' && <Text size="sm" c="dimmed">{t('vehicles.calls.otherAnswered')}</Text>}
         {!c.myAnswer && c.answers.length === 0 && c.state !== 'answered' && <Text size="sm" c="dimmed">{t('vehicles.calls.ended')}</Text>}

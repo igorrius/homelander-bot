@@ -44,18 +44,21 @@ type VehicleCall struct {
 	ID           int64
 	CallerID     *int64 // nil: a module called, or the caller was deleted
 	CallerModule string // the module that called ("" for a person)
-	Plate        string // the same as PlateNorm
-	PlateNorm    string
-	Reason       string
-	Note         string
-	State        string
-	Answer       string // AnswerComing or AnswerPhone once answered
-	AnsweredBy   *int64
-	AnsweredAt   *time.Time
-	EscalatedAt  *time.Time
-	CreatedAt    time.Time
-	ExpiresAt    time.Time
-	Targets      []CallTarget
+	// Outsider: someone from outside called by the car's QR code. OutsiderID is nil once their data was erased.
+	Outsider    bool
+	OutsiderID  *int64
+	Plate       string // the same as PlateNorm
+	PlateNorm   string
+	Reason      string
+	Note        string
+	State       string
+	Answer      string // AnswerComing or AnswerPhone once answered
+	AnsweredBy  *int64
+	AnsweredAt  *time.Time
+	EscalatedAt *time.Time
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+	Targets     []CallTarget
 }
 
 // CallTarget is an owner a call reached.
@@ -116,7 +119,9 @@ type VehicleCallRepo interface {
 	CountByCaller(ctx context.Context, by CallCaller, plateNorm string, since time.Time) (int, error)
 	// SpamMarks counts the spam answers to a person's or a module's calls since a time.
 	SpamMarks(ctx context.Context, by CallCaller, since time.Time) (int, error)
-	// Due returns open calls created before escalateBefore and not escalated, and live calls past their end.
+	// OutsiderCallsTo counts the calls from outside that reached a car since a time.
+	OutsiderCallsTo(ctx context.Context, vehicleID int64, since time.Time) (int, error)
+	// Due returns open calls from inside created before escalateBefore and not escalated, and live calls past their end.
 	Due(ctx context.Context, escalateBefore, now time.Time) ([]VehicleCall, error)
 	DeleteBefore(ctx context.Context, t time.Time) (int, error)
 	AddMessage(ctx context.Context, m CallMessage) error
@@ -125,10 +130,11 @@ type VehicleCallRepo interface {
 	Messages(ctx context.Context, callID int64) ([]CallMessage, error)
 }
 
-// CallCaller is who made calls: a person (UserID) or, when Module is set, a module.
+// CallCaller is who made calls: a person (UserID), a module (Module) or someone from outside (Outsider).
 type CallCaller struct {
-	UserID int64
-	Module string
+	UserID   int64
+	Module   string
+	Outsider int64
 }
 
 // VehicleCallTarget is the audit target of a call.
@@ -384,6 +390,11 @@ func (s *VehicleService) Answer(ctx context.Context, userID, callID int64, answe
 			Details: a.AuditDetails(map[string]any{"answer": answer, "plate": c.PlateNorm}), IP: a.IP}); err != nil {
 			return err
 		}
+		if answer == AnswerSpam && c.OutsiderID != nil {
+			if err := s.blockOutsider(ctx, *c.OutsiderID, t.VehicleID); err != nil {
+				return err
+			}
+		}
 		out = c
 		s.callEvent(ctx, c, "answered", &t)
 		after = append(after, func(ctx context.Context) error { return s.afterAnswer(ctx, c, t) })
@@ -448,6 +459,10 @@ func (s *VehicleService) Calls(ctx context.Context, q CallQuery) ([]VehicleCall,
 // RunCalls escalates the calls nobody answered in time, ends the calls whose time ran out and drops the log
 // older than CallKeep. It returns how many calls it touched.
 func (s *VehicleService) RunCalls(ctx context.Context) (int, error) {
+	// Outsiders' data goes on time even while the module is off.
+	if _, err := s.R.VehicleOutsiders.DeleteBefore(ctx, s.Now().Add(-OutsiderKeep)); err != nil {
+		return 0, err
+	}
 	if on, err := s.Modules.Enabled(ctx, VehiclesCode); err != nil || !on {
 		return 0, err
 	}

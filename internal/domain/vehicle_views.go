@@ -10,10 +10,12 @@ import (
 
 // CallPerson is a person in a call as someone else sees them.
 type CallPerson struct {
-	ID       int64
-	Name     string
-	Premises string // the premises they live in, in the viewer's language
-	Phone    string // only where the person shared it
+	// Outsider: not one of the community's people, so ID is 0. Erased: their data is gone.
+	Outsider, Erased bool
+	ID               int64
+	Name             string
+	Premises         string // the premises they live in, in the viewer's language
+	Phone            string // only where the person shared it
 }
 
 // OutgoingCall is a call a person made, as they see it.
@@ -109,6 +111,13 @@ func (s *VehicleService) MyCallViews(ctx context.Context, userID int64) ([]Outgo
 		if c.CallerModule != "" {
 			in.Module = s.moduleCaller(ctx, c.CallerModule, loc)
 		}
+		if c.Outsider {
+			p, err := s.outsiderPerson(ctx, c)
+			if err != nil {
+				return nil, nil, err
+			}
+			in.Caller = p
+		}
 		if c.CallerID != nil {
 			p, err := s.callPerson(ctx, loc, *c.CallerID, false)
 			if err != nil {
@@ -133,6 +142,11 @@ func (s *VehicleService) AdminCalls(ctx context.Context, adminID int64, q CallQu
 		a := AdminCall{Call: c, Owners: []CallPerson{}, Answers: map[int64]string{}}
 		if c.CallerModule != "" {
 			a.Module = s.moduleCaller(ctx, c.CallerModule, loc)
+		}
+		if c.Outsider {
+			if a.Caller, err = s.outsiderPerson(ctx, c); err != nil {
+				return nil, 0, err
+			}
 		}
 		if c.CallerID != nil {
 			if a.Caller, err = s.callPerson(ctx, loc, *c.CallerID, false); err != nil {

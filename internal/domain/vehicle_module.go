@@ -23,7 +23,7 @@ const (
 	VehicleChangedTopic = "vehicle.changed"
 	VehicleRemovedTopic = "vehicle.removed"
 	// VehicleCallTopic: {call, plate_norm, reason, event (created, answered, declined, escalated, expired), state,
-	// answer, owners, module (the module that called, or "")}.
+	// answer, owners, module (the module that called, or ""), outsider (called by the car's QR code from outside)}.
 	VehicleCallTopic = "vehicle.call"
 )
 
@@ -43,7 +43,7 @@ func (s *VehicleService) callEvent(ctx context.Context, c VehicleCall, event str
 		owners = append(owners, t.UserID)
 	}
 	p := map[string]any{"call": c.ID, "plate_norm": c.PlateNorm, "reason": c.Reason, "event": event, "state": c.State,
-		"answer": "", "owners": owners, "module": c.CallerModule}
+		"answer": "", "owners": owners, "module": c.CallerModule, "outsider": c.Outsider}
 	if answer != nil {
 		p["answer"], p["by"] = answer.Answer, answer.UserID
 	}

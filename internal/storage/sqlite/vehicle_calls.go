@@ -15,21 +15,21 @@ type VehicleCalls struct{ DB DB }
 var _ domain.VehicleCallRepo = VehicleCalls{}
 
 const callCols = `c.id, c.caller_id, c.caller_module, c.plate_norm, c.reason, c.note, c.state, c.answer, c.answered_by,
-	c.answered_at, c.escalated_at, c.created_at, c.expires_at`
+	c.answered_at, c.escalated_at, c.created_at, c.expires_at, c.outsider, c.outsider_id`
 
 func scanCall(s scanner) (domain.VehicleCall, error) {
 	var (
 		c                   domain.VehicleCall
-		caller, by          sql.NullInt64
+		caller, by, outside sql.NullInt64
 		answered, escalated sql.NullString
 		created, expires    string
 	)
 	if err := s.Scan(&c.ID, &caller, &c.CallerModule, &c.PlateNorm, &c.Reason, &c.Note, &c.State, &c.Answer, &by,
-		&answered, &escalated, &created, &expires); err != nil {
+		&answered, &escalated, &created, &expires, &c.Outsider, &outside); err != nil {
 		return domain.VehicleCall{}, mapErr(err)
 	}
 	c.Plate = c.PlateNorm // a plate has one form since 1.13.1
-	c.CallerID, c.AnsweredBy = intPtr(caller), intPtr(by)
+	c.CallerID, c.AnsweredBy, c.OutsiderID = intPtr(caller), intPtr(by), intPtr(outside)
 	c.AnsweredAt, c.EscalatedAt = parseTimePtr(answered), parseTimePtr(escalated)
 	c.CreatedAt, c.ExpiresAt = parseTime(created), parseTime(expires)
 	return c, nil
@@ -38,9 +38,11 @@ func scanCall(s scanner) (domain.VehicleCall, error) {
 // Create stores a call and its targets.
 func (r VehicleCalls) Create(ctx context.Context, c *domain.VehicleCall) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO vehicle_calls (caller_id, caller_module, plate_norm, reason, note,
-		state, answer, answered_by, answered_at, escalated_at, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		state, answer, answered_by, answered_at, escalated_at, created_at, expires_at, outsider, outsider_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		nullInt(c.CallerID), c.CallerModule, c.PlateNorm, c.Reason, c.Note, c.State, c.Answer, nullInt(c.AnsweredBy),
-		fmtTimePtr(c.AnsweredAt), fmtTimePtr(c.EscalatedAt), fmtTime(c.CreatedAt), fmtTime(c.ExpiresAt))
+		fmtTimePtr(c.AnsweredAt), fmtTimePtr(c.EscalatedAt), fmtTime(c.CreatedAt), fmtTime(c.ExpiresAt),
+		c.Outsider, nullInt(c.OutsiderID))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -179,12 +181,21 @@ func (r VehicleCalls) List(ctx context.Context, f domain.CallQuery) ([]domain.Ve
 	return cs, total, err
 }
 
-// CountByCaller counts a person's calls since a time (of one plate when plateNorm is set).
-func (r VehicleCalls) CountByCaller(ctx context.Context, by domain.CallCaller, plateNorm string, since time.Time) (int, error) {
-	q, args := `SELECT count(*) FROM vehicle_calls WHERE caller_id = ? AND created_at >= ?`, []any{by.UserID, fmtTime(since)}
-	if by.Module != "" {
-		q, args = `SELECT count(*) FROM vehicle_calls WHERE caller_module = ? AND created_at >= ?`, []any{by.Module, fmtTime(since)}
+// callerColumn is the column that names who called, and its value.
+func callerColumn(by domain.CallCaller) (string, any) {
+	switch {
+	case by.Module != "":
+		return "caller_module", by.Module
+	case by.Outsider != 0:
+		return "outsider_id", by.Outsider
 	}
+	return "caller_id", by.UserID
+}
+
+// CountByCaller counts a caller's calls since a time (of one plate when plateNorm is set).
+func (r VehicleCalls) CountByCaller(ctx context.Context, by domain.CallCaller, plateNorm string, since time.Time) (int, error) {
+	col, who := callerColumn(by)
+	q, args := `SELECT count(*) FROM vehicle_calls WHERE `+col+` = ? AND created_at >= ?`, []any{who, fmtTime(since)}
 	if plateNorm != "" {
 		q += ` AND plate_norm = ?`
 		args = append(args, plateNorm)
@@ -196,20 +207,25 @@ func (r VehicleCalls) CountByCaller(ctx context.Context, by domain.CallCaller, p
 
 // SpamMarks counts the spam answers to a person's calls made since a time.
 func (r VehicleCalls) SpamMarks(ctx context.Context, by domain.CallCaller, since time.Time) (int, error) {
-	col, who := "c.caller_id", any(by.UserID)
-	if by.Module != "" {
-		col, who = "c.caller_module", by.Module
-	}
+	col, who := callerColumn(by)
 	var n int
 	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM vehicle_call_targets t JOIN vehicle_calls c ON c.id = t.call_id
-		WHERE `+col+` = ? AND c.created_at >= ? AND t.answer = 'spam'`, who, fmtTime(since)).Scan(&n)
+		WHERE c.`+col+` = ? AND c.created_at >= ? AND t.answer = 'spam'`, who, fmtTime(since)).Scan(&n)
 	return n, mapErr(err)
 }
 
-// Due returns the open calls to escalate (created before escalateBefore, not escalated) or to end (past their end).
+// OutsiderCallsTo counts the calls from outside that reached a car since a time.
+func (r VehicleCalls) OutsiderCallsTo(ctx context.Context, vehicleID int64, since time.Time) (int, error) {
+	var n int
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM vehicle_calls c JOIN vehicle_call_targets t ON t.call_id = c.id
+		WHERE c.outsider = 1 AND c.created_at >= ? AND t.vehicle_id = ?`, fmtTime(since), vehicleID).Scan(&n)
+	return n, mapErr(err)
+}
+
+// Due returns the open calls to escalate (from inside, created before escalateBefore, not escalated) or to end (past their end).
 func (r VehicleCalls) Due(ctx context.Context, escalateBefore, now time.Time) ([]domain.VehicleCall, error) {
 	return r.query(ctx, `SELECT `+callCols+` FROM vehicle_calls c WHERE c.state = 'open'
-		AND ((c.escalated_at IS NULL AND c.created_at < ?) OR c.expires_at <= ?) ORDER BY c.id`, fmtTime(escalateBefore), fmtTime(now))
+		AND ((c.escalated_at IS NULL AND c.outsider = 0 AND c.created_at < ?) OR c.expires_at <= ?) ORDER BY c.id`, fmtTime(escalateBefore), fmtTime(now))
 }
 
 // DeleteBefore drops the calls made before t.

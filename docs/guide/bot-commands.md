@@ -66,6 +66,8 @@ check of [ownership documents](cabinet.md#ownership-documents) they submitted fr
 call ends; to the caller, each answer (with the owner's phone only after **Send my phone number**); to
 the admins or a label's people, privately, a call nobody answered in time, one an owner can't come to,
 or spam. `/car` asks one question at a time with **Cancel**, 10 minutes per step.
+Someone from outside who scanned a [car's QR code](vehicles.md#qr) is asked for their phone, then the reason, and gets
+the owner's answer.
 
 ### Sharing the phone
 

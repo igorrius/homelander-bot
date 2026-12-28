@@ -34,6 +34,14 @@ const clickCell = (n) => async (page) => {
   await page.waitForTimeout(500)
 }
 
+/** The page behind the QR code of the resident's first car. */
+async function carQrPath(demo) {
+  const headers = { Cookie: `${demo.resident.name}=${demo.resident.value}`, 'X-Requested-With': 'homelander', 'Content-Type': 'application/json' }
+  const cars = await (await fetch(`${demo.url}/api/v1/me/vehicles`, { headers })).json()
+  const res = await fetch(`${demo.url}/api/v1/me/vehicles/${cars[0].id}/qr`, { method: 'POST', headers, body: '{"replace":false}' })
+  return new URL((await res.json()).qrLink).pathname
+}
+
 /** Waits for the report's card preview. */
 async function reportPreview(page) {
   await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
@@ -459,6 +467,16 @@ const allShots = [
       await page.getByText(/You are called|Вас викликають/).first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
       await page.waitForTimeout(300)
     } },
+  // A car's QR code in its dialog, and the page someone from outside sees after scanning it.
+  { name: 'cabinet-vehicle-qr', path: '/my/vehicles', who: 'resident', size: phone,
+    act: async (page) => {
+      await page.locator('[data-testid^=vehicle-qr-]').first().click()
+      await page.getByTestId('vehicle-qr-make').or(page.getByTestId('vehicle-qr-code')).first().waitFor()
+      if (await page.getByTestId('vehicle-qr-make').isVisible()) await page.getByTestId('vehicle-qr-make').click()
+      await page.getByTestId('vehicle-qr-code').waitFor()
+      await page.waitForTimeout(400)
+    } },
+  { name: 'car-qr', path: carQrPath, who: 'guest', size: phone },
   { name: 'admin-vehicles', path: '/admin/modules/vehicles', who: 'admin', size: desktop },
   // Requests: the resident's leak with the team's answers, and the dispatcher's board.
   { name: 'cabinet-request', path: '/my/requests/1', who: 'resident', size: phone },

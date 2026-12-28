@@ -100,3 +100,47 @@ func TestVehicleCallsHTTP(t *testing.T) {
 		t.Fatalf("export = %d %q", r.Code, body)
 	}
 }
+
+func TestVehicleQRHTTP(t *testing.T) {
+	e, tok := adminEnv(t)
+	o := e.login(e.mkResident("+380500000001", e.apt(e.house, 1)))
+	other := e.login(e.mkResident("+380500000002", e.apt(e.house, 2)))
+	if r := e.do("PUT", "/api/v1/admin/modules/vehicles", map[string]any{"enabled": true}, tok, ""); r.Code != 200 {
+		t.Fatalf("turn on = %d %s", r.Code, r.Body)
+	}
+	r := e.do("POST", "/api/v1/me/vehicles", map[string]any{"plate": "AA1234BB"}, o, "")
+	qr := fmt.Sprintf("/api/v1/me/vehicles/%d/qr", int64(r.json()["id"].(float64)))
+	if r := e.do("POST", qr, map[string]any{}, o, ""); r.Code != 403 {
+		t.Fatalf("while off = %d %s", r.Code, r.Body)
+	}
+	set := e.do("GET", "/api/v1/admin/vehicles/settings", nil, tok, "").json()
+	if set["qrCalls"] != false || set["qrCallerPerDay"].(float64) != 3 || set["qrCarPerDay"].(float64) != 10 {
+		t.Fatalf("defaults = %v", set)
+	}
+	set["qrCalls"] = true
+	if r := e.do("PUT", "/api/v1/admin/vehicles/settings", set, tok, ""); r.Code != 200 {
+		t.Fatalf("settings = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("POST", qr, map[string]any{}, other, ""); r.Code != 404 {
+		t.Fatalf("another's car = %d", r.Code)
+	}
+	r = e.do("POST", qr, map[string]any{}, o, "")
+	link, _ := r.json()["qrLink"].(string)
+	_, code, ok := strings.Cut(link, domain.VehicleQRPath)
+	if r.Code != 200 || !ok || r.json()["qrOn"] != true {
+		t.Fatalf("make = %d %s", r.Code, r.Body)
+	}
+	pub := "/api/v1/public/car-qr/"
+	r = e.do("GET", pub+code, nil, "", "")
+	if r.Code != 200 || r.json()["botLink"] != "https://t.me/test_bot?start=car_"+code || strings.Contains(r.Body.String(), "1234") {
+		t.Fatalf("page = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("DELETE", qr, nil, o, ""); r.Code != 204 {
+		t.Fatalf("turn off = %d %s", r.Code, r.Body)
+	}
+	for _, c := range []string{code, "nosuchcode"} {
+		if r := e.do("GET", pub+c, nil, "", ""); r.Code != 404 {
+			t.Fatalf("dead %q = %d", c, r.Code)
+		}
+	}
+}

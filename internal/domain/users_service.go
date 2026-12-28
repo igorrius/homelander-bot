@@ -80,6 +80,8 @@ type Repos struct {
 	Vehicles VehicleRepo
 	// VehicleCalls are the vehicles module's "call the owner".
 	VehicleCalls VehicleCallRepo
+	// VehicleOutsiders are the people from outside who called by a car's QR code.
+	VehicleOutsiders VehicleOutsiderRepo
 	// Life counts chat messages by day and reads the numbers of the Overview's "Community life".
 	Life CommunityLifeRepo
 	// ResidentList is the admins' list of residents' phones that approves applications (and the application

@@ -1,17 +1,18 @@
 import { Alert, Button, Card, Code, Group, Loader, Modal, Stack, Text, Title } from '@mantine/core'
-import { IconCar, IconPencil, IconPhoneCall, IconPlus } from '@tabler/icons-react'
+import { IconCar, IconPencil, IconPhoneCall, IconPlus, IconQrcode } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { consentRequired } from '../../api/consents'
-import { useAddMyVehicle, useMyVehicleCalls, useMyVehicles, useRemoveMyVehicle, useUpdateMyVehicle, type Vehicle, type VehicleInput } from '../../api/vehicles'
+import { useAddMyVehicle, useMyVehicleCalls, useMyVehicles, useRemoveMyVehicle, useUpdateMyVehicle, type MyVehicle, type Vehicle, type VehicleInput } from '../../api/vehicles'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { ConsentDialog } from '../../components/consent/ConsentDialog'
 import { CallOwnerForm } from '../../components/vehicles/CallOwnerForm'
 import { VehicleCallLists } from '../../components/vehicles/VehicleCalls'
 import { VehicleForm } from '../../components/vehicles/VehicleForm'
+import { VehicleQr } from '../../components/vehicles/VehicleQr'
 import { errorText } from '../../lib/errors'
 
-function VehicleCard({ v, onEdit }: { v: Vehicle; onEdit(): void }) {
+function VehicleCard({ v, onEdit, onQr }: { v: MyVehicle; onEdit(): void; onQr(): void }) {
   const { t } = useTranslation()
   const remove = useRemoveMyVehicle()
   return (
@@ -23,7 +24,8 @@ function VehicleCard({ v, onEdit }: { v: Vehicle; onEdit(): void }) {
           {v.name && <Text size="sm">{v.name}</Text>}
           {remove.error && <Text size="sm" c="red">{errorText(t, remove.error)}</Text>}
         </Stack>
-        <Group gap="xs" wrap="nowrap">
+        <Group gap="xs">
+          {v.qrOn && <Button size="xs" variant="light" leftSection={<IconQrcode size={14} />} onClick={onQr} data-testid={`vehicle-qr-${v.id}`}>{t('vehicles.qr.button')}</Button>}
           <Button size="xs" variant="light" leftSection={<IconPencil size={14} />} onClick={onEdit}>{t('vehicles.edit')}</Button>
           <ConfirmButton size="xs" color="red" variant="light" message={t('vehicles.removeConfirm', { plate: v.plate })}
             onConfirm={() => remove.mutate(v.id)}>{t('vehicles.remove')}</ConfirmButton>
@@ -41,6 +43,7 @@ export function MyVehiclesPage() {
   const update = useUpdateMyVehicle()
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Vehicle | null>(null)
+  const [qrFor, setQrFor] = useState<number | null>(null)
   const [consentFor, setConsentFor] = useState<string | null>(null)
   const [pending, setPending] = useState<VehicleInput | null>(null)
   const [calling, setCalling] = useState(false)
@@ -55,6 +58,7 @@ export function MyVehiclesPage() {
   }
   if (q.isPending) return <Loader />
   if (q.isError) return <Alert color="red">{errorText(t, q.error)}</Alert>
+  const qrCar = q.data.find((v) => v.id === qrFor)
   return (
     <Stack gap="lg">
       <Group justify="space-between">
@@ -73,7 +77,7 @@ export function MyVehiclesPage() {
       {q.data.length === 0 ? (
         <Text>{t('vehicles.empty')}</Text>
       ) : (
-        <Stack gap="sm">{q.data.map((v) => <VehicleCard key={v.id} v={v} onEdit={() => { update.reset(); setEditing(v) }} />)}</Stack>
+        <Stack gap="sm">{q.data.map((v) => <VehicleCard key={v.id} v={v} onEdit={() => { update.reset(); setEditing(v) }} onQr={() => setQrFor(v.id)} />)}</Stack>
       )}
       {calls.data && calls.data.incoming.length + calls.data.outgoing.length > 0 && (
         <Stack gap="sm">
@@ -87,6 +91,9 @@ export function MyVehiclesPage() {
       <Modal opened={adding} onClose={() => setAdding(false)} title={t('vehicles.add')}>
         {adding && <VehicleForm error={consentRequired(add.error) ? null : add.error} pending={add.isPending}
           submitLabel={t('vehicles.save')} initial={pending ?? undefined} onSubmit={doAdd} />}
+      </Modal>
+      <Modal opened={qrCar !== undefined} onClose={() => setQrFor(null)} title={t('vehicles.qr.title', { plate: qrCar?.plate })}>
+        {qrCar && <VehicleQr v={qrCar} />}
       </Modal>
       <Modal opened={editing !== null} onClose={() => setEditing(null)} title={t('vehicles.edit')}>
         {editing && <VehicleForm initial={editing} error={update.error} pending={update.isPending} submitLabel={t('vehicles.save')}
