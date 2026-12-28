@@ -85,6 +85,9 @@ async function launch(start = '/my') {
   const frame = () => page.frameLocator('iframe').last()
   const tap = async (locator) => { await locator.click({ timeout: 10000 }); await settle() }
   await page.goto(demo.url + start)
+  // Opened on the cabinet, the app moves to the page of the middle button once the site's settings
+  // are loaded. On a busy runner that takes longer than settle, and a press of back would come first.
+  if (start === '/my') await page.waitForURL(demo.url + '/', { timeout: 10000 }).catch(() => {})
   await settle()
   return {
     page, at, settle,
