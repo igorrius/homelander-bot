@@ -113,7 +113,45 @@ and **Spam** are never announced. A community whose admins don't handle cars can
 to **Nobody** and announce only in the group. The people who have the label get the same post
 privately.
 
-Every call, answer, shared phone, spam mark, escalation and announcement is in the audit log.
+### Calls by a QR code {#qr}
+
+**Call the owner** needs an account. With a QR code on the car, someone from outside can call too: a courier, a driver
+from the next yard. Turn on **Calls by a QR code** on the **Settings** tab; it is off by default.
+
+**The resident** presses **QR code** on a car in **My cars**, then **Make a QR code**, and downloads a page to print (PDF, A4):
+a **card for the windshield**, a **small sticker** or a **sheet of 10 stickers**, each with a cut line and the words "Is
+this car in your way? Scan the code to call its owner" in the language of the cabinet. For a plate of their own there is
+the bare code, with no text or design: PNG for ordinary printing, SVG for a designer. The code carries no plate, name, flat or phone, but it leads
+to your community's site, so whoever scans it can tell which community the car is from. **Replace the code** makes a
+new one and **Turn off** removes it; either way everything already printed stops working. Removing the car does the same.
+
+**The person who scans it** opens a page on your site and goes on to the bot in Telegram. The bot asks for their phone
+number first and says that the owner will see it. Without a number there is no call. Then they choose the reason,
+and the bot tells them the owner's answer, or that nobody answered. A resident who scans the code gets the ordinary
+`/car` dialog instead.
+
+**The owner** gets a usual call, marked "not a resident, by the QR code", with the caller's name in Telegram and their
+phone. The buttons are the same, with these differences:
+
+- **📞 Send my phone number** sends the number alone, without the name and premises;
+- **🚫 Spam** stops this person from calling this car for good; the admins are not told.
+
+Such a call reaches only the resident who made the code, even when others registered the same plate. It is never
+escalated to admins or announced in a group: the car may be anywhere in the city.
+
+| Setting | Default | |
+|---|---|---|
+| Calls by a QR code | off | While it is off, the codes already printed don't work. |
+| Calls a day from one outsider | 3 | Counts all cars. |
+| Calls a day to one car | 10 | From everyone outside together. |
+
+**Same plate again after** and **A call lasts** apply to these calls too.
+
+An outsider doesn't become a user and never appears among the people or the applications. Their name and phone are erased
+30 days after their last call; the log keeps the call with the **QR** mark. A spam block outlives that: it is
+kept as a one-way hash, not as the number.
+
+Every call, answer, shared phone, spam mark, escalation, announcement and change of a QR code is in the audit log.
 
 ## Modules and AI agents {#modules}
 

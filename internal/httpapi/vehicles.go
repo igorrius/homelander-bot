@@ -1,11 +1,14 @@
 package httpapi
 
 import (
+	"bytes"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/report"
 )
 
 // registerVehiclesCabinet adds a person's own cars (any signed-in user, while the module is on).
@@ -18,6 +21,10 @@ func registerVehiclesCabinet(h handlerCtx) {
 	m.Handle("POST /api/v1/me/vehicles", RequireUser(http.HandlerFunc(h.addMyVehicle)))
 	m.Handle("PATCH /api/v1/me/vehicles/{id}", RequireUser(http.HandlerFunc(h.patchMyVehicle)))
 	m.Handle("DELETE /api/v1/me/vehicles/{id}", RequireUser(http.HandlerFunc(h.deleteMyVehicle)))
+	m.Handle("POST /api/v1/me/vehicles/{id}/qr", RequireUser(http.HandlerFunc(h.createMyVehicleQR)))
+	m.Handle("DELETE /api/v1/me/vehicles/{id}/qr", RequireUser(http.HandlerFunc(h.deleteMyVehicleQR)))
+	m.Handle("GET /api/v1/me/vehicles/{id}/qr/{layout}", RequireUser(http.HandlerFunc(h.printMyVehicleQR)))
+	m.HandleFunc("GET /api/v1/public/car-qr/{code}", h.vehicleQR)
 }
 
 // registerVehiclesAdmin adds the admins' view of everyone's cars.
@@ -43,6 +50,21 @@ func toVehicle(v domain.Vehicle) vehicleDTO {
 	return vehicleDTO{ID: v.ID, Name: v.Name, Plate: v.Plate, PlateNorm: v.PlateNorm, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt}
 }
 
+// myVehicleDTO is a car as its owner sees it: with its QR code, when the community lets outsiders call by one.
+type myVehicleDTO struct {
+	vehicleDTO
+	QROn   bool   `json:"qrOn"`
+	QRLink string `json:"qrLink"` // "": no code yet
+}
+
+func (h handlerCtx) toMyVehicle(v domain.Vehicle, qrOn bool) myVehicleDTO {
+	out := myVehicleDTO{vehicleDTO: toVehicle(v), QROn: qrOn}
+	if qrOn {
+		out.QRLink = h.api.Vehicles.QRLink(v)
+	}
+	return out
+}
+
 type vehicleInputDTO struct {
 	Name  string `json:"name"`
 	Plate string `json:"plate"`
@@ -55,11 +77,101 @@ func (h handlerCtx) myVehicles(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	out := make([]vehicleDTO, 0, len(vs))
+	qrOn, err := h.api.Vehicles.QROn(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out := make([]myVehicleDTO, 0, len(vs))
 	for _, v := range vs {
-		out = append(out, toVehicle(v))
+		out = append(out, h.toMyVehicle(v, qrOn))
 	}
 	WriteJSON(w, http.StatusOK, out)
+}
+
+// createMyVehicleQR gives a car a QR code; {"replace": true} makes a new one, and the printed one stops working.
+func (h handlerCtx) createMyVehicleQR(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		Replace bool `json:"replace"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	v, err := h.api.Vehicles.CreateQR(r.Context(), u.ID, id, in.Replace, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, h.toMyVehicle(v, true))
+}
+
+func (h handlerCtx) deleteMyVehicleQR(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.api.Vehicles.RemoveQR(r.Context(), u.ID, id, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// printMyVehicleQR draws a car's code to print: {layout} is card, sticker or sheet, ?lang= the language of its words.
+func (h handlerCtx) printMyVehicleQR(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	p, err := h.api.Vehicles.MyQRPrint(r.Context(), u.ID, id, r.PathValue("layout"), h.reportLocale(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var buf bytes.Buffer
+	err = h.api.Reports.CarQR(r.Context(), &buf, p)
+	switch {
+	case errors.Is(err, report.ErrBusy):
+		WriteError(w, http.StatusServiceUnavailable, "report_busy")
+	case errors.Is(err, report.ErrTimeout):
+		WriteError(w, http.StatusServiceUnavailable, "report_timeout")
+	case err != nil:
+		h.fail(w, err)
+	default:
+		writeSheet(w, r, "qr-"+p.Layout+".pdf", buf.Bytes())
+	}
+}
+
+const (
+	carQRLimit  = 60
+	carQRWindow = 10 * time.Minute
+)
+
+// vehicleQR is what the page behind a car's printed code needs: the bot's link. It says nothing about the car, and a
+// code that doesn't work, for any reason, is just not found.
+func (h handlerCtx) vehicleQR(w http.ResponseWriter, r *http.Request) {
+	if h.api.Limits != nil && !h.api.Limits.Allow("car-qr:"+ClientIP(r, h.api.Cfg.TrustProxy), carQRLimit, carQRWindow) {
+		h.fail(w, domain.ErrRateLimited)
+		return
+	}
+	link, err := h.api.Vehicles.QRBotLink(r.Context(), h.api.Messenger.BotURL(), r.PathValue("code"))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	WriteJSON(w, http.StatusOK, map[string]string{"botLink": link})
 }
 
 func (h handlerCtx) addMyVehicle(w http.ResponseWriter, r *http.Request) {

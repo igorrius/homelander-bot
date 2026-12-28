@@ -36,13 +36,15 @@ type callPersonDTO struct {
 	Name     string `json:"name"`
 	Premises string `json:"premises"`
 	Phone    string `json:"phone,omitempty"`
+	Outsider bool   `json:"outsider,omitempty"` // called by the car's QR code; id is 0
+	Erased   bool   `json:"erased,omitempty"`   // an outsider whose data is gone
 }
 
 func toCallPerson(p *domain.CallPerson) *callPersonDTO {
 	if p == nil {
 		return nil
 	}
-	return &callPersonDTO{ID: p.ID, Name: p.Name, Premises: p.Premises, Phone: p.Phone}
+	return &callPersonDTO{ID: p.ID, Name: p.Name, Premises: p.Premises, Phone: p.Phone, Outsider: p.Outsider, Erased: p.Erased}
 }
 
 // staffCallPerson is a person of a call in the staff's log: a phone, were it there, as the viewer may see it.

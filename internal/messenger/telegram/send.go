@@ -31,6 +31,9 @@ func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage
 	if kb, ok := keyboard(m); ok {
 		markup = kb
 	}
+	if m.AskPhone != "" {
+		markup = contactKeyboard(m.AskPhone)
+	}
 	var reply *gotgbot.ReplyParameters
 	if id, err := strconv.ParseInt(m.ReplyTo, 10, 64); err == nil {
 		reply = &gotgbot.ReplyParameters{MessageId: id, AllowSendingWithoutReply: true}

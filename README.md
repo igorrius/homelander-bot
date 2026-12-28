@@ -94,7 +94,8 @@ machine as small as a Raspberry Pi.
   way out, and anyone types its plate (`/car` in the bot or the cabinet) to reach every owner at once.
   Owners answer **I'm coming** or send their phone, only to that caller; nobody answered, and the
   admins hear. Plates match however they are typed, in any country's format. A plate camera module can
-  call owners too.
+  call owners too. With a QR code under the windshield, someone from outside can call as well, once the bot has their
+  phone.
 - 🛠 **Requests.** A leak, a broken lift, a dark stairwell: residents file a request with photos in the
   cabinet or with `/request` in the bot, and a dispatcher files the phone calls. Each category has its
   team, which takes new requests with one tap or gets them assigned. The resident hears about every
