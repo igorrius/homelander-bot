@@ -1305,7 +1305,7 @@
     "carqr": {
       "title": "QR code for a car",
       "head": "Is this car in your way?",
-      "body": "Scan the code to call its owner"
+      "body": "Scan the code\nto call its owner"
     }
   },
   "reports": {

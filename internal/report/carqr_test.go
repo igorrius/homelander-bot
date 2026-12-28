@@ -15,7 +15,7 @@ func TestCarQR(t *testing.T) {
 	for _, layout := range []string{domain.CarQRCard, domain.CarQRSticker, domain.CarQRSheet} {
 		for _, lang := range []string{"uk", "en"} {
 			var b bytes.Buffer
-			p := domain.CarQRPrint{Layout: layout, Lang: lang, Link: "https://homes.example.org/c/4m5zyieyavdw"}
+			p := domain.CarQRPrint{Layout: layout, Lang: lang, Plate: "KA4805TB", Link: "https://homes.example.org/c/4m5zyieyavdw"}
 			if err := r.CarQR(context.Background(), &b, p); err != nil {
 				t.Fatalf("%s %s: %v", layout, lang, err)
 			}

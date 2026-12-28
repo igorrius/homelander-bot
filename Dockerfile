@@ -37,6 +37,7 @@ LABEL org.opencontainers.image.licenses="Apache-2.0" \
 COPY LICENSE NOTICE /
 COPY internal/report/fonts/OFL.txt /NotoSans-OFL.txt
 COPY web/src/lib/signFonts-OFL.txt /SignFonts-OFL.txt
+COPY internal/report/fonts/Rubik-OFL.txt /Rubik-OFL.txt
 COPY --from=go /out/homelander /homelander
 # The database directory must belong to the unprivileged user; a fresh volume
 # mounted here takes these permissions.

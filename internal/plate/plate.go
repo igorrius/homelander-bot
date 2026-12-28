@@ -61,3 +61,22 @@ func Valid(n string) bool {
 	c := utf8.RuneCountInString(n)
 	return c >= MinLen && c <= MaxLen
 }
+
+// Spaced splits a normalised plate where letters and digits meet, to read it at a glance: KA4805TB is "KA 4805 TB". A
+// plate that would fall into more than three parts stays whole.
+func Spaced(n string) string {
+	var parts []string
+	from, prev := 0, false
+	for i, r := range n {
+		digit := unicode.IsDigit(r)
+		if i > 0 && digit != prev {
+			parts = append(parts, n[from:i])
+			from = i
+		}
+		prev = digit
+	}
+	if len(parts) > 2 {
+		return n
+	}
+	return strings.Join(append(parts, n[from:]), " ")
+}

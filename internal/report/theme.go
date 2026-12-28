@@ -51,6 +51,21 @@ func family() (*canvas.FontFamily, error) {
 	return fontFamily, fontErr
 }
 
+// Rubik Bold by the Rubik Project Authors, under the SIL Open Font License 1.1 (fonts/Rubik-OFL.txt), for what is
+// printed and read from a distance.
+//
+//go:embed fonts/Rubik-Bold.ttf
+var rubikBold []byte
+
+// signFont loads Rubik once per process; nil when it can't be read.
+var signFont = sync.OnceValue(func() *canvas.FontFamily {
+	f := canvas.NewFontFamily("Rubik")
+	if err := f.LoadFont(rubikBold, 0, canvas.FontBold); err != nil {
+		return nil
+	}
+	return f
+})
+
 // colorRGBA is a colour (image/color's).
 type colorRGBA = color.RGBA
 

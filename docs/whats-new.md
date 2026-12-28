@@ -39,6 +39,17 @@ ready template and add it in the panel. You can also download only the code.
 
 More: [Doorbell](guide/doorbell.md).
 
+### The plate on the car's QR card {#v1-65-car-card}
+
+**What it is for.** With several cars it was easy to mix up the printed codes. Now the card, the sticker and the sheet of
+stickers show the car's plate in large letters, with a handset icon that tells what the code is for. Everything is black on
+white, so an ordinary printer is enough.
+
+**How to use it** (residents): open **My cars**, press **QR code** on a car and download the page again. The code is the
+same, and what you have already printed keeps working.
+
+More: [Calls by a QR code](guide/vehicles.md#qr).
+
 ## 1.64: a QR code on the car {#v1-64}
 
 *December 28, 2026*
