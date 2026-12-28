@@ -1,11 +1,17 @@
 package httpapi_test
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/modrt"
+	"github.com/igorrius/homelander-bot/internal/samples"
 )
 
 const testSign = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 170"><text data-fit="90">{{number}}</text>` +
@@ -90,4 +96,54 @@ func TestDoorbellHTTP(t *testing.T) {
 	}
 	want(204, "DELETE", fmt.Sprintf("%s/%v", signs, own["id"]), nil, tok)
 	want(204, "DELETE", point, nil, tok)
+}
+
+// Actions at a point: an admin offers them, a resident offers them at their own flat, and only what a module declares.
+func TestDoorbellActionsHTTP(t *testing.T) {
+	e, tok := adminEnv(t)
+	flat := e.apt(e.house, 1)
+	o := e.login(e.mkResident("+380500000001", flat))
+	other := e.login(e.mkResident("+380500000002", e.apt(e.house, 2)))
+	const admin, me = "/api/v1/admin/doorbell", "/api/v1/me/doorbell"
+	want := func(code int, method, path string, body any, who string) string {
+		t.Helper()
+		r := e.do(method, path, body, who, "")
+		if r.Code != code {
+			t.Fatalf("%s %s = %d %s, want %d", method, path, r.Code, r.Body, code)
+		}
+		return r.Body.String()
+	}
+	want(200, "PUT", "/api/v1/admin/modules/doorbell", map[string]any{"enabled": true}, tok)
+	var m domain.ModuleManifest
+	if err := json.Unmarshal(samples.GateManifest, &m); err != nil {
+		t.Fatal(err)
+	}
+	eng, err := modrt.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.api.Runtime = &domain.ModuleRuntime{R: e.r, Now: func() time.Time { return e.now }, Engine: eng, Data: e.api.Data, Modules: e.api.Modules,
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	e.api.Doors.Runtime = e.api.Runtime
+	e.rebuild()
+	if _, err := e.api.Runtime.Install(ctx, m, samples.GateSource, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if page := want(200, "GET", admin, nil, tok); !strings.Contains(page, `"offered":[{`) {
+		t.Fatalf("nothing offered: %s", page)
+	}
+	want(201, "POST", admin+"/points", map[string]any{"name": "Barrier"}, tok)
+	open := []map[string]any{{"module": "gate", "action": "open", "opens": true}}
+	want(204, "PUT", admin+"/points/1/use", map[string]any{"rings": false, "actions": open}, tok)
+	if page := want(200, "GET", admin, nil, tok); !strings.Contains(page, `"rings":false`) || !strings.Contains(page, `"opens":true`) {
+		t.Fatalf("page = %s", page)
+	}
+	want(422, "PUT", admin+"/points/1/use", map[string]any{"rings": false, "actions": []any{}}, tok)
+	want(422, "PUT", admin+"/points/1/use", map[string]any{"rings": true, "actions": []map[string]any{{"module": "gate", "action": "close"}}}, tok)
+	want(403, "PUT", admin+"/points/1/use", map[string]any{"rings": false, "actions": open}, o)
+
+	mine := fmt.Sprintf("%s/%d", me, flat)
+	want(204, "POST", mine+"/qr", map[string]any{}, o)
+	want(404, "PUT", mine+"/actions", map[string]any{"actions": open}, other)
+	want(404, "POST", "/api/v1/me/door-calls/99/open", map[string]any{"key": "gate.open"}, o)
 }

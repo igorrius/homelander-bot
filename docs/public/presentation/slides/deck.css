@@ -151,6 +151,11 @@ h2.statement { font-size: 96px; font-weight: 800; line-height: 1.1; }
 /* A phone with the printed card in front of it. */
 .phones.carqr { position: relative; width: 742px; justify-content: flex-end; }
 .phones.carqr .printed { position: absolute; left: 0; bottom: 70px; width: 560px; border-radius: 19px; rotate: -3deg; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45); }
+/* An entrance's sign with a flat's sticker in front of it. */
+.signs { position: relative; width: 860px; height: 760px; flex: none; }
+.signs img { position: absolute; height: auto; filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.45)); }
+.signs .wide { left: 0; top: 20px; width: 720px; rotate: -3deg; }
+.signs .tall { right: 0; bottom: 0; width: 300px; rotate: 4deg; }
 .phone {
   width: 351px;
   height: 760px;
@@ -342,6 +347,9 @@ h1.hero { font-size: 104px; font-weight: 800; line-height: 1.05; margin-top: 56p
   .phone { width: 46%; height: auto; border-radius: 18px; }
   .phones.one .phone { width: 62%; }
   .phones.carqr { width: 100%; }
+  .signs { width: 100%; height: auto; padding-bottom: 30%; }
+  .signs .wide { position: static; width: 92%; }
+  .signs .tall { width: 34%; }
   .phones.carqr .printed { width: 74%; bottom: 40px; border-radius: 8px; }
   .steps { gap: 16px; margin-top: 24px; }
   .num { width: 34px; height: 34px; border-radius: 17px; font-size: 17px; }

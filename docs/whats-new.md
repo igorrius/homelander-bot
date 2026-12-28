@@ -6,7 +6,7 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
-## 1.65: a doorbell by QR code {#v1-65}
+## 1.65: a doorbell and doors that open by QR code {#v1-65}
 
 *December 28, 2026*
 
@@ -35,9 +35,31 @@ ready template and add it in the panel. You can also download only the code.
 - The visitor never learns who lives in the flat. Admins see only how many rings there were, not who visited whom.
 - While a tenant gets the rings, the owner doesn't. Everyone can turn them on or off for themselves, or mute them for 8 hours.
 - The bot sends a message, not a phone call: on a silenced phone a ring is easy to miss.
-- It doesn't open doors yet.
 
 More: [Doorbell](guide/doorbell.md).
+
+### Open a door or a barrier by the same code {#v1-65-open}
+
+![What the code of a barrier does](/screenshots/en/admin-doorbell-use-light.webp){.shot .light-only}
+![What the code of a barrier does](/screenshots/en/admin-doorbell-use-dark.webp){.shot .dark-only}
+
+**What it is for.** A code at a door, a gate or a barrier can offer a module's action, such as "Open the barrier". A resident scans it
+and opens. A guest someone expects does the same, only until their pass ends. And when a visitor rings, residents open right
+from the ring.
+
+**How to turn it on** (admins): you need a module for your lock or barrier; your AI agent can build one by
+[this recipe](guide/module-playbook.md#gate). Then in **Doorbell → Places** press **What the code does** and tick its action.
+
+**How to let a guest in** (residents): in **Guests** issue a pass and type the guest's phone. No link is needed: they scan the code
+on the spot and share their number.
+
+**Good to know:**
+
+- The code gives no rights by itself. What opens is a resident's role or a guest's pass, so a photo of the code opens nothing.
+- With a lock and a module of your own, choose what the code on your flat's door opens, right where you make the sticker.
+- Homelander has no ready module for a particular lock: it depends on your controller.
+
+More: [Open a door or a barrier by the code](guide/doorbell.md#actions).
 
 ### The plate on the car's QR card {#v1-65-car-card}
 

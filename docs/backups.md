@@ -4,8 +4,9 @@ Everything Homelander stores is in one SQLite file (`DATABASE_PATH`): people, ho
 labels, the site, pages with their files, the data space and module data. A backup
 is one copy of that file, so a restore brings everything back at once.
 
-The one exception is the scans of the [Property](guide/property.md) module: they are files next to
-the database, and each is backed up once on its own. See [Ownership documents](#ownership-documents).
+The one exception is private files: ownership scans, project receipts, files of requests, signatures and poll answers, modules' own
+files. They lie next to the database or in S3, and each is backed up once on its own. See
+[Ownership documents](#ownership-documents).
 
 Design: [database backups](https://github.com/igorrius/homelander-bot/blob/main/docs/superpowers/specs/2026-11-28-database-backups-design.md).
 

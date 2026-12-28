@@ -20,6 +20,7 @@ your languages and with your settings, and you change whatever does not fit.
 | [From registration to the group](resident-group.md) | invites, join requests, member tags in one module | The whole path of a new resident into the group |
 | [Call the owner from a plate camera](#plate-camera) | a webhook, `vehicles.call` | A car standing in the way of the gate |
 | [Staff-only controls](#staff-controls) | module permissions, an action, a button | A reset only the boiler room's staff may press |
+| [Open a barrier by a QR code](#gate) | an action, a permission, `http.fetch`, `point` | Residents and expected guests open a barrier, a gate or a door |
 | [A board's own pages](#board-pages) | pages, forms, people by permission | A journal and a new-question form only the board sees |
 | [A vote from a chat message](#message-vote) | a message action, a command, buttons | An invoice in the work chat becomes a vote in one reply |
 | [Weather forecast](build-a-module.md#steps) | a schedule, `http.fetch`, warnings | Morning forecast, frost and wind warnings |
@@ -507,6 +508,73 @@ role: everyone who lives here holds it automatically. It takes only ordinary per
 **Watch out.** A module without the check lets anyone who sees the status message read the details: the core only
 guards actions, not what a module does on a button. Taking the permission from the role, or an update that drops
 it, takes it away at once; the module never learns who the people are, only what the presser holds.
+
+## Open a barrier by a QR code {#gate}
+
+::: info Needs 1.65
+The event of an action called at a QR code has `point` from this version on.
+:::
+
+**Problem.** The yard has a barrier with a controller that opens it over HTTPS. Residents should open it from their phones, and a
+courier or a guest someone expects should open it themselves, by the code on the barrier, only today.
+
+**Ask your agent:**
+
+```text
+Build a Homelander module for our barrier.
+- One permission for roles: "open", an ordinary one,
+  so that residents and guests with a pass can have it.
+- A resident action "Open the barrier" that needs it,
+  at most once in 5 seconds.
+- The controller opens on POST https://<address>/open
+  with a token from the module's secret settings.
+- Guests may open only after scanning the QR code at
+  the barrier, not from anywhere. Residents may both.
+- If the controller doesn't answer, say so.
+Read module_guide first and show me the plan.
+```
+
+**The plan should say:**
+
+- one permission, `open`, **not** risky: a risky one can't go to the **Residents** role or a guest pass;
+- the action `open` with `"permission": "open"` and a pause between presses;
+- manifest rights: `actions` and `http` with the controller's address only; a secret setting for its token;
+- that the module answers `ok: false` when the controller fails, so that nobody is told a closed barrier is open;
+- what it does with `guest` and `point`: at a code, `point` names the place, elsewhere there is none.
+
+**The core of the module:**
+
+```js
+export function on_event(e) {
+  if (e.type !== "action:open") return;
+  // The core has already checked the permission. A guest opens only on the spot: by the code at the barrier.
+  const { point } = homelander.settings.get();
+  if (e.data.guest && point && (!e.data.point || e.data.point.id !== point)) {
+    return { ok: false, text: "Scan the QR code at the barrier." };
+  }
+  const r = homelander.http.fetch({ url: "https://controller.example.org/open", method: "POST", body: { request: e.data.request }, timeout: 8 });
+  return r.status === 200 ? "The barrier is opening." : { ok: false, text: "The barrier does not answer." };
+}
+```
+
+`http.fetch` waits for the controller's answer, so the person learns whether it worked. If a retry must never open twice, send
+the request's number, as here, and let the controller ignore a repeated one.
+
+**Set it up.**
+
+1. Apply the proposal and turn shadow mode off once the test opens the barrier.
+2. Tick **Open the barrier** in the **Residents** role (**Residents → Roles**).
+3. For guests, make a type in **Residents → Guest passes → Types** that gives the same permission, and let residents issue it.
+4. In **Community affairs → Doorbell** add a place "Yard barrier", press **What the code does**, turn **Ring apartments** off and tick
+   the action. Print its sign.
+5. Try it: scan the code as a resident, then type a friend's phone in a pass and let them scan it.
+
+The same module fits a door: leave **Ring apartments** on, and residents get **Open** right on a ring. With several doors, one
+action serves them all: the module chooses the lock by `point.entrance`, `point.house` or `point.id`.
+
+**Watch out.** A scan is not proof that the person is at the barrier: a photo of the code works too. What opens is the permission or
+the pass. Keep an emergency way to open that doesn't depend on the internet. See
+[Open a door or a barrier by the code](doorbell.md#actions).
 
 ## A board's own pages {#board-pages}
 

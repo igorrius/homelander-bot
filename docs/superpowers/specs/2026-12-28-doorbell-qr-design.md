@@ -6,8 +6,8 @@ number. Approved on 2026-12-28, in one pull request, custom sign designs include
 
 **Decisions.**
 - A built-in module, `doorbell`, off by default. What a code belongs to is a general record, a *QR point*: an entrance, a
-  house, the whole community or one flat. Module actions and passes by phone can hang on points later; the doorbell is
-  only the first thing a point does.
+  house, the whole community or one flat. Module actions and passes by phone hang on points too
+  (see below).
 - Entrances, houses and flats come from the housing stock; a point keeps no copy of them.
 - One public address for every code, `/c/<code>`; the bot tells cars from doors by the start prefix (`car_`, `door_`).
 - A visitor shares their phone first, once; a resident does not. Then: the flat's number (a flat's sticker knows it) and who
@@ -30,5 +30,15 @@ serves shipped and own designs. (B) layouts in Go, as for cars: a vector PDF, bu
 mechanism. (C) SVG drawn on the server: the library at hand lacks gradients and masks. Points: (A) a general record:
 chosen. (B) a `qr_code` column on entrances and premises: nowhere to hang the gate or later actions.
 
-**Not here.** Opening doors, passes by phone, a panel with a screen. MCP stays for Administrators, so a designer who is
-not one uploads the SVG in the panel.
+**What a code opens** (same day, before the release: the owner asked for module actions at a code).
+- A point says whether it rings and lists module actions (`rings`, `actions`). It binds them; it gives no rights. A
+  resident acts by their role's permission, a guest by a pass, checked on every press.
+- A guest whose phone the pass names needs no link: scan, share the phone, and the pass is accepted.
+- An action marked "lets a visitor in" is a button on a ring. It runs with the rights of the resident who presses, and only
+  a module's `ok` closes the ring.
+- A flat's own code offers its actions only to its residents and to guests with a pass from one of them.
+- The action's event carries `point`, so one module serves many doors. No lock is built in: a module knows its controller.
+- Rejected: rights attached to the code itself (a photo would open), and a second list of expected phones beside passes.
+
+**Not here.** A panel with a screen, a ready module for a particular controller. MCP stays for Administrators, so a designer
+who is not one uploads the SVG in the panel.

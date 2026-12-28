@@ -253,6 +253,7 @@ func (s *DoorService) actionWords(ctx context.Context, loc string, p QRPoint, v 
 		return err
 	}
 	v["call"], v["step3"] = s.t(loc, "sign.call.action", nil), s.t(loc, "sign.step3Action", nil)
+	v["opens"] = "1" // not a word: a template's data-if="opens" draws a key rather than a bell
 	views := atPoint(p, offered, true)
 	if len(views) == 0 {
 		views = atPoint(p, offered, false)

@@ -367,6 +367,9 @@ what the pass opens (`/services`). A guest has no role, no cabinet on the site a
 lasts; in the cabinet also a later start (up to 30 days ahead), a note for themselves and the guest's phone. With a phone, only that
 number can accept the pass. Without one, it works for the first person who opens the link. The link is shown once.
 
+**Without a link, by the phone.** When the pass names a phone and what it opens hangs at [a QR code](doorbell.md#actions), the
+guest only scans the code on the spot and shares their number: the pass is accepted right there. The form names these places.
+
 - **Whoever issued it** hears in the bot who accepted the pass, sees it in their list, can move its end within the type's limit
   and revoke it. Administrators see every pass and can revoke any.
 - **It ends** when its time is up, when it is revoked, when its type is turned off or deleted, or when the issuer may no longer issue such

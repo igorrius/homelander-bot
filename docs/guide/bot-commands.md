@@ -71,7 +71,8 @@ the owner's answer.
 
 [Doorbell](doorbell.md) adds: to the people of a flat, a ring with **🏃 I'm coming**, **📞 Send my number**, **🙅 I can't** and
 **🚫 Spam**, updated once someone answers or 3 minutes pass; to whoever scanned the QR code, the steps (phone, flat, who they
-are) with **Cancel**, and then the answer.
+are) with **Cancel**, and then the answer. Where a [module's action](doorbell.md#actions) hangs at the code, a ring also has a button
+to open, and a resident or an expected guest who scans the code gets the buttons of what they may do.
 
 ### Sharing the phone
 

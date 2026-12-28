@@ -24,7 +24,7 @@ A design is one SVG file with placeholders. Homelander puts the place's words an
 | `{{word}}` | the kind of place, or its whole name when it has no number | Entrance, Section, Apartment |
 | `{{number}}` | its number; empty for a place without one | 4, 128, 12А |
 | `{{house}}` | the house's name; empty at a gate of several houses | Main Street 7 |
-| `{{call}}` | the call to action | Ring an apartment |
+| `{{call}}` | the call to action: to ring, or, at a code that only opens, the name of its action | Ring an apartment |
 | `{{step1}}` `{{step2}}` `{{step3}}` | what to do, in order (the third only makes sense at an entrance) | Scan the code |
 
 They come in the language the person prints in, so use them rather than your own words; words you type stay as they are in every language. A design of kind `flat` must show `{{number}}`.
@@ -37,7 +37,7 @@ Attributes on `<text>`:
 
 Fonts that are built in and print the same everywhere, Latin and Cyrillic: `Oswald` (700), `Rubik` (700), `Unbounded` (800), `Playfair Display` (800). Set `font-family` and that `font-weight`. Any other font depends on the device: turn such letters into paths.
 
-On any element, `data-if="number"` keeps it only when the place has a number, `data-if="!number"` only when it has none.
+On any element, `data-if="number"` keeps it only when the place has a number, `data-if="!number"` only when it has none. `data-if="opens"` keeps it only at a code that opens (a barrier) and rings no apartment, `data-if="!opens"` at every other: the shipped designs draw a key or a bell this way where there is no number.
 
 ## Digits of your own
 

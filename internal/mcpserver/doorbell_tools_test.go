@@ -28,6 +28,12 @@ func TestMCPDoorbell(t *testing.T) {
 	if p["title"] != "Yard gate" || !strings.HasPrefix(p["qr_svg"].(string), "<svg") || !strings.Contains(p["link"].(string), domain.VehicleQRPath) {
 		t.Fatalf("point = %v", p)
 	}
+	if p["rings"] != true {
+		t.Fatalf("renaming changed what the code does: %v", p)
+	}
+	if r := call(t, s, "doorbell_point_save", map[string]any{"id": id, "rings": false}); !r.IsError {
+		t.Fatal("a code that neither rings nor offers an action was saved")
+	}
 	ok(t, s, "doorbell_point_remove", map[string]any{"id": id})
 	if n := len(ok(t, s, "doorbell_point_list", map[string]any{})["points"].([]any)); n != 1 {
 		t.Fatal("doorbell_point_remove took the code away before an admin applied it")

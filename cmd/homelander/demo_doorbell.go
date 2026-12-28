@@ -42,6 +42,18 @@ func (s *seeder) gateModule(cookie string, proposal int64) {
 	}
 	s.call("POST", "/api/v1/admin/doorbell/points", cookie, map[string]any{"name": demoBarrier[s.t.lang]}, &barrier)
 	s.call("PUT", fmt.Sprintf("/api/v1/admin/doorbell/points/%d/use", barrier.ID), cookie, map[string]any{"rings": false, "actions": open}, nil)
+	var page struct {
+		Points []struct {
+			ID   int64  `json:"id"`
+			Name string `json:"name"`
+		} `json:"points"`
+	}
+	s.call("GET", "/api/v1/admin/doorbell", cookie, nil, &page)
+	for _, p := range page.Points {
+		if p.Name == demoGate[s.t.lang] {
+			s.call("PUT", fmt.Sprintf("/api/v1/admin/doorbell/points/%d/use", p.ID), cookie, map[string]any{"rings": true, "actions": open}, nil)
+		}
+	}
 	if s.err != nil {
 		s.err = fmt.Errorf("barrier module: %w", s.err)
 	}

@@ -30,7 +30,7 @@ It answers three questions every house chat runs into sooner or later:
 | **Staff** | Board members, a dispatcher, a caretaker, a news editor: people with [roles](guide/people.md#roles) that give them only the parts of the panel and the bot they need, such as requests, projects or the feed. |
 | **Residents** | Apply once, then use the bot and the [resident cabinet](guide/cabinet.md) at `/my`. |
 | **Visitors of the site** | See the public home page and public pages. |
-| **Guests with a pass** | Someone from outside with a [guest pass](guide/people.md#guest-passes): for a while they use the functions it opens, in the bot only. |
+| **Guests with a pass** | Someone from outside with a [guest pass](guide/people.md#guest-passes): for a while they use the functions it opens, in the bot only. A visitor without one can ring a flat or call a car's owner by a [QR code](guide/doorbell.md). |
 | **AI agents** | Optional. An admin can connect Claude or ChatGPT through [MCP](mcp.md) to design the site, fill in data, set up the housing stock, run labels, chats, languages and settings, and [build modules](guide/build-a-module.md). Safe changes apply at once; risky ones (deleting, widening visibility) become proposals an admin applies, and news, pages and modules are drafts an admin publishes or installs. |
 
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
@@ -49,7 +49,7 @@ It answers three questions every house chat runs into sooner or later:
 - **Labels, not chat IDs.** Everything the system sends goes to a [label](guide/chats.md): the chats,
   forum topics and people carrying it get the message, people privately.
 - **Modules.** Features beyond the core (the feed, pages, penalties, polls, projects, property, vehicles,
-  requests, documents for signature) are built-in
+  the doorbell, requests, documents for signature, general meetings) are built-in
   modules that an admin turns on in **Modules and integrations → Modules**. An AI agent can also
   [build a module](guide/build-a-module.md): JavaScript that runs in a sandbox with only the
   permissions an admin approved. What a module does is in the audit log as `module:<code>`.
