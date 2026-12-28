@@ -380,18 +380,15 @@ has a Ukrainian copy, `hreflang` links between the two. `DOCS_URL` sets the publ
 (default `https://igorrius.github.io/homelander-bot/`), together with `DOCS_BASE` for another host.
 The Google Search Console verification tag is in the config's `head`.
 
-The project's landing page and its slides are static pages outside VitePress:
+The project's landing page (`/presentation/`) is a static page outside VitePress:
+`docs/public/presentation/index.html` (English) and `docs/public/uk/presentation/index.html`
+(Ukrainian), with the shared `landing.css` and `landing.js` in `docs/public/presentation/`. It is the
+page to send people who might run Homelander, and to show on a screen at a meeting. Screenshots follow
+the light or dark theme the visitor picks.
 
-- **Landing** (`/presentation/`): `docs/public/presentation/index.html` (English) and
-  `docs/public/uk/presentation/index.html` (Ukrainian), with the shared `landing.css` and
-  `landing.js` in `docs/public/presentation/`. It is the page to send people who might run
-  Homelander. Screenshots follow the light or dark theme the visitor picks.
-- **Slides** (`/presentation/slides/`): the deck for showing on a screen at a meeting,
-  `docs/public/presentation/slides/index.html` and `docs/public/uk/presentation/slides/index.html`,
-  with the shared `deck.css`, `deck.js` and the Railway QR code in `docs/public/presentation/slides/`.
-
-Their screenshots are the docs' own, so `make screenshots` updates them too. A change to one language
-goes into the other as well, and a new feature usually goes into both the landing and the slides.
+Its screenshots are the docs' own, so `make screenshots` updates them too. A change to one language
+goes into the other as well, and a new feature usually goes into the landing. The old slide deck's
+address (`/presentation/slides/`) only redirects to the landing.
 VitePress's dev server does not open a folder's `index.html` by itself: in `make docs-dev`, open
 `/homelander-bot/presentation/index.html`.
 
