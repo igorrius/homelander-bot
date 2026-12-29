@@ -4,6 +4,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { BootScreen } from './components/BootScreen'
+import { NewRelease } from './components/NewRelease'
 import { ServiceOutage } from './components/ServiceOutage'
 import { SessionWatcher } from './components/SessionWatcher'
 import { SiteLocale } from './components/SiteLocale'
@@ -129,6 +130,7 @@ export default function App() {
       <SiteTitle />
       <SessionWatcher />
       <ServiceOutage />
+      <NewRelease />
       <AppErrorBoundary>
       <Suspense fallback={<BootScreen />}>
       <Routes>
