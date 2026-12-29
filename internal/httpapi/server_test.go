@@ -13,6 +13,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/igorrius/homelander-bot/internal/buildinfo"
 	"github.com/igorrius/homelander-bot/internal/config"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 )
@@ -226,5 +227,17 @@ func TestMountedHandlerServed(t *testing.T) {
 	}
 	if rec := get(t, s.Handler(), "/telegram/webhook/other"); rec.Code != http.StatusNotFound {
 		t.Errorf("other path under the prefix code %d, want 404", rec.Code)
+	}
+}
+
+// An open page learns from any API answer that a new release runs (web/src/lib/release.ts).
+func TestAPINamesTheBuild(t *testing.T) {
+	version, commit := buildinfo.Version, buildinfo.Commit
+	t.Cleanup(func() { buildinfo.Version, buildinfo.Commit = version, commit })
+	buildinfo.Version, buildinfo.Commit = "v9.9.9", "abc"
+	s, _ := newTestServer(t, testStatic())
+	s.API().HandleFunc("GET /api/v1/thing", func(w http.ResponseWriter, _ *http.Request) { WriteJSON(w, 200, nil) })
+	if got := get(t, s.Handler(), "/api/v1/thing").Header().Get("X-Homelander-Build"); got != "v9.9.9 abc" {
+		t.Errorf("build header %q", got)
 	}
 }
