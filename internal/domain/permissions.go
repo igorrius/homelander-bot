@@ -30,6 +30,7 @@ const (
 	PermVehiclesManage  Permission = "vehicles.manage"
 	PermReportsView     Permission = "reports.view"
 	PermSignsManage     Permission = "signs.manage" // designs of the printed signs
+	PermDocumentsManage Permission = "documents.manage"
 
 	PermRequestsFileFor  Permission = "requests.file_for"
 	PermRequestsDispatch Permission = "requests.dispatch"
@@ -97,6 +98,7 @@ var PermissionCatalog = []PermissionDef{
 	{Key: PermVehiclesManage, Group: "work"},
 	{Key: PermReportsView, Group: "work"},
 	{Key: PermSignsManage, Group: "work"},
+	{Key: PermDocumentsManage, Group: "work"},
 	{Key: PermRequestsFileFor, Group: "work"},
 	{Key: PermRequestsDispatch, Group: "work", Implies: []Permission{PermRequestsWork, PermRequestsFileFor}},
 	{Key: PermRequestsWork, Group: "work"},

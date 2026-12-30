@@ -43,6 +43,8 @@ type API struct {
 	Projects *domain.ProjectService
 	// Vehicles are residents' cars; nil serves none of it.
 	Vehicles *domain.VehicleService
+	// Documents are the community's documents; nil serves none of it.
+	Documents *domain.DocumentLibrary
 	// Doors are the doorbell module; nil serves none of it.
 	Doors *domain.DoorService
 	// Requests is the requests module (epic #445); nil: its routes are left out.
@@ -138,6 +140,7 @@ func RegisterPublic(s *Server, api API) {
 	m.HandleFunc("GET /api/v1/public/data", h.publicData)
 	m.HandleFunc("GET /api/v1/public/data/{key}", h.publicDataOne)
 	registerSimplePagesPublic(h)
+	registerDocumentsPublic(h)
 	registerPrivacyPublic(h)
 	registerSiteIcon(h)
 	s.spaHead = h.spaSite

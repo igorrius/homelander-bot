@@ -1406,7 +1406,10 @@
       "guest_pass_type_new": "add the guest pass type «{{.type}}»",
       "guest_pass_type_save": "change the guest pass type «{{.type}}»",
       "guest_pass_type_delete": "delete the guest pass type «{{.type}}»",
-      "qr_point_remove": "take the QR code away from «{{.place}}»"
+      "qr_point_remove": "take the QR code away from «{{.place}}»",
+      "document_publish": "show the document «{{.title}}» to everyone",
+      "document_replace": "replace the file of the public document «{{.title}}»",
+      "document_delete": "delete the document «{{.title}}»"
     },
     "visibility": {
       "public": "everyone, including guests",

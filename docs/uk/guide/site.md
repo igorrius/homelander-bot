@@ -180,7 +180,7 @@ homelander-bot»; zip, який ви завантажуєте самі, не п�
 ### Дані модулів {#module-data}
 
 Модулі ведуть власні елементи: `feed.posts`, `pages.list`, `penalties.stats`,
-[`projects.list`](projects.md#projects-list). На них є позначка,
+[`projects.list`](projects.md#projects-list), [`documents.list` і `documents.residents`](documents.md#where). На них є позначка,
 що ними керує модуль: змінити можна лише те, хто їх бачить, а префікси їхніх ключів зарезервовано.
 Поки модуль вимкнено, його елементи зберігаються, але не віддаються сайту.
 

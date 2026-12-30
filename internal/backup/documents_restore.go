@@ -162,5 +162,5 @@ func decryptFile(path string, ids []age.Identity) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decrypt: %w", err)
 	}
-	return io.ReadAll(io.LimitReader(r, domain.MaxDocumentSize+1))
+	return io.ReadAll(io.LimitReader(r, domain.MaxStoredFile+1))
 }

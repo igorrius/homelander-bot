@@ -145,7 +145,7 @@ To restore from Telegram, download the file from the chat and use it with `homel
 
 Private files live in one file store: the [Property](guide/property.md) module's scans of extracts,
 contracts and powers of attorney, the [Projects](guide/projects.md#files) module's receipts and stage
-closing photos, the files of questionnaire answers, requests and signatures, and modules' own files.
+closing photos, the files of questionnaire answers, requests and signatures, the community's [documents](guide/documents.md), and modules' own files.
 They are not in the database, so the database backup stays small.
 
 - **Where:** in [S3 storage](#s3-storage) when it is set up and on, as

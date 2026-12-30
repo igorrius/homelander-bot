@@ -1426,7 +1426,10 @@
       "guest_pass_type_new": "додати тип гостьового пропуску «{{.type}}»",
       "guest_pass_type_save": "змінити тип гостьового пропуску «{{.type}}»",
       "guest_pass_type_delete": "видалити тип гостьового пропуску «{{.type}}»",
-      "qr_point_remove": "прибрати QR-код з «{{.place}}»"
+      "qr_point_remove": "прибрати QR-код з «{{.place}}»",
+      "document_publish": "показати документ «{{.title}}» усім",
+      "document_replace": "замінити файл документа «{{.title}}», який бачать усі",
+      "document_delete": "видалити документ «{{.title}}»"
     },
     "visibility": {
       "public": "усі, зокрема гості",

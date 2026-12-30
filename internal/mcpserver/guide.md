@@ -244,6 +244,22 @@ banner.textContent = pinned.map((row) => '⚠️ ' + row.text.split('\n')[0]).jo
 Pages only read. Anything a resident does (reading the whole post included) happens in the cabinet,
 so link there rather than rebuilding it.
 
+`documents.list` (public) and `documents.residents` (residents) are the community's papers when the Documents module is on: the
+charter, budgets, reports. Never copy such a file into the site; draw the list from the tables, `documents.list` from the public data and
+`documents.residents` from the `homelander:data` message. The two never share a row. Columns, already in the order to show:
+
+| Column | Type | What it is |
+|---|---|---|
+| `section` | text | the section's name, empty for a document without one |
+| `title`, `description` | text | as the admins wrote them |
+| `date` | date | the paper's own date, may be empty |
+| `type` | text | `pdf`, `image`, `word`, `excel` or `link` (a paper on another site) |
+| `size` | number | bytes, empty for a link |
+| `url` | url | the permanent link: use it as it is, with `target="_blank"` |
+
+A residents' document asks a guest to sign in by itself, so its link is safe anywhere. Homelander has a ready page at `/documents`; a page of
+yours named `documents.html` can't be added, but link to it or make one with another name.
+
 ## 4. Height: tell the header how tall the page is
 
 (Only in the default layout. In the full layout the frame is the whole window and your page scrolls

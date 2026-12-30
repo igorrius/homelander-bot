@@ -130,6 +130,7 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
   (`role_save`), deleting a role someone holds (`role_delete`) and giving a role to a person (`role_assign`), see [Roles](#roles-scope);
 - letting a type of guest pass give more, or deleting one with live passes (`guest_pass_type_save`, `guest_pass_type_delete`), see
   [Roles](#roles-scope);
+- opening a [document](guide/documents.md) to everyone, a new file of a public one (`document_save`), and deleting one (`document_delete`);
 - merging a person's duplicate account into the one to keep, by two phones (`person_merge`, needs `personal`; see
   [Merging duplicate accounts](guide/people.md#merge));
 - showing a data item to more people: `admins` → `residents` → `public` (through
@@ -323,6 +324,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `meeting_sends_get`, `meeting_sends_save`, `meeting_send_now` | which of a voting's reports go to which chats and when; changing the rules and sending now are always [proposals](#proposals) and need `pages` |
 | `meeting_owners_total` | say how many co-owners there are, for questions counted one owner, one vote; needs `pages` |
 | `meeting_find_voters`, `meeting_ballots` | who a sheet belongs to, and the votes entered; needs `personal` |
+| `document_list`, `document_upload`, `document_upload_link`, `document_save`, `document_sections_save`, `document_delete` | the community's [documents](guide/documents.md): read the list, send a file or get a one-time link to upload a big one, add and change documents, set the sections; opening one to everyone, a new file of a public one and deleting are [proposals](#proposals); changing needs `data` |
 | `meeting_scan_upload`, `meeting_ballot_add`, `meeting_ballot_scans`, `meeting_ballot_annul` | enter a paper sheet with its scan, or annul a vote entered by mistake; needs `personal` |
 | `label_list`, `label_save`, `label_delete` | read [labels](guide/chats.md#labels) with the chats and topics they hang on, create and rename them; deleting one is a [proposal](#proposals). Labels with `status_id` are [kept by the system per residency status](guide/chats.md#labels-by-residency-status): they cannot be renamed or deleted |
 | `notifications_save` | choose who gets one kind of the system's notices (new applications, withdrawn consents, module problems): nobody, every admin, or some labels |
