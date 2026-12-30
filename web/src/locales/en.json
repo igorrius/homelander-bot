@@ -767,8 +767,8 @@
         "appeals": "Penalty appeals",
         "contributions": "Project contributions to confirm",
         "proposals": "AI agent proposals",
-        "siteDrafts": "Site drafts from AI agents",
-        "pageDrafts": "Page drafts from AI agents",
+        "siteDrafts": "Site drafts to publish",
+        "pageDrafts": "Page drafts to publish",
         "paused": "Modules paused after errors"
       },
       "community": {

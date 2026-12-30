@@ -77,12 +77,24 @@ describe('SiteSection', () => {
     const drafts = await screen.findByTestId('site-drafts')
     expect(within(drafts).getByText('New look')).toBeInTheDocument()
     expect(within(drafts).getByRole('link', { name: uk.admin.site.previewPublish })).toHaveAttribute('href', '/admin/pages/8')
+    expect(screen.getByTestId('site-drafts-count')).toHaveTextContent('1')
+  })
+
+  it('asks for the menu counters again after a draft is deleted', async () => {
+    const { calls } = mockApi({ ...routes, 'DELETE /admin/pages/8': { status: 204 } })
+    const { user } = renderApp('/admin/site')
+    const drafts = await screen.findByTestId('site-drafts')
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/summary')).toHaveLength(1))
+    await user.click(within(drafts).getByRole('button', { name: uk.admin.pages.delete }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/summary')).toHaveLength(2))
   })
 
   it('says when there are no drafts', async () => {
     mockApi({ ...routes, 'GET /admin/pages': { body: [live] } })
     renderApp('/admin/site')
     expect(await screen.findByText(uk.admin.site.draftsEmpty)).toBeInTheDocument()
+    expect(screen.queryByTestId('site-drafts-count')).toBeNull()
   })
 
   it('restores an archived version after confirmation', async () => {
