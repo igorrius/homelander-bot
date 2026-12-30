@@ -49,7 +49,7 @@ export function isStandalone(): boolean {
 }
 
 /** iPhone, iPod or iPad (which says "Macintosh" but has a touch screen). */
-function isIOS(): boolean {
+export function isIOS(): boolean {
   const ua = navigator.userAgent
   return /iPhone|iPad|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1)
 }

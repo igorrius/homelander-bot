@@ -5,6 +5,7 @@ import { useMe } from '../api/public'
 import { useMyData, type PublicItem } from '../api/publicData'
 import { setLocale, type Locale } from '../i18n'
 import { useLanguageName, useLanguages } from '../lib/languages'
+import { oneWindow } from '../lib/oneWindow'
 import { isOurPageUrl } from '../lib/pageUrl'
 import type { PageLoading } from '../api/types'
 import { frameHomes, type FrameHome } from '../lib/frameHomes'
@@ -35,6 +36,8 @@ type Status = 'loading' | 'ready' | 'failed'
  * in) go through homelander:navigate, so they open without loading the app again; frame_nav.js looks for it.
  */
 const APP_LINKS = 'homelander:app'
+/** In the frame's name where the app has one window: links to our own files open in it (see lib/oneWindow). */
+const ONE_WINDOW = 'homelander:one-window'
 
 /** Our own pages a link on the site may open, with whatever follows them. */
 const APP_PATH = /^\/(my|admin|login|register|p|projects)(?=[/?#]|$)/
@@ -360,6 +363,7 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
   // until the next is swapped in; a thin bar shows up on top only when that takes a while.
   const prev = loaded.prev && swapped !== url ? loaded.prev : null
   const loading = current === 'loading' && !prev
+  const frameName = [appLinks && APP_LINKS, oneWindow() && ONE_WINDOW].filter(Boolean).join(' ') || undefined
   const frameStyle = { width: '100%', border: 0, display: 'block', colorScheme: scheme }
   return (
     <Box pos="relative" h={fill ? '100%' : undefined}>
@@ -384,7 +388,7 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
         ref={ref}
         src={url}
         title={title}
-        name={appLinks ? APP_LINKS : undefined}
+        name={frameName}
         sandbox={PAGE_SANDBOX}
         onLoad={onLoad}
         style={{ ...frameStyle, height: fill ? '100%' : height, visibility: loading || prev ? 'hidden' : 'visible',

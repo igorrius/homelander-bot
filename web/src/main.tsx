@@ -8,6 +8,7 @@ import { BrowserRouter } from 'react-router'
 import App from './App'
 import { prepareI18n } from './i18n'
 import { installBackClosesDialogs } from './lib/closeOnBack'
+import { installOneWindow } from './lib/oneWindow'
 import { installOutageGuards } from './lib/outage'
 import { registerServiceWorker } from './lib/pwa'
 import { installStaleReleaseHandler } from './lib/staleBuild'
@@ -23,6 +24,9 @@ installVisualViewportBridge()
 
 // The phone's back button closes an open dialog first (see closeOnBack).
 installBackClosesDialogs()
+
+// Back from a document returns to the page it was opened from (see oneWindow).
+installOneWindow()
 
 // An update of the service never loses what was typed (see outage).
 installOutageGuards()

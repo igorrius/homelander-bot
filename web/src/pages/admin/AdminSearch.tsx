@@ -4,6 +4,7 @@ import { IconAdjustments, IconBuildingWarehouse, IconDeviceMobile, IconFileImpor
 import { useTranslation } from 'react-i18next'
 import type { Me } from '../../api/types'
 import { useTabs } from '../../lib/appHistory'
+import { openWindow } from '../../lib/oneWindow'
 import { canOpen } from '../../lib/permissions'
 import type { MyPage } from '../../api/modulePages'
 import { systemGroups, withModulePages, workGroups, type AdminNavItem } from './adminNav'
@@ -34,7 +35,7 @@ export function AdminSearch({ me, moduleOn, pages }: { me: Me; moduleOn(code: st
     return {
       id, label, description, group, keywords,
       leftSection: <IconC size={18} stroke={1.6} />,
-      onClick: () => to.startsWith('/api/') ? window.open(to, '_blank', 'noopener') : tabs.go(to),
+      onClick: () => to.startsWith('/api/') ? openWindow(to) : tabs.go(to),
     }
   }
   const actions: SpotlightActionData[] = []
