@@ -296,8 +296,8 @@ function NeedsAttention() {
     { to: '/admin/modules/penalties', icon: IconGavel, label: t('admin.overview.attention.appeals'), n: s?.openAppeals },
     { to: '/admin/modules/projects', icon: IconHammer, label: t('admin.overview.attention.contributions'), n: s?.pendingContributions },
     { to: '/admin/proposals', icon: IconRobot, label: t('admin.overview.attention.proposals'), n: s?.pendingProposals },
-    { to: '/admin/site', icon: IconWorld, label: t('admin.overview.attention.siteDrafts'), n: s?.siteDrafts },
-    { to: '/admin/modules/pages', icon: IconFileText, label: t('admin.overview.attention.pageDrafts'), n: s?.pageDrafts },
+    { to: '/admin/site', icon: IconWorld, label: t('admin.overview.attention.siteDrafts'), n: s?.agentSiteDrafts },
+    { to: '/admin/modules/pages', icon: IconFileText, label: t('admin.overview.attention.pageDrafts'), n: s?.agentPageDrafts },
     { to: '/admin/modules', icon: IconPlugConnectedX, label: t('admin.overview.attention.paused'), n: s?.pausedModules },
   ].filter((r) => (r.n ?? 0) > 0 && canOpen(me, r.to))
   return (

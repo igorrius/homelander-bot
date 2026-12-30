@@ -77,7 +77,13 @@ describe('SiteSection', () => {
     const drafts = await screen.findByTestId('site-drafts')
     expect(within(drafts).getByText('New look')).toBeInTheDocument()
     expect(within(drafts).getByRole('link', { name: uk.admin.site.previewPublish })).toHaveAttribute('href', '/admin/pages/8')
-    expect(screen.getByTestId('site-drafts-count')).toHaveTextContent('1')
+    expect(screen.queryByTestId('site-drafts-count')).toBeNull()
+  })
+
+  it('carries the number of drafts an agent left on the Pages tab', async () => {
+    mockApi({ ...routes, 'GET /admin/summary': { body: { pendingApplications: 0, agentSiteDrafts: 1 } } })
+    renderApp('/admin/site')
+    expect(await screen.findByTestId('site-drafts-count')).toHaveTextContent('1')
   })
 
   it('asks for the menu counters again after a draft is deleted', async () => {
