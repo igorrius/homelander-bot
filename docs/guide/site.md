@@ -174,7 +174,7 @@ chair alone. A page shows such a block only to them; everyone else never receive
 ### Module data
 
 Modules keep their own items: `feed.posts`, `pages.list`, `penalties.stats`,
-[`projects.list`](projects.md#projects-list). They are marked
+[`projects.list`](projects.md#projects-list), [`documents.list` and `documents.residents`](documents.md#where). They are marked
 "Managed by module": you can change only who sees them, and their key prefixes are reserved. While
 a module is off its items are kept but not served.
 

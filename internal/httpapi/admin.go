@@ -472,8 +472,12 @@ func auditPath(target string, ref int64) string {
 			return "/admin/signatures"
 		case "meetings":
 			return "/admin/meetings"
+		case "documents":
+			return "/admin/documents"
 		}
 		return "/admin/modules/installed/" + url.PathEscape(raw)
+	case "community_document":
+		return "/admin/documents"
 	case "requests_rules":
 		return "/admin/requests?tab=setup"
 	case "request_process":

@@ -216,7 +216,8 @@
       "guests": "Guest passes",
       "requests": "Requests",
       "signatures": "Signatures",
-      "meetings": "General meetings"
+      "meetings": "General meetings",
+      "documents": "Documents"
     },
     "applications": {
       "title": "Applications",
@@ -2725,6 +2726,12 @@
         "daily": "every day at {{at}}",
         "final": "results after closing",
         "off": "off"
+      },
+      "document": {
+        "publish": "After you apply it, anyone will open this file by its link, with no sign-in. Open it and check that it has no surnames, phone numbers, flat numbers or signatures.",
+        "replace": "The document is open to everyone already. This file will take the place of the current one at the same link. Open it and check it first.",
+        "delete": "The document will leave every list and its link will stop working. The audit log keeps a record.",
+        "open": "Open the file"
       }
     },
     "map": {
@@ -3653,6 +3660,89 @@
           "name": "Votes of general meetings",
           "description": "Enter paper sheets and votes given at the meeting, annul mistaken ones. Sees how each person voted."
         }
+      },
+      "documents": {
+        "manage": {
+          "name": "Documents",
+          "description": "Add, change and delete the community's documents, choose who sees each of them, and set up their sections."
+        }
+      }
+    },
+    "documents": {
+      "title": "Documents",
+      "description": "The community's files: charter, budgets, reports, contracts",
+      "add": "Add a document",
+      "edit": "Change the document",
+      "sections": "Sections",
+      "actions": "Actions for “{{title}}”",
+      "filter": {
+        "label": "Who sees it",
+        "all": "All",
+        "public": "Everyone",
+        "residents": "Residents",
+        "admins": "Admins"
+      },
+      "empty": "No documents yet",
+      "emptyHint": "Add the first one: a PDF, a photo, a Word or Excel file, or a link to a paper on another site.",
+      "waiting": "Waits for a decision",
+      "copyLink": "Copy the permanent link",
+      "copied": "Link copied",
+      "form": {
+        "source": "What to add",
+        "file": "File",
+        "url": "Link",
+        "fileHint": "PDF, photo, Word or Excel, up to 25 MB",
+        "choose": "Choose a file",
+        "replace": "Replace",
+        "replaceHint": "The permanent link stays the same. The earlier file stays in the history for admins.",
+        "urlLabel": "Address of the document",
+        "urlHint": "For a paper that is kept on another site",
+        "name": "Name",
+        "section": "Section",
+        "sectionHint": "Choose one or write a new name",
+        "date": "Date of the document",
+        "about": "Description",
+        "aboutHint": "A line or two under the name",
+        "who": "Who sees it",
+        "whoText": {
+          "public": "Anyone with the link, with no sign-in.",
+          "residents": "Residents who signed in, and admins.",
+          "admins": "Only admins who manage documents."
+        },
+        "publicWarning": "Anyone opens this file by its link, with no sign-in. Check that it has no surnames, phone numbers, flat numbers or signatures."
+      },
+      "fileError": {
+        "required": "Choose a file or give a link",
+        "size": "The file is larger than 25 MB",
+        "type": "Only PDF, JPEG, PNG or WebP photos, Word (.docx) and Excel (.xlsx)",
+        "macros": "The file has macros. Save it without them and try again",
+        "not_found": "The file is no longer here. Choose it again",
+        "file_or_url": "Choose a file or a link, not both"
+      },
+      "history": {
+        "title": "Files of the document",
+        "open": "File history",
+        "current": "Current",
+        "earlier": "Earlier",
+        "waiting": "Waits for a decision",
+        "toProposals": "Agents' proposals",
+        "hint": "Readers see only the current file. Earlier ones are for admins.",
+        "delete": "Delete this file?",
+        "deleteText": "An earlier file is removed for good. The current one stays."
+      },
+      "delete": {
+        "title": "Delete the document?",
+        "text": "“{{title}}” will leave every list and its link will stop working. The audit log keeps a record."
+      },
+      "sectionsForm": {
+        "title": "Sections",
+        "hint": "People see the sections in this order. Documents of a removed section stay, without a section.",
+        "name": "Name of the section",
+        "new": "Add a section",
+        "up": "Move “{{name}}” up",
+        "down": "Move “{{name}}” down",
+        "remove": "Remove “{{name}}”",
+        "empty": "No sections yet"
       }
     }
   },
@@ -4329,6 +4419,14 @@
         "countersign": "Signed a sheet as the surveyor",
         "protocol": "Changed a meeting’s minutes",
         "vote_list": "Opened the list of who voted how"
+      },
+      "library": {
+        "created": "Document added",
+        "updated": "Document changed",
+        "deleted": "Document deleted",
+        "edition_added": "New file of a document",
+        "edition_deleted": "Earlier file of a document deleted",
+        "sections_saved": "Sections of documents changed"
       }
     }
   },
@@ -4348,7 +4446,7 @@
     "scopesTitle": "Allow the agent to:",
     "scope": {
       "read": "Read data, pages and reports (always)",
-      "data": "Change site data and upload images",
+      "data": "Change site data, upload images and manage the community's documents (showing one to everyone needs an admin's approval)",
       "pages": "Write drafts of site pages, text pages, news posts and advanced polls",
       "stock": "Set up houses, entrances and premises (deleting needs an admin's approval)",
       "settings": "Change the community's settings: the site's name and texts, residency statuses, modules and their settings, labels and chats, projects' estimates and expenses (turning a module off, deleting a label or leaving a chat needs an admin's approval)",
@@ -4384,7 +4482,8 @@
       "more": "More",
       "requests": "Requests",
       "signatures": "Signatures",
-      "meetings": "Meetings"
+      "meetings": "Meetings",
+      "documents": "Documents"
     },
     "home": {
       "greeting": "Hello, {{name}}!",
@@ -4773,6 +4872,10 @@
     "meetings": {
       "name": "General meetings",
       "description": "Co-owners of a building vote by area: the agenda, the voting sheet as a PDF, blank or with an owner’s data, and the list of who votes with the weight of each vote."
+    },
+    "documents": {
+      "name": "Documents",
+      "description": "The charter, budgets, reports, contracts and forms as files in one place: each one for everyone, for residents or for admins only, with a permanent link."
     }
   },
   "simplePage": {
@@ -7008,6 +7111,31 @@
       "open": "Open the document",
       "again": "Send again"
     }
+  },
+  "documents": {
+    "title": "Documents",
+    "subtitle": "The community's charter, budgets, reports and other papers.",
+    "search": "Search by name",
+    "other": "Other documents",
+    "none": "No documents yet",
+    "noneHint": "Papers the admins add will appear here.",
+    "noneFound": "Nothing found",
+    "signIn": "Residents see more documents after they sign in.",
+    "login": "Sign in",
+    "kind": {
+      "pdf": "PDF",
+      "image": "Photo",
+      "word": "Word",
+      "excel": "Excel",
+      "link": "Link to another site"
+    },
+    "open": "Open",
+    "download": "Download",
+    "toSite": "Go to the site",
+    "allDocuments": "All documents",
+    "needsLogin": "This document is for residents. Sign in to open it.",
+    "residentsOnly": "This document is for residents of the community only.",
+    "gone": "There is no document at this link: it was deleted, or it is not for you."
   },
   "carQr": {
     "title": "Call the car's owner",

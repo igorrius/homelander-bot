@@ -18,6 +18,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/igorrius/homelander-bot/internal/docstore"
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/i18n"
 	"github.com/igorrius/homelander-bot/internal/mcpserver"
@@ -143,6 +144,9 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	// The doorbell module is not in Defs (off); TestMCPDoorbell turns it on.
 	e.deps.Doors = &domain.DoorService{R: r, Now: c.Now, Modules: modules, I18n: tr, PublicURL: pubURL,
 		DefaultLocale: func(context.Context) string { return "uk" }}
+	// The documents module is not in Defs (off); TestMCPDocuments turns it on.
+	e.deps.Documents = &domain.DocumentLibrary{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data, PublicURL: pubURL,
+		Files: &domain.FileService{R: r, Now: c.Now, Store: docstore.New(t.TempDir()), Secret: []byte("files-test-secret-0123456789abcdef")}}
 	e.deps.Life = &domain.CommunityLifeService{R: r, Now: c.Now, Modules: modules, Vehicles: e.deps.Vehicles, Location: time.UTC,
 		Reports: &domain.CommunityReportService{R: r, Now: c.Now, Modules: modules, I18n: tr, Location: time.UTC}}
 	// The requests module is not in Defs (off); TestMCPRequests turns it on.
@@ -158,7 +162,7 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	e.deps.Users = e.users
 	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.RoleProposalKinds(e.deps.Roles, nil),
 		domain.RequestProposalKinds(e.deps.Requests, nil), domain.PersonProposalKinds(e.users, nil),
-		domain.GuestPassProposalKinds(e.deps.Guests, nil), domain.QRPointProposalKinds(e.deps.Doors, nil))
+		domain.GuestPassProposalKinds(e.deps.Guests, nil), domain.QRPointProposalKinds(e.deps.Doors, nil), domain.DocumentProposalKinds(e.deps.Documents, nil))
 	if setup != nil {
 		setup(e)
 	}

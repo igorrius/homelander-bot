@@ -8,7 +8,7 @@ export const reservedPages: readonly string[] = [
 ]
 
 /**
- * Names of the app's own default pages (the Projects list at /projects): a new site page may not take one, but a
+ * Names of the app's own default pages (the Projects list at /projects, Documents at /documents): a new site page may not take one, but a
  * site that already publishes one keeps it and wins. Keep in sync with ModulePageNames in internal/domain/page.go.
  */
-export const modulePages: readonly string[] = ['projects']
+export const modulePages: readonly string[] = ['projects', 'documents']

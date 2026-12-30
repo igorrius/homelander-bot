@@ -17,6 +17,7 @@ import { useLocalized } from '../../lib/localized'
 import { formatDateTime } from '../../lib/format'
 import { roleName } from '../../lib/permissions'
 import { premiseLabel } from '../../lib/premises'
+import { DocumentProposal } from './documents/DocumentProposal'
 import { RuleSummary } from './RequestRules'
 import { ProposalStatusBadge } from './ProposalStatusBadge'
 import { VisibilityBadge } from './VisibilityControl'
@@ -634,6 +635,7 @@ export function ProposalPage() {
           {p.kind === 'role.delete' && <RoleDelete p={p} />}
           {p.kind === 'role.assign' && <RoleAssign p={p} />}
           {p.kind === 'person.merge' && <PersonMerge p={p} />}
+          {p.kind.startsWith('document.') && <DocumentProposal p={p} />}
           {p.kind.startsWith('meetings.') && <MeetingPreview p={p} />}
           {p.kind.startsWith('questionnaire.') && <QuestionnairePreview p={p} />}
         </Stack>

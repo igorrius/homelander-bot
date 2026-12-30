@@ -78,7 +78,7 @@ var ReservedPageNames = []string{
 // module's /projects list). A site may not add a page with one of these names, but a
 // site that already publishes one keeps it, and that page wins over the default one.
 // Keep in sync with modulePages in web/src/lib/reservedPages.ts.
-var ModulePageNames = []string{"projects"}
+var ModulePageNames = []string{"projects", "documents"}
 
 // modulePageName returns the name of a root *.html file that takes a module page's address, or "".
 func modulePageName(file string) string {

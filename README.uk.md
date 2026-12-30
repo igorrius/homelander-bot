@@ -121,6 +121,8 @@
 - 🏛 **Загальні збори.** Співвласники голосують вагою своєї площі: на надрукованому листку або в кабінеті з
   кваліфікованим підписом. Бот запрошує й нагадує, сервер перевіряє підписи й рахує голоси, а
   [протокол і звіти](docs/uk/guide/meetings.md) виходять готовими PDF.
+- 📁 **Документи.** Статут, кошториси, звіти й бланки в одному місці, файлами або посиланнями. Кожен для всіх, для
+  мешканців чи для адміністраторів, а [постійне посилання](docs/uk/guide/documents.md#link) не змінюється після заміни файлу.
 - 🏠 **Сайт і кабінет мешканця.** Публічна головна сторінка й кабінет, який можна встановити як
   застосунок (PWA), за адресою `/my`. Власний сайт (із zip або від ШІ-агента) стоїть під шапкою
   Homelander або займає все вікно з невеликим віджетом входу; він приходить однією відповіддю,
@@ -223,7 +225,7 @@ docker compose up -d
   [покарання](docs/uk/guide/penalties.md), [опитування](docs/uk/guide/polls.md),
   [розширені опитування](docs/uk/guide/questionnaires.md), [звіти](docs/uk/guide/reports.md),
   [проєкти](docs/uk/guide/projects.md), [автомобілі](docs/uk/guide/vehicles.md), [дзвінок у двері](docs/uk/guide/doorbell.md), [звернення](docs/uk/guide/requests.md),
-  [документи на підпис](docs/uk/guide/signatures.md), [загальні збори](docs/uk/guide/meetings.md), [сайт](docs/uk/guide/site.md),
+  [документи на підпис](docs/uk/guide/signatures.md), [загальні збори](docs/uk/guide/meetings.md), [документи](docs/uk/guide/documents.md), [сайт](docs/uk/guide/site.md),
   [кабінет](docs/uk/guide/cabinet.md), [команди бота](docs/uk/guide/bot-commands.md),
   [персональні дані](docs/uk/guide/privacy.md)
 - **Для мешканців:** [кабінет і бот](docs/uk/residents.md)

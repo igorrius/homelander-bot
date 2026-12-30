@@ -119,6 +119,8 @@ machine as small as a Raspberry Pi.
 - 🏛 **General meetings.** Co-owners vote with the weight of the area they own: on a printed sheet, or in the
   cabinet with a qualified signature. The bot invites and reminds, the server checks signatures and counts the
   votes, and the [minutes and reports](docs/guide/meetings.md) come out as PDFs.
+- 📁 **Documents.** The charter, budgets, reports and forms in one place, as files or links. Each is for everyone,
+  for residents or for admins, and its [permanent link](docs/guide/documents.md#link) stays the same when the file is replaced.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`. Your
   own site (from a zip or written by an AI agent) sits under Homelander's header or takes the whole
   window with a small sign-in widget; it loads in one response, switches pages without flashing,
@@ -219,7 +221,7 @@ in English and Ukrainian. Its source is the [`docs/`](docs) folder:
   [penalties](docs/guide/penalties.md), [polls](docs/guide/polls.md),
   [advanced polls](docs/guide/questionnaires.md), [reports](docs/guide/reports.md),
   [projects](docs/guide/projects.md), [vehicles](docs/guide/vehicles.md), [doorbell](docs/guide/doorbell.md), [requests](docs/guide/requests.md),
-  [documents for signature](docs/guide/signatures.md), [general meetings](docs/guide/meetings.md), [site](docs/guide/site.md),
+  [documents for signature](docs/guide/signatures.md), [general meetings](docs/guide/meetings.md), [documents](docs/guide/documents.md), [site](docs/guide/site.md),
   [cabinet](docs/guide/cabinet.md), [bot commands](docs/guide/bot-commands.md),
   [personal data](docs/guide/privacy.md)
 - **For residents:** [the cabinet and the bot](docs/residents.md)

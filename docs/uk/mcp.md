@@ -137,6 +137,7 @@ RFC 9207) у кожній відповіді авторизації. *(Спра�
   яку хтось має (`role_delete`), і надання ролі людині (`role_assign`), див. [Ролі](#roles-scope);
 - розширення типу гостьового пропуску або видалення типу з чинними пропусками (`guest_pass_type_save`, `guest_pass_type_delete`), див.
   [Ролі](#roles-scope);
+- відкриття [документа](guide/documents.md) для всіх, новий файл публічного (`document_save`) і видалення документа (`document_delete`);
 - об'єднання дубля акаунта людини з акаунтом, який лишається, за двома телефонами (`person_merge`, потрібен `personal`;
   див. [Об'єднання дублікатів акаунтів](guide/people.md#merge));
 - показ елемента більшій кількості людей: `admins` → `residents` → `public` (через
@@ -336,6 +337,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `meeting_sends_get`, `meeting_sends_save`, `meeting_send_now` | які звіти голосування йдуть у які чати й коли; змінити правила або надіслати зараз: завжди [пропозиція](#proposals), потрібен `pages` |
 | `meeting_owners_total` | вказати кількість співвласників для питань «один власник, один голос»; потрібен `pages` |
 | `meeting_find_voters`, `meeting_ballots` | чий це листок і які голоси внесено; потрібен `personal` |
+| `document_list`, `document_upload`, `document_upload_link`, `document_save`, `document_sections_save`, `document_delete` | [документи](guide/documents.md) громади: переглянути перелік, передати файл або взяти одноразове посилання для великого, додавати й змінювати документи, налаштувати розділи; відкрити документ для всіх, замінити файл публічного й видалити можна лише [пропозицією](#proposals); для змін потрібен `data` |
 | `meeting_scan_upload`, `meeting_ballot_add`, `meeting_ballot_scans`, `meeting_ballot_annul` | внести паперовий листок зі сканом або анулювати помилковий голос; потрібен `personal` |
 | `label_list`, `label_save`, `label_delete` | читає [мітки](guide/chats.md#labels) з чатами й темами, де вони висять, створює й перейменовує їх; видалення — [пропозиція](#proposals). Мітки зі `status_id` [веде система за статусом проживання](guide/chats.md#labels-by-residency-status): їх не можна перейменувати чи видалити |
 | `notifications_save` | обирає, хто отримує один вид системних сповіщень (нові заявки, відкликані згоди, проблеми модулів): нікому, усім адмінам або міткам |

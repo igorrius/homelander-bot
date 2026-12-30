@@ -22,6 +22,7 @@ module as it was when it updated.
 | **Requests** | off | The community's service desk: residents and a dispatcher file requests (a leak, a stopped lift), each category's team takes them through its process, the resident hears about every step. See [Requests](requests.md). |
 | **Signatures (КЕП)** | off | Documents for signature: an admin uploads a PDF and picks the signers, each signs it in Diia or with any КЕП and uploads the signature, or signs right on the page with a key file, and the server checks it against the national trusted list. See [Documents for signature](signatures.md). |
 | **General meetings** | off | Votes of co-owners by area: the agenda, voting on paper and in the cabinet with a signature, the count, the minutes and reports. Needs Property. See [General meetings](meetings.md). |
+| **Documents** | off | The community's papers (charter, budgets, reports, forms) as files or links, each for everyone, for residents or for admins, with a permanent link. See [Documents](documents.md). |
 
 While a module is off, residents don't see its section in the cabinet, its menu item is hidden in
 the panel, and its data doesn't reach the site. Everything it saved stays and comes back when you

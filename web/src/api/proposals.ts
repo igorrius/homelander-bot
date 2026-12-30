@@ -1,3 +1,4 @@
+import type { DocumentKind } from './documents'
 import type { GuestPassTypeInput } from './guestPasses'
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { qka } from './admin'
@@ -15,6 +16,20 @@ export interface DataProposalPreview {
   rows: number
   from?: Visibility
   to?: Visibility
+}
+
+/** The document a document.publish or document.delete proposal is about. */
+export interface DocumentProposalPreview {
+  documentId: number
+  editionId: number
+  title: string
+  from: Visibility
+  kind: DocumentKind
+  fileName?: string
+  size?: number
+  url?: string
+  /** It is public already and gets another file. */
+  replaces?: boolean
 }
 
 /** What a stock.apply proposal would do: numbers as ranges ("470–607"). */

@@ -15,7 +15,7 @@ import (
 // MCP tools change. People's records (users, logins, votes, property,
 // penalties, privacy) are never shown.
 var auditAreas = []string{"data.", "page.", "pages.", "site.", "status.", "house.", "entrance.", "premise.", "premises.",
-	"label.", "notifications.", "chat.", "topic.", "module.", "proposal.", "feed.", "asset."}
+	"label.", "notifications.", "chat.", "topic.", "module.", "proposal.", "feed.", "asset.", "library."}
 
 // auditPersonTargets are the targets of entries about one person: never shown, whatever the area (a label bound to a
 // person, such as a role's label once a role.assign proposal is applied, would name them by id).

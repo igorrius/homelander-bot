@@ -220,7 +220,8 @@ func (d Document) Ext() string {
 }
 
 // documentExt maps the allowed content types to file extensions.
-var documentExt = map[string]string{"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+var documentExt = map[string]string{"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+	typeDocx: "docx", typeXlsx: "xlsx"}
 
 // OwnerFilter narrows the owners list.
 type OwnerFilter struct {

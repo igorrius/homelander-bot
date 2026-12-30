@@ -34,6 +34,7 @@ const (
 	FileOwnerQuestionnaire = "questionnaire"
 	FileOwnerRequest       = "request"
 	FileOwnerSign          = "sign"
+	FileOwnerDocuments     = "documents"
 )
 
 const (
@@ -49,9 +50,16 @@ const (
 const (
 	FileKindImage = "image"
 	FileKindPDF   = "pdf"
+	// Only the Documents module takes Word and Excel files; they are downloaded, never shown.
+	FileKindWord  = "word"
+	FileKindExcel = "excel"
 )
 
-// FileKinds are the kinds of files the store keeps.
+// MaxStoredFile is the largest file the store holds: 25 MB, of the Documents module; every other feature takes files
+// up to MaxDocumentSize.
+const MaxStoredFile = 25 << 20
+
+// FileKinds are the kinds of files a form's field may accept.
 var FileKinds = []string{FileKindImage, FileKindPDF}
 
 // StoredFile is a photo or PDF in the file store.
@@ -77,10 +85,15 @@ type StoredFile struct {
 // Ext is the file extension of the file's type.
 func (f StoredFile) Ext() string { return Document{ContentType: f.ContentType}.Ext() }
 
-// Kind is image or pdf.
+// Kind is image, pdf, word or excel.
 func (f StoredFile) Kind() string {
-	if f.ContentType == "application/pdf" {
+	switch f.ContentType {
+	case "application/pdf":
 		return FileKindPDF
+	case typeDocx:
+		return FileKindWord
+	case typeXlsx:
+		return FileKindExcel
 	}
 	return FileKindImage
 }
@@ -169,6 +182,11 @@ func (s *FileService) Upload(ctx context.Context, owner string, userID int64, in
 	if err := v.err(); err != nil {
 		return StoredFile{}, err
 	}
+	return s.keep(ctx, owner, userID, name, contentType, in.Data, quota)
+}
+
+// keep stores a checked upload that nothing took yet.
+func (s *FileService) keep(ctx context.Context, owner string, userID int64, name, contentType string, data []byte, quota FileUsage) (StoredFile, error) {
 	n, err := s.R.Files.PendingUploads(ctx, owner, userID)
 	if err != nil {
 		return StoredFile{}, err
@@ -181,13 +199,13 @@ func (s *FileService) Upload(ctx context.Context, owner string, userID int64, in
 		if err != nil {
 			return StoredFile{}, err
 		}
-		if (quota.Files > 0 && use.Files >= quota.Files) || (quota.Bytes > 0 && use.Bytes+int64(len(in.Data)) > quota.Bytes) {
+		if (quota.Files > 0 && use.Files >= quota.Files) || (quota.Bytes > 0 && use.Bytes+int64(len(data)) > quota.Bytes) {
 			return StoredFile{}, &ValidationError{Fields: map[string]string{"file": "quota"}}
 		}
 	}
-	f := newFile(owner, userID, name, contentType, in.Data, s.Now(), false)
+	f := newFile(owner, userID, name, contentType, data, s.Now(), false)
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		return putFile(ctx, s.R.Files, s.Store, &f, in.Data)
+		return putFile(ctx, s.R.Files, s.Store, &f, data)
 	})
 	if err != nil {
 		if f.StoredName != "" {
@@ -338,7 +356,7 @@ func (s *FileService) FileURL(id, viewer int64) string {
 }
 
 // OpenSigned opens a file through a FileURL: the signature must name the file and the viewer and not have expired.
-// The view goes to the audit log as the viewer's.
+// The view goes to the audit log as the viewer's, except of the Documents module's files: those are published to be read.
 func (s *FileService) OpenSigned(ctx context.Context, id int64, viewer, exp, sig string) (StoredFile, io.ReadCloser, error) {
 	if s == nil || s.Store == nil || len(s.Secret) == 0 {
 		return StoredFile{}, nil, ErrNotFound
@@ -363,8 +381,10 @@ func (s *FileService) OpenSigned(ctx context.Context, id int64, viewer, exp, sig
 	} else {
 		entry.ActorService = strings.TrimPrefix(f.Owner, "module:")
 	}
-	if err := s.R.Audit.Add(ctx, entry); err != nil {
-		return StoredFile{}, nil, err
+	if f.Owner != FileOwnerDocuments {
+		if err := s.R.Audit.Add(ctx, entry); err != nil {
+			return StoredFile{}, nil, err
+		}
 	}
 	rc, err := s.Store.Open(f.StoredName)
 	return f, rc, err
@@ -387,6 +407,6 @@ func (s *FileService) Read(ctx context.Context, id int64) (StoredFile, []byte, e
 		return StoredFile{}, nil, err
 	}
 	defer func() { _ = rc.Close() }()
-	data, err := io.ReadAll(io.LimitReader(rc, MaxDocumentSize+1))
+	data, err := io.ReadAll(io.LimitReader(rc, MaxStoredFile+1))
 	return f, data, err
 }

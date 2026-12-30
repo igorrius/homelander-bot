@@ -6,6 +6,26 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.66: documents of the community {#v1-66}
+
+*December 30, 2026*
+
+**What it is for.** The charter, budgets, reports, contracts and forms in one place. For each paper you choose who sees it: everyone,
+residents or admins. A document for everyone opens by its link with no sign-in.
+
+**How to turn it on** (admins): open **Modules and integrations → Modules** and switch on **Documents**. Then in **Community affairs →
+Documents** press **Add a document**, choose a PDF, a photo, a Word or Excel file up to 25 MB, or give a link to a paper on another site.
+
+**Where people see them:** in **Documents** in the cabinet and at `/documents` on the site.
+
+**Good to know:**
+
+- The link of a document stays the same when you replace its file. Admins still see the earlier files.
+- Look through a file before you open it to everyone: minutes often have surnames, flat numbers and signatures.
+- An AI agent can add documents too, but opening one to everyone waits for an admin.
+
+More: [Documents](guide/documents.md).
+
 ## 1.65: a doorbell and doors that open by QR code {#v1-65}
 
 *December 28, 2026*
