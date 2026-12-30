@@ -42,10 +42,10 @@ group's heading to fold or unfold it; the panel remembers your choice in this br
 of the page you are on is always open. People see only the groups their roles allow.
 
 A number next to a menu item says how many things wait for you there: applications, new chats,
-property records to check, changes AI agents proposed (**Agents' proposals**), paused modules, open
-penalty appeals, project contributions to confirm, requests waiting for you (new ones for a
-dispatcher, your own open ones for a worker) and signers' certificates to confirm. While a group is folded, its heading shows
-the number for it. The numbers refresh by themselves every half minute. On a phone, where the menu
+property records to check, changes AI agents proposed (**Agents' proposals**), drafts of the site and
+of simple pages, paused modules, open penalty appeals, project contributions to confirm, requests waiting for you (new ones for a
+dispatcher, your own open ones for a worker) and signers' certificates to confirm. A folded group
+still shows the items that have a number. The numbers refresh when you open another page and by themselves every half minute. On a phone, where the menu
 is folded away, a red dot on the menu button says something inside waits.
 
 ![Admin panel: the side menu on a phone](/screenshots/en/admin-menu-phone-light.webp){.shot .phone .light-only}
@@ -107,8 +107,8 @@ least one house and one residency status.
   [When a text changes](privacy.md#when-a-text-changes)).
 - **Needs attention**: every queue that waits for an admin, one row each with its count and a link:
   new applications, new chats, ownership and powers of attorney to check, penalty appeals, project
-  contributions to confirm, AI agent proposals, site and simple page drafts written by AI agents
-  (an agent can't publish them) and modules paused after errors. Only rows with
+  contributions to confirm, AI agent proposals, site and simple page drafts to publish or delete
+  (an agent can write them but not publish) and modules paused after errors. Only rows with
   something waiting appear (and none of a module that is off); when nothing waits, it says so.
 - **Invite residents**: the registration link and its QR code, beside the queue.
 - **Community now**: **Active accounts**, people **Waiting for the bot** (approved but not linked

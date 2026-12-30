@@ -1,10 +1,11 @@
 import { ActionIcon, Alert, AppShell, Avatar, Box, Button, Collapse, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, Tooltip, UnstyledButton } from '@mantine/core'
 import { useDisclosure, useLocalStorage } from '@mantine/hooks'
 import { IconCheck, IconChevronDown, IconDeviceDesktop, IconExternalLink, IconHome, IconLogout, IconMoon, IconPuzzle, IconSun, IconUserCircle, type Icon } from '@tabler/icons-react'
-import type { MouseEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, Outlet, useLocation } from 'react-router'
-import { useSummary } from '../../api/admin'
+import { qka, useSummary } from '../../api/admin'
 import { useAdminModules } from '../../api/modules'
 import { useLogout, useMe, useSite } from '../../api/public'
 import type { Me } from '../../api/types'
@@ -103,8 +104,8 @@ function ModuleMark({ code, name, version, onNavigate }: { code: string; name: s
   )
 }
 
-/** A heading that folds its group; while folded it carries the group's counters. */
-function GroupHeading({ label, open, badge, onToggle }: { label: string; open: boolean; badge: number; onToggle(): void }) {
+/** A heading that folds its group. */
+function GroupHeading({ label, open, onToggle }: { label: string; open: boolean; onToggle(): void }) {
   const { t } = useTranslation()
   return (
     <UnstyledButton onClick={onToggle} px="sm" pb={4} aria-expanded={open} aria-label={t('admin.navGroupToggle', { name: label })}
@@ -113,26 +114,36 @@ function GroupHeading({ label, open, badge, onToggle }: { label: string; open: b
         <Text size="xs" fw={600} c="dimmed" tt="uppercase">
           {label}
         </Text>
-        <Group gap={6} wrap="nowrap">
-          {!open && badge > 0 && <CountBadge size="sm" n={badge} />}
-          <IconChevronDown size={14} color="var(--mantine-color-dimmed)"
-            style={{ transform: open ? undefined : 'rotate(-90deg)', transition: 'transform 150ms ease' }} />
-        </Group>
+        <IconChevronDown size={14} color="var(--mantine-color-dimmed)"
+          style={{ transform: open ? undefined : 'rotate(-90deg)', transition: 'transform 150ms ease' }} />
       </Group>
     </UnstyledButton>
   )
 }
 
+/** Asks for the counters again when another page opens, so they agree with the list it has just loaded. */
+function useFreshCounts(pathname: string) {
+  const qc = useQueryClient()
+  const shown = useRef(pathname)
+  useEffect(() => {
+    if (shown.current === pathname) return
+    shown.current = pathname
+    void qc.invalidateQueries({ queryKey: qka.summary })
+  }, [pathname, qc])
+}
+
 /**
  * The side menu: the day-to-day work grouped by task, then the system's own groups, folded until
  * opened. It lists only the pages the person's permissions open. Each group remembers whether it is
- * open; the group of the current page is always open.
+ * open; the group of the current page is always open. A folded group still shows the items where something waits,
+ * so the number stands next to the name it belongs to.
  */
 function Nav({ onNavigate, me }: { onNavigate(): void; me: Me }) {
   const { t, i18n } = useTranslation()
   const pages = useMyPages().data
   const { pathname } = useLocation()
   const summary = useSummary().data
+  useFreshCounts(pathname)
   const modules = useAdminModules().data
   const moduleOn = (code: string) => modules?.find((m) => m.code === code)?.enabled === true
   const [toggled, setToggled] = useLocalStorage<Record<string, boolean>>({ key: 'admin-nav-groups', defaultValue: {} })
@@ -149,19 +160,22 @@ function Nav({ onNavigate, me }: { onNavigate(): void; me: Me }) {
         const here = g.items.some((it) => isActive(it, pathname))
         const open = !g.label || here || (toggled[g.label] ?? !g.folded)
         return (
-          <Stack key={g.label ?? i} gap={2}>
+          <Box key={g.label ?? i}>
             {g.label && (
-              <GroupHeading label={t(g.label)} open={open} badge={g.items.reduce((n, it) => n + badgeOf(it, summary), 0)}
+              <GroupHeading label={t(g.label)} open={open}
                 onToggle={() => setToggled({ ...toggled, [g.label!]: !open })} />
             )}
-            <Collapse expanded={open} transitionDuration={150}>
-              <Stack gap={2}>
-                {g.items.map((it) => (
-                  <NavItemLink key={it.to} it={it} badge={badgeOf(it, summary)} active={isActive(it, pathname)} onNavigate={onNavigate} />
-                ))}
-              </Stack>
-            </Collapse>
-          </Stack>
+            {g.items.map((it) => {
+              const badge = badgeOf(it, summary)
+              return (
+                <Collapse key={it.to} expanded={open || badge > 0} transitionDuration={150}>
+                  <Box pt={2}>
+                    <NavItemLink it={it} badge={badge} active={isActive(it, pathname)} onNavigate={onNavigate} />
+                  </Box>
+                </Collapse>
+              )
+            })}
+          </Box>
         )
       })}
     </Stack>

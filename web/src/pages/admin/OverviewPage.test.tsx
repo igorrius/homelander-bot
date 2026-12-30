@@ -39,7 +39,7 @@ describe('OverviewPage', () => {
     mockApi({
       ...adminRoutes,
       'GET /admin/summary': {
-        body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, newChats: 1, pendingProperty: 0, openAppeals: 2, pendingContributions: 0, pendingProposals: 3, agentSiteDrafts: 4, agentPageDrafts: 5, pausedModules: 1 },
+        body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, newChats: 1, pendingProperty: 0, openAppeals: 2, pendingContributions: 0, pendingProposals: 3, siteDrafts: 4, pageDrafts: 5, pausedModules: 1 },
       },
     })
     renderApp('/admin')

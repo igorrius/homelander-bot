@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { qka } from './admin'
 import { api, ApiError } from './client'
 import { qk } from './public'
 import type { PageLayout, PageVersion } from './types'
@@ -10,9 +11,10 @@ export const qkp = {
   preview: (id: number) => ['admin', 'pages', id, 'preview'] as const,
 }
 
-// Any change may touch several versions' statuses and what the home page shows.
+// Any change may touch several versions' statuses, the menu's count of drafts and what the home page shows.
 const changed = (qc: QueryClient) => {
   void qc.invalidateQueries({ queryKey: qkp.list })
+  void qc.invalidateQueries({ queryKey: qka.summary })
   void qc.invalidateQueries({ queryKey: qk.site })
 }
 

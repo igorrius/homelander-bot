@@ -6,15 +6,15 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-// The summary counts the site versions and simple page drafts an agent wrote, not the admins' own drafts.
-func TestSummaryAgentDrafts(t *testing.T) {
+// The summary counts the drafts of the site and of simple pages, an agent's and an admin's alike.
+func TestSummaryDrafts(t *testing.T) {
 	e, tok := adminEnv(t)
 	u := e.mkUser("+380500000096", admin)
 	agent := domain.Actor{UserID: &u.ID, Via: domain.ViaMCP, Client: "Claude"}
 	person := domain.Actor{UserID: &u.ID}
 	summary := func() (any, any) {
 		v := e.do("GET", "/api/v1/admin/summary", nil, tok, "").json()
-		return v["agentSiteDrafts"], v["agentPageDrafts"]
+		return v["siteDrafts"], v["pageDrafts"]
 	}
 	if s, p := summary(); s != float64(0) || p != float64(0) {
 		t.Fatalf("empty: site %v, pages %v", s, p)
@@ -39,7 +39,7 @@ func TestSummaryAgentDrafts(t *testing.T) {
 		Title: domain.LocalizedText{"uk": "Питання"}}, person); err != nil {
 		t.Fatal(err)
 	}
-	if s, p := summary(); s != float64(1) || p != float64(1) {
+	if s, p := summary(); s != float64(2) || p != float64(2) {
 		t.Fatalf("with drafts: site %v, pages %v", s, p)
 	}
 	if err := e.api.Pages.Publish(ctx, mine.ID, person); err != nil {

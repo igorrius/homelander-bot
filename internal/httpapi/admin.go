@@ -228,16 +228,16 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Site versions and simple page drafts AI agents wrote: only an admin publishes them.
-	out["agentSiteDrafts"], out["agentPageDrafts"] = 0, 0
+	// Site versions and simple page drafts waiting to be published or deleted, an agent's or a person's.
+	out["siteDrafts"], out["pageDrafts"] = 0, 0
 	if h.api.Pages != nil {
-		if out["agentSiteDrafts"], err = h.api.Pages.AgentDrafts(r.Context()); err != nil {
+		if out["siteDrafts"], err = h.api.Pages.DraftCount(r.Context()); err != nil {
 			h.fail(w, err)
 			return
 		}
 	}
 	if h.api.SimplePages != nil {
-		if out["agentPageDrafts"], err = h.api.SimplePages.AgentDrafts(r.Context()); err != nil {
+		if out["pageDrafts"], err = h.api.SimplePages.DraftCount(r.Context()); err != nil {
 			h.fail(w, err)
 			return
 		}

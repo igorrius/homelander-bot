@@ -552,9 +552,9 @@ func (s *SimplePageService) Pages(ctx context.Context) ([]SimplePageSummary, err
 	return out, nil
 }
 
-// AgentDrafts counts the drafts of pages that are not deleted that an AI agent wrote through MCP: they wait for an
-// admin to publish or delete them. 0 while the module is off.
-func (s *SimplePageService) AgentDrafts(ctx context.Context) (int, error) {
+// DraftCount counts the drafts of pages that are not deleted, whoever wrote them: each waits for an admin to publish
+// or delete it. 0 while the module is off.
+func (s *SimplePageService) DraftCount(ctx context.Context) (int, error) {
 	if on, err := s.Modules.Enabled(ctx, PagesCode); err != nil || !on {
 		return 0, err
 	}
@@ -569,7 +569,7 @@ func (s *SimplePageService) AgentDrafts(ctx context.Context) (int, error) {
 			return 0, err
 		}
 		for _, v := range vs {
-			if v.Status == PageDraft && v.CreatedVia != "" {
+			if v.Status == PageDraft {
 				n++
 			}
 		}
