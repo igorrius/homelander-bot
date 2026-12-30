@@ -15,7 +15,11 @@
   // same way where the shell takes them (it names the frame so): loading the
   // whole app again for them would break the phone's back button.
   var pages = __PAGES__;
-  var app = window.name === 'homelander:app' ? /^\/(my|admin|login|register|p|projects)(\/|$)/ : null;
+  // The installed app on a phone has one window: there a link to a file or a page of our own address that asks
+  // for a new tab opens in that window, so the phone's back button returns to this page.
+  var names = window.name.split(' ');
+  var oneWindow = names.indexOf('homelander:one-window') >= 0;
+  var app = names.indexOf('homelander:app') >= 0 ? /^\/(my|admin|login|register|p|projects)(\/|$)/ : null;
   var blocked = /^(javascript|data|blob|file|filesystem|about|vbscript):$/;
   function targetOf(a) {
     var t = a.getAttribute('target');
@@ -59,7 +63,12 @@
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
     if (pages.indexOf(path) < 0) {
-      if (!app || !app.test(path) || target === '_blank' || a.hasAttribute('download')) return;
+      if (a.hasAttribute('download')) return;
+      if (target === '_blank') {
+        if (oneWindow) retarget(a, '_top');
+        return;
+      }
+      if (!app || !app.test(path)) return;
       path += url.search + url.hash;
     }
     e.preventDefault();

@@ -14,6 +14,7 @@ import (
 	"github.com/klauspost/compress/gzhttp"
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/igorrius/homelander-bot/internal/buildinfo"
 	"github.com/igorrius/homelander-bot/internal/config"
 	"github.com/igorrius/homelander-bot/internal/i18n"
 	"github.com/igorrius/homelander-bot/internal/obs"
@@ -158,6 +159,9 @@ func compressible(ct string) bool {
 	return false
 }
 
+// buildHeader names the running build in every answer to the web app.
+const buildHeader = "X-Homelander-Build"
+
 func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request) {
 	// Handler only tells whether a route matches; ServeHTTP is what fills in
 	// r.Pattern and the path values the route's handler reads.
@@ -172,10 +176,14 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request) {
 		pattern = route
 	}
 	setRoute(r, pattern)
-	if strings.HasPrefix(r.URL.Path, HooksPath) || strings.HasPrefix(r.URL.Path, ExtPath) {
+	if strings.HasPrefix(r.URL.Path, HooksPath) || strings.HasPrefix(r.URL.Path, DocumentUploadsPath) || strings.HasPrefix(r.URL.Path, ExtPath) {
 		// A token, not a session: no cookie is read and no CSRF header asked for.
 		s.api.ServeHTTP(w, r)
 		return
+	}
+	// An open page compares it with the build it was loaded from (web/src/lib/release.ts).
+	if b := strings.TrimSpace(buildinfo.Version + " " + buildinfo.FullCommit()); b != "" {
+		w.Header().Set(buildHeader, b)
 	}
 	r, ok := s.prepareAPI(w, r)
 	if !ok {

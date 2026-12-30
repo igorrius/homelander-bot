@@ -82,6 +82,8 @@ type Repos struct {
 	VehicleCalls VehicleCallRepo
 	// Outsiders are the people from outside who called by a car's QR code or rang at a door.
 	Outsiders OutsiderRepo
+	// Library holds the Documents module's sections and documents.
+	Library DocumentLibraryRepo
 	// QRPoints are the places with a printed code; DoorCalls the rings made there.
 	QRPoints  QRPointRepo
 	DoorCalls DoorCallRepo

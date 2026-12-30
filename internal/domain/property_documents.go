@@ -69,6 +69,11 @@ func checkDocumentFile(v validation, field string, data []byte, fileName string)
 		}
 		contentType = t
 	}
+	return contentType, cleanFileName(fileName)
+}
+
+// cleanFileName is a file's name without any path, cut to 200 characters.
+func cleanFileName(fileName string) string {
 	name := strings.TrimSpace(filepath.Base(strings.ReplaceAll(fileName, `\`, "/")))
 	if name == "." || name == "/" || name == "" {
 		name = "document"
@@ -76,7 +81,7 @@ func checkDocumentFile(v validation, field string, data []byte, fileName string)
 	if utf8.RuneCountInString(name) > maxDocumentName {
 		name = string([]rune(name)[:maxDocumentName])
 	}
-	return contentType, name
+	return name
 }
 
 func documentDetails(d Document) map[string]any {

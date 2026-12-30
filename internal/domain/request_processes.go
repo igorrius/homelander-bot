@@ -280,10 +280,12 @@ func (s *RequestService) ensureProcessRow(ctx context.Context, key string, by *i
 }
 
 // cleanGraph trims what an editor sent and refuses only what can't be stored; the rest is the draft's problems.
+// It works on its own copy of the lists: the caller's graph may share them with the built-in process.
 func cleanGraph(p *Process) error {
 	if len(p.Nodes) > MaxProcessNodes*2 || len(p.Edges) > MaxProcessEdges*2 {
 		return &ValidationError{Fields: map[string]string{"graph": "too_big"}}
 	}
+	p.Nodes, p.Edges = slices.Clone(p.Nodes), slices.Clone(p.Edges)
 	for i := range p.Nodes {
 		p.Nodes[i].ID = strings.TrimSpace(p.Nodes[i].ID)
 		if p.Nodes[i].Kind == NodeNormal {

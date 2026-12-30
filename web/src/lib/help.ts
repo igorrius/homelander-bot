@@ -90,6 +90,8 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/signatures/:id', page: 'guide/signatures', anchor: 'identity' },
   { path: '/admin/meetings', page: 'guide/meetings' },
   { path: '/admin/meetings/:id', page: 'guide/meetings', anchor: 'prepare' },
+  { path: '/admin/documents', page: 'guide/documents', anchor: 'in-the-panel' },
+  { path: '/my/documents', page: 'residents', anchor: 'documents' },
   { path: '/my/meetings', page: 'guide/meetings', anchor: 'cabinet' },
   { path: '/my/meetings/:id', page: 'guide/meetings', anchor: 'cabinet' },
   { path: '/my/meetings/:id/votes/:vote', page: 'guide/meetings', anchor: 'cabinet' },

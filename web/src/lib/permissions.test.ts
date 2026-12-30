@@ -93,6 +93,7 @@ describe('pagePermission against the server access table', () => {
     '/admin/requests': '/requests',
     '/admin/signatures': '/signatures',
     '/admin/meetings': '/meetings',
+    '/admin/documents': '/documents',
   }
 
   // Deliberate exceptions: the page asks for more than its GET route. The editors of a dictionary every staff role

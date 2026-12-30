@@ -218,6 +218,12 @@ before the end.
 Prefer paper? Download **Sheet to print**, fill it in by hand and give it to the board. Who sees how you voted, and how to
 change a vote, is in [Voting in the cabinet](guide/meetings.md#cabinet).
 
+## Documents {#documents}
+
+**Documents** in the cabinet has the community's papers: the charter, budgets, reports, forms. Tap one to open it; Word and Excel files are
+downloaded. Papers for everyone are also at `/documents` on the site, with no sign-in. If a link to a document asks you to sign in, it opens
+right after. See [Documents](guide/documents.md).
+
 ## A module's pages {#module-pages}
 
 A module of your community may have pages of its own, for example the board's decisions for its members. You see such a

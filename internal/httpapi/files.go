@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"io"
-	"mime"
 	"net/http"
 	"strconv"
 
@@ -36,20 +34,8 @@ func (h handlerCtx) signedFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = body.Close() }()
-	disposition := "inline"
-	if q.Get("download") != "" {
-		disposition = "attachment"
-	}
-	hd := w.Header()
-	hd.Set("Content-Type", f.ContentType)
-	hd.Set("Content-Length", strconv.FormatInt(f.Size, 10))
-	hd.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": f.FileName}))
-	hd.Set("Cache-Control", "private, no-store")
-	hd.Set("Content-Security-Policy", documentCSP)
-	hd.Set("X-Content-Type-Options", "nosniff")
-	hd.Set("Referrer-Policy", "no-referrer")
-	w.WriteHeader(http.StatusOK)
-	_, _ = io.Copy(w, body)
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeStoredFile(w, r, f, body, q.Get("download") != "")
 }
 
 // uploadFormFile stores a photo or PDF for a files field of a module's form the signed-in person may open.

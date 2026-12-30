@@ -32,7 +32,7 @@ the system's own groups, which are folded until you open them:
 | **Residents** | **Applications**, **Users**, **Guest passes**, **Roles**, **Property** |
 | **Housing** | **Houses**, **Housing stock** |
 | **Communication** | **Chats**, **Feed**, **Polls**, **Pages** |
-| **Community affairs** | **Requests**, **Projects**, **Penalties**, **Vehicles**, **Doorbell**, **Signatures**, **General meetings** |
+| **Community affairs** | **Requests**, **Projects**, **Penalties**, **Vehicles**, **Doorbell**, **Signatures**, **General meetings**, **Documents** |
 | **Community** (folded) | **Site**, **Languages**, **Residency statuses**, **Notifications** |
 | **Modules and integrations** (folded) | **Modules**, **Agents' proposals**, **Service accounts**, **Data** |
 | **Security and maintenance** (folded) | **Personal data**, **Backups**, **Audit log**, **Metrics** |
@@ -42,10 +42,10 @@ group's heading to fold or unfold it; the panel remembers your choice in this br
 of the page you are on is always open. People see only the groups their roles allow.
 
 A number next to a menu item says how many things wait for you there: applications, new chats,
-property records to check, changes AI agents proposed (**Agents' proposals**), paused modules, open
-penalty appeals, project contributions to confirm, requests waiting for you (new ones for a
-dispatcher, your own open ones for a worker) and signers' certificates to confirm. While a group is folded, its heading shows
-the number for it. The numbers refresh by themselves every half minute. On a phone, where the menu
+property records to check, changes AI agents proposed (**Agents' proposals**), drafts of the site and
+of simple pages AI agents left for you (not the admins' own), paused modules, open penalty appeals, project contributions to confirm, requests waiting for you (new ones for a
+dispatcher, your own open ones for a worker) and signers' certificates to confirm. A folded group
+still shows the items that have a number. The numbers refresh when you open another page and by themselves every half minute. On a phone, where the menu
 is folded away, a red dot on the menu button says something inside waits.
 
 ![Admin panel: the side menu on a phone](/screenshots/en/admin-menu-phone-light.webp){.shot .phone .light-only}

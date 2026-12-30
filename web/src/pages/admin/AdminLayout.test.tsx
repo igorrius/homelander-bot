@@ -80,28 +80,43 @@ describe('AdminLayout', () => {
     expect(link).toHaveAttribute('href', '/admin/chats')
   })
 
-  it('shows badges for open appeals and contributions, and proposals on their folded group', async () => {
+  it('shows badges for open appeals and contributions, and for proposals though their group is folded', async () => {
     mockApi({
       ...adminRoutes,
       'GET /admin/modules': { body: [penaltiesModule({ enabled: true }), { ...penaltiesModule({ enabled: true }), code: 'projects' }] },
       'GET /admin/summary': { body: { pendingApplications: 0, pendingProposals: 4, openAppeals: 5, pendingContributions: 6 } },
     })
     renderApp('/admin')
-    const group = await screen.findByRole('button', { name: toggle(uk.admin.navGroup.integrations) })
-    expect(await within(group).findByText('4')).toBeInTheDocument()
-    for (const [name, n] of [[uk.admin.nav.penalties, '5'], [uk.admin.nav.projects, '6']]) {
+    for (const [name, n] of [[uk.admin.nav.proposals, '4'], [uk.admin.nav.penalties, '5'], [uk.admin.nav.projects, '6']]) {
       const link = await screen.findByRole('link', { name: new RegExp(name) })
       expect(await within(link).findByText(n)).toBeInTheDocument()
     }
   })
 
-  it('shows a badge on the folded group of Modules while a module is paused', async () => {
+  it('shows Modules with a badge in its folded group while a module is paused', async () => {
     mockApi({ ...adminRoutes, 'GET /admin/summary': { body: { pendingApplications: 0, pausedModules: 2 } } })
     // Not on the Overview, whose own list also names paused modules.
     renderApp('/admin/users')
-    const group = await screen.findByRole('button', { name: toggle(uk.admin.navGroup.integrations) })
-    expect(await within(group).findByText('2')).toBeInTheDocument()
+    const link = await screen.findByRole('link', { name: new RegExp(`^${uk.admin.nav.modules}`) })
+    expect(within(link).getByText('2')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('menu-waiting')).toHaveAttribute('data-waiting', 'true'))
+  })
+
+  it('shows Site with the number of agent drafts in its folded group, and only Site', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/summary': { body: { pendingApplications: 0, agentSiteDrafts: 2 } } })
+    renderApp('/admin/users')
+    const link = await screen.findByRole('link', { name: new RegExp(`^${uk.admin.nav.site}`) })
+    expect(within(link).getByText('2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: toggle(uk.admin.navGroup.community) })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: uk.admin.nav.languages })).not.toBeInTheDocument()
+  })
+
+  it('asks for the counters again when another page opens', async () => {
+    const { calls } = mockApi(adminRoutes)
+    const { user } = renderApp('/admin/users')
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/summary')).toHaveLength(1))
+    await user.click(await screen.findByRole('link', { name: uk.admin.nav.houses }))
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/summary')).toHaveLength(2))
   })
 
   it('marks the folded phone menu when something waits', async () => {

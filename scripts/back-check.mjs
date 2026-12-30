@@ -56,9 +56,21 @@ function zip(files) {
   return Buffer.concat([...parts, ...central, end])
 }
 
+// A paper for everyone, which the server opens itself, and one for residents, which goes through the app.
+await api('PUT', '/admin/modules/documents', { enabled: true })
+const papers = {}
+for (const visibility of ['public', 'residents']) {
+  const file = new FormData()
+  file.append('file', new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')]), 'paper.png')
+  const { fileId } = await api('POST', '/admin/documents/files', file)
+  const { link } = await api('POST', '/admin/documents', { title: `Paper for ${visibility}`, section: '', description: '', date: '', visibility, fileId })
+  papers[visibility] = new URL(link).pathname
+}
+
 const html = (name) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${name}</title></head><body>
 <a id="logo" href="/" target="_top">Home</a> <a id="news" href="/news" target="_top">News</a> <a id="about" href="/about" target="_top">About</a>
 <homelander-account></homelander-account><h1>${name}</h1>
+<a id="paper" href="${papers.public}" target="_blank" rel="noopener">Charter</a> <a id="minutes" href="${papers.residents}" target="_blank" rel="noopener">Minutes</a>
 <a href="https://github.com/igorrius/homelander-bot" target="_blank" rel="noopener">Powered by homelander-bot</a></body></html>`
 
 const form = new FormData()
@@ -78,8 +90,10 @@ async function launch(start = '/my') {
     window.matchMedia = (q) => (q.includes('display-mode: standalone') ? { ...real('all'), matches: true, media: q, addEventListener() {}, removeEventListener() {} } : real(q))
   })
   const page = await context.newPage()
-  const cdp = await context.newCDPSession(page)
-  const at = () => new URL(page.url()).pathname
+  // A link that opens a window of its own puts it on top; back there knows nothing of the window below.
+  const front = () => context.pages().at(-1)
+  // A signed file's address differs each time.
+  const at = () => new URL(front().url()).pathname.replace(/^\/api\/.*/, 'file')
   // Long enough for a page to open and for anything it does to the history on its own.
   const settle = () => page.waitForTimeout(1000)
   const frame = () => page.frameLocator('iframe').last()
@@ -93,12 +107,14 @@ async function launch(start = '/my') {
     page, at, settle,
     site: (selector) => tap(frame().locator(selector).last()),
     bar: (path) => tap(page.locator(`nav a[href="${path}"]`).last()),
+    open: (path) => tap(page.locator(`a[href="${path}"]`).last()),
     burger: () => tap(page.locator('header button.mantine-Burger-root')),
     async panel(path) { await this.burger(); await tap(page.locator(`nav a[href="${path}"]`).first()) },
     async account(path) { await tap(page.locator('header button[aria-haspopup=menu]').last()); await tap(page.locator(`[role=menu] a[href="${path}"]`)) },
     /** Presses back until the app is left; the pages seen on the way, the current one first. */
     async out() {
       const seen = [at()]
+      const cdp = await context.newCDPSession(front())
       for (let i = 0; i < 15; i++) {
         const { currentIndex, entries } = await cdp.send('Page.getNavigationHistory')
         const before = entries[currentIndex - 1]
@@ -111,6 +127,8 @@ async function launch(start = '/my') {
     },
   }
 }
+
+const tapLink = async (a, name) => { await a.page.getByRole('link', { name }).first().click(); await a.settle() }
 
 const checks = {
   'opened and left at once': [['/'], async () => {}],
@@ -133,6 +151,17 @@ const checks = {
   'out of the panel to the cabinet': [['/my', '/'], async (a) => { await a.site('a[part=admin]'); await a.panel('/admin/users'); await a.account('/my') }],
   'out of the panel to the site': [['/'], async (a) => { await a.site('a[part=admin]'); await a.panel('/admin/users'); await a.account('/') }],
   'the app opened on the panel, then the cabinet': [['/my'], async (a) => { await a.account('/my') }, '/admin'],
+  'a document from the cabinet': [[papers.public, '/my/documents'], async (a) => { await a.open(papers.public) }, '/my/documents'],
+  'documents one after another': [[papers.public, '/my/documents'], async (a) => {
+    await a.open(papers.residents); await a.page.goBack(); await a.settle(); await a.open(papers.public)
+  }, '/my/documents'],
+  'a residents’ document from the cabinet': [['file', '/my/documents'], async (a) => { await a.open(papers.residents) }, '/my/documents'],
+  'a document from the list on the site': [[papers.public, '/documents'], async (a) => { await a.open(papers.public) }, '/documents'],
+  'a document from a page of the site': [[papers.public, '/news', '/'], async (a) => { await a.site('#news'); await a.site('#paper') }],
+  'a residents’ document from a page of the site': [['file', '/news', '/'], async (a) => { await a.site('#news'); await a.site('#minutes') }],
+  'a document from the panel': [['file', '/admin/documents', '/admin', '/'], async (a) => {
+    await a.site('a[part=admin]'); await a.panel('/admin/documents'); await tapLink(a, 'Paper for public')
+  }],
   // Escape reaches the browser's CloseWatcher as the phone's back button does.
   'back with the side menu open closes the menu': [['/admin', '/'], async (a) => {
     await a.site('a[part=admin]'); await a.burger()

@@ -1,5 +1,7 @@
 DELETE /api/v1/admin/data/{key} → data.manage
 DELETE /api/v1/admin/data/{key}/rows/{rowId} → data.manage
+DELETE /api/v1/admin/documents/{id} → documents.manage
+DELETE /api/v1/admin/documents/{id}/editions/{edition} → documents.manage
 DELETE /api/v1/admin/doorbell/points/{id} → stock.manage
 DELETE /api/v1/admin/entrances/{id} → stock.manage
 DELETE /api/v1/admin/feed/posts/{id} → feed.publish
@@ -53,6 +55,7 @@ GET /api/v1/admin/community/life → staff
 GET /api/v1/admin/community/unregistered → people.view
 GET /api/v1/admin/data → data.manage
 GET /api/v1/admin/data/{key} → data.manage
+GET /api/v1/admin/documents → documents.manage
 GET /api/v1/admin/doorbell → stock.manage
 GET /api/v1/admin/doorbell/points/{id}/sign → stock.manage
 GET /api/v1/admin/entrances → staff
@@ -214,6 +217,7 @@ GET /api/v1/admin/vehicles → vehicles.manage
 GET /api/v1/admin/vehicles/export.csv → privacy.manage
 GET /api/v1/admin/vehicles/settings → vehicles.manage
 PATCH /api/v1/admin/data/{key} → data.manage
+PATCH /api/v1/admin/documents/{id} → documents.manage
 PATCH /api/v1/admin/doorbell/points/{id} → stock.manage
 PATCH /api/v1/admin/entrances/{id} → stock.manage
 PATCH /api/v1/admin/feed/posts/{id} → feed.publish
@@ -255,6 +259,8 @@ POST /api/v1/admin/chats/{id}/test → chats.manage
 POST /api/v1/admin/chats/{id}/unmute → chats.manage
 POST /api/v1/admin/data → data.manage
 POST /api/v1/admin/data/assets → data.manage
+POST /api/v1/admin/documents → documents.manage
+POST /api/v1/admin/documents/files → documents.manage
 POST /api/v1/admin/doorbell/points → stock.manage
 POST /api/v1/admin/doorbell/points/{id}/replace → stock.manage
 POST /api/v1/admin/feed/assets → feed.publish
@@ -399,6 +405,7 @@ PUT /api/v1/admin/backup/documents-encryption → backups.manage
 PUT /api/v1/admin/backup/settings → backups.manage
 PUT /api/v1/admin/chats/{id}/labels → chats.manage
 PUT /api/v1/admin/data/{key}/rows → data.manage
+PUT /api/v1/admin/documents/sections → documents.manage
 PUT /api/v1/admin/doorbell/points/{id}/use → stock.manage
 PUT /api/v1/admin/doorbell/settings → stock.manage
 PUT /api/v1/admin/feed/settings → feed.publish

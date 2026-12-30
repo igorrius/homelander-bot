@@ -562,6 +562,7 @@ func (s *seeder) run() (demoOutput, error) {
 	s.doorbell(cookie, houses)
 	s.requests(cookie, rc, neighbour, houses, people)
 	s.meetings(cookie, label["residents"])
+	s.documents(cookie)
 	if s.err != nil {
 		return demoOutput{}, s.err
 	}

@@ -32,8 +32,10 @@ var toolScopes = map[string]string{
 
 	"audit_list":    domain.ScopeRead,
 	"page_validate": domain.ScopeRead, "simple_page_validate": domain.ScopeRead, "asset_list": domain.ScopeRead,
-	"asset_delete": domain.ScopeData,
-	"feed_list":    domain.ScopeRead, "feed_create_draft": domain.ScopePages, "feed_update_draft": domain.ScopePages,
+	"asset_delete":  domain.ScopeData,
+	"document_list": domain.ScopeRead, "document_upload": domain.ScopeData, "document_upload_link": domain.ScopeData,
+	"document_save": domain.ScopeData, "document_sections_save": domain.ScopeData, "document_delete": domain.ScopeData,
+	"feed_list": domain.ScopeRead, "feed_create_draft": domain.ScopePages, "feed_update_draft": domain.ScopePages,
 
 	"questionnaire_guide": domain.ScopeRead, "questionnaire_list": domain.ScopeRead, "questionnaire_get": domain.ScopeRead,
 	"questionnaire_validate": domain.ScopeRead, "questionnaire_save_draft": domain.ScopePages, "questionnaire_publish": domain.ScopePages,
@@ -106,7 +108,7 @@ var toolScopes = map[string]string{
 // scopeWords says in a tool error what a scope lets an agent do.
 var scopeWords = map[string]string{
 	domain.ScopeRead:     "read",
-	domain.ScopeData:     "change the data space",
+	domain.ScopeData:     "change the data space and the community's documents",
 	domain.ScopePages:    "write page, news, questionnaire and meeting drafts and design printed signs",
 	domain.ScopeStock:    "change the housing stock",
 	domain.ScopeSettings: "change the community's settings and its projects' estimates and expenses",

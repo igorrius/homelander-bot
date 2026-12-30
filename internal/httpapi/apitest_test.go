@@ -141,9 +141,11 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	// Vehicles and join requests stay off, as in a new community: their tests turn them on.
 	doors := &domain.DoorService{R: r, Now: clock, Modules: modules, I18n: tr, DefaultLocale: func(context.Context) string { return "uk" },
 		Notifier: &domain.Notifier{R: r, Now: clock, I18n: tr}, PublicURL: "https://example.com", Secret: []byte("0123456789abcdef0123456789abcdef")}
+	files := &domain.FileService{R: r, Now: clock, Store: docstore.New(t.TempDir()), Secret: secret}
+	documents := &domain.DocumentLibrary{R: r, Now: clock, Modules: modules, Data: data, Files: files, PublicURL: "https://example.com"}
 	vehicles := &domain.VehicleService{R: r, Now: clock, Modules: modules}
 	modules.Defs = []domain.ModuleDef{on(feed.Def()), on(simplePages.Def()), on(penalties.Def()), on(polls.Def()), on(property.Def()), on(projects.Def()),
-		vehicles.Def(), doors.Def(), domain.JoinGuardDef(), domain.GuestPassesDef()}
+		vehicles.Def(), doors.Def(), documents.Def(), domain.JoinGuardDef(), domain.GuestPassesDef()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -176,6 +178,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Projects:         projects,
 		Vehicles:         vehicles,
 		Doors:            doors,
+		Documents:        documents,
 		CommunityReports: &domain.CommunityReportService{R: r, Now: clock, Modules: modules, I18n: tr, DefaultLocale: defLocale, Location: time.UTC},
 		Stock:            stock,
 		Property:         property,
@@ -202,7 +205,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	e.api.Roles = &domain.RoleService{R: r, Now: clock, DefaultLocale: defLocale}
 	e.api.SiteSettings = &domain.SiteSettingsService{R: r, Now: clock, Pages: e.api.Pages, Data: e.api.Data}
 	e.api.Pages.OnPublished = e.api.SiteSettings.Refresh
-	e.api.Proposals = &domain.ProposalService{R: r, Now: clock, Kinds: domain.MergeKinds(domain.DataProposalKinds(data, tr), domain.StockProposalKinds(stock, tr), domain.ModuleProposalKinds(modules, tr)), Notifier: notifier,
+	e.api.Proposals = &domain.ProposalService{R: r, Now: clock, Kinds: domain.MergeKinds(domain.DataProposalKinds(data, tr), domain.StockProposalKinds(stock, tr), domain.ModuleProposalKinds(modules, tr), domain.DocumentProposalKinds(documents, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: defLocale, PublicURL: "https://example.com"}
 	e.api.ReportCards = &domain.ReportCards{R: r, Now: clock, I18n: tr, Notifier: notifier, Draw: e.api.Reports, Polls: polls, Projects: projects,
 		Community: e.api.CommunityReports, Messengers: domain.Messengers{"telegram": e.msgr}, DefaultLocale: defLocale,

@@ -431,7 +431,7 @@ a.project { color: inherit; }
     .hl-cta p { color: #BFD0CC; font-size: 17px; max-width: 540px; margin: 0 auto 28px; }
     .hl-cta .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
     .hl-cta .btn-ghost { background: rgba(255,255,255,.06); color: var(--hl-ink); border-color: rgba(255,255,255,.16); }
-    .hl-cta .small { margin: 22px 0 0; font-size: 14px; color: var(--hl-ink-2); }
+    .hl-cta .small { margin: 22px auto 0; font-size: 14px; color: var(--hl-ink-2); }
     .hl-cta .small a { color: var(--hl-ink); border-bottom: 1px solid rgba(32,201,151,.5); }
 
     .hl-top > *, .ai-grid > *, .split > *, .run-grid > * { min-width: 0; }

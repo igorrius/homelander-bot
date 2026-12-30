@@ -4,6 +4,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { BootScreen } from './components/BootScreen'
+import { NewRelease } from './components/NewRelease'
 import { ServiceOutage } from './components/ServiceOutage'
 import { SessionWatcher } from './components/SessionWatcher'
 import { SiteLocale } from './components/SiteLocale'
@@ -116,6 +117,10 @@ const ProjectsSiteRoute = lazy(() => loadFresh(() => import('./pages/projects/Pu
 const PublicProjectPage = lazy(() => loadFresh(() => import('./pages/projects/PublicProjects')).then((m) => ({ default: m.PublicProjectPage })))
 
 const LoginLinkPage = lazy(() => loadFresh(() => import('./pages/LoginLinkPage')).then((m) => ({ default: m.LoginLinkPage })))
+const DocumentsSiteRoute = lazy(() => loadFresh(() => import('./pages/documents/PublicDocuments')).then((m) => ({ default: m.DocumentsSiteRoute })))
+const DocumentLinkPage = lazy(() => loadFresh(() => import('./pages/documents/PublicDocuments')).then((m) => ({ default: m.DocumentLinkPage })))
+const MyDocumentsPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyDocumentsPage')).then((m) => ({ default: m.MyDocumentsPage })))
+const DocumentsAdminPage = lazy(() => loadFresh(() => import('./pages/admin/documents/DocumentsAdminPage')).then((m) => ({ default: m.DocumentsAdminPage })))
 const LoginPage = lazy(() => loadFresh(() => import('./pages/LoginPage')).then((m) => ({ default: m.LoginPage })))
 const OAuthAuthorizePage = lazy(() => loadFresh(() => import('./pages/OAuthAuthorizePage')).then((m) => ({ default: m.OAuthAuthorizePage })))
 const RegisterPage = lazy(() => loadFresh(() => import('./pages/RegisterPage')).then((m) => ({ default: m.RegisterPage })))
@@ -129,6 +134,7 @@ export default function App() {
       <SiteTitle />
       <SessionWatcher />
       <ServiceOutage />
+      <NewRelease />
       <AppErrorBoundary>
       <Suspense fallback={<BootScreen />}>
       <Routes>
@@ -166,6 +172,7 @@ export default function App() {
           <Route path="meetings" element={<MyMeetingsPage />} />
           <Route path="meetings/:id" element={<MyMeetingPage />} />
           <Route path="meetings/:id/votes/:vote" element={<MyVotePage />} />
+          <Route path="documents" element={<MyDocumentsPage />} />
           <Route path="m/:module/:page" element={<ModulePageScreen surface="cabinet" />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
@@ -245,6 +252,7 @@ export default function App() {
           <Route path="m/:module/:page" element={<ModulePageScreen surface="admin" />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="backups" element={<BackupsPage />} />
+          <Route path="documents" element={<DocumentsAdminPage />} />
           <Route path="privacy" element={<PrivacyPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="*" element={<NotFoundPage />} />
@@ -253,6 +261,8 @@ export default function App() {
         <Route path="/p/:slug" element={<SimplePageRoute />} />
         <Route path="/projects" element={<ProjectsSiteRoute />} />
         <Route path="/projects/:id" element={<PublicProjectPage />} />
+        <Route path="/documents" element={<DocumentsSiteRoute />} />
+        <Route path="/documents/:code" element={<DocumentLinkPage />} />
         <Route path="/:page" element={<SitePageRoute />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

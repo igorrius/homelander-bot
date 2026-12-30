@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { qka } from './admin'
 import { api, ApiError } from './client'
 import type {
   LocalizedText, PagesSettings, PostDelivery, RenderedMarkdown, SimplePage, SimplePageItem, SimplePageRead, SimpleVersion, SimpleVersionFull,
@@ -18,9 +19,10 @@ export const qks = {
   read: (slug: string, v: number | null, lang: string) => ['simplePage', slug, v, lang] as const,
 }
 
-/** After any change: lists, the page and what readers see may differ. */
+/** After any change: lists, the page, the menu's count of drafts and what readers see may differ. */
 function changed(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: qks.admin })
+  void qc.invalidateQueries({ queryKey: qka.summary })
   void qc.invalidateQueries({ queryKey: qks.visible })
   void qc.invalidateQueries({ queryKey: ['simplePage'] })
 }

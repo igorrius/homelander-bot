@@ -2,7 +2,8 @@ import { Alert, Loader, Stack, Tabs } from '@mantine/core'
 import { IconAdjustments, IconDeviceMobile, IconHome, IconLayout, IconPalette, IconWorld } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
-import { useAdminSite } from '../../api/admin'
+import { useAdminSite, useSummary } from '../../api/admin'
+import { CountBadge } from '../../components/CountBadge'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { SiteAppearanceTab } from './SiteAppearanceTab'
@@ -22,13 +23,16 @@ export function SiteSection() {
   const p = params.get('tab')
   const tab: Tab = tabs.find((x) => x === p) ?? 'pages'
   const site = useAdminSite()
+  // The same number as in the menu: drafts an agent left for an admin to decide on, not the admins' own.
+  const drafts = useSummary().data?.agentSiteDrafts ?? 0
   return (
     <Stack>
       <PageHeader icon={IconWorld} title={t('admin.site.title')} description={t('admin.site.description')}
         actions={tab === 'pages' && <UploadZipButton />} />
       <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'pages' }, { replace: true })} keepMounted={false}>
         <Tabs.List mb="lg">
-          <Tabs.Tab value="pages" leftSection={<IconLayout size={16} />}>{t('admin.site.tabs.pages')}</Tabs.Tab>
+          <Tabs.Tab value="pages" leftSection={<IconLayout size={16} />}
+            rightSection={drafts > 0 && <CountBadge size="sm" n={drafts} data-testid="site-drafts-count" />}>{t('admin.site.tabs.pages')}</Tabs.Tab>
           <Tabs.Tab value="settings" leftSection={<IconAdjustments size={16} />}>{t('admin.site.tabs.settings')}</Tabs.Tab>
           <Tabs.Tab value="appearance" leftSection={<IconPalette size={16} />}>{t('admin.site.tabs.appearance')}</Tabs.Tab>
           <Tabs.Tab value="menu" leftSection={<IconDeviceMobile size={16} />}>{t('admin.site.tabs.menu')}</Tabs.Tab>

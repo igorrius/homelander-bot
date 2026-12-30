@@ -1,4 +1,5 @@
 import { isGatewayStatus, suspectOutage } from '../lib/outage'
+import { noteBuild } from '../lib/release'
 
 /** Error returned by the API as {"error":{"code":...}}. */
 export class ApiError extends Error {
@@ -30,6 +31,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set('Content-Type', 'application/json')
   }
   const res = await fetch(`/api/v1${path}`, { ...init, headers, credentials: 'same-origin' })
+  noteBuild(res)
   const body: unknown = res.status === 204 ? null : await res.json().catch(() => null)
   if (!res.ok) {
     const error = (body as { error?: { code?: string; fields?: Record<string, string>; details?: Record<string, string> } } | null)?.error
@@ -46,6 +48,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
  */
 export async function apiBlob(path: string): Promise<Blob> {
   const res = await fetch(`/api/v1${path}`, { headers: { 'X-Requested-With': 'homelander' }, credentials: 'same-origin' })
+  noteBuild(res)
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null
     if (!body?.error?.code && isGatewayStatus(res.status)) void suspectOutage()
