@@ -3,7 +3,7 @@ import { IconDatabase, IconLock } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BackLink } from '../../components/BackLink'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { publicDataUrl, useDataItem, useDeleteDataItem, usePatchDataItem } from '../../api/data'
 import { isCoreOwner, useModuleName } from '../../api/modules'
 import { pickText } from '../../api/installedModules'
@@ -94,6 +94,8 @@ export function DataItemPage() {
   const { t } = useTranslation()
   const { key = '' } = useParams()
   const navigate = useNavigate()
+  // The list as it was left: with its search and filter.
+  const list = `/admin/data${(useLocation().state as { list?: string } | null)?.list ?? ''}`
   const q = useDataItem(key)
   const del = useDeleteDataItem()
   if (q.isPending) return <Loader />
@@ -103,11 +105,11 @@ export function DataItemPage() {
   const kind = item.kind === 'value' ? `${t('admin.data.kind.value')} · ${t(`admin.data.type.${item.valueType}`)}` : t('admin.data.kind.table')
   return (
     <Stack>
-      <BackLink to="/admin/data">{t('admin.data.back')}</BackLink>
+      <BackLink to={list}>{t('admin.data.back')}</BackLink>
       <PageHeader icon={IconDatabase} title={item.key} description={kind}
         actions={!owned && (
           <ConfirmButton color="red" variant="light" message={t('admin.data.deleteItemConfirm', { key: item.key })}
-            onConfirm={() => del.mutate(item.key, { onSuccess: () => navigate('/admin/data') })}>
+            onConfirm={() => del.mutate(item.key, { onSuccess: () => navigate(list) })}>
             {t('admin.data.deleteItem')}
           </ConfirmButton>
         )} />

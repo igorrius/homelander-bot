@@ -1,12 +1,14 @@
-import { Alert, Anchor, Badge, Button, Group, Loader, SegmentedControl, Stack, Table, Text } from '@mantine/core'
-import { IconDatabase, IconPlus, IconPuzzle } from '@tabler/icons-react'
+import { Alert, Anchor, Badge, Button, CloseButton, Group, Highlight, Loader, SegmentedControl, Stack, Table, Text, TextInput } from '@mantine/core'
+import { IconDatabase, IconPlus, IconPuzzle, IconSearch } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useDataItems } from '../../api/data'
-import { isCoreOwner, useModuleName } from '../../api/modules'
+import { isCoreOwner, useModuleName, useModuleNames } from '../../api/modules'
 import { visibilities, type DataItem, type Visibility } from '../../api/types'
+import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
+import { matchDataItem, searchWords } from '../../lib/dataSearch'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { DataCreateModal } from './DataCreateModal'
@@ -36,8 +38,26 @@ export function DataPage() {
   const { t, i18n } = useTranslation()
   const items = useDataItems()
   const [creating, setCreating] = useState(false)
-  const [filter, setFilter] = useState<Visibility | 'all'>('all')
-  const shown = items.data?.filter((it) => filter === 'all' || it.visibility === filter) ?? []
+  const nameOf = useModuleNames()
+  // The search and the filter live in the address, so opening an item and coming back keeps them.
+  const [params, setParams] = useSearchParams()
+  const q = params.get('q') ?? ''
+  const access = params.get('access')
+  const filter = visibilities.find((v) => v === access) ?? 'all'
+  const set = (k: string, v: string) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (v) next.set(k, v)
+      else next.delete(k)
+      return next
+    }, { replace: true })
+  const words = searchWords(q)
+  const shown = (items.data ?? []).flatMap((it) => {
+    if (filter !== 'all' && it.visibility !== filter) return []
+    const match = matchDataItem(it, it.owner ? nameOf(it.owner, it.ownerName) : '', words)
+    return match ? [{ it, columns: match.columns }] : []
+  })
+  const back = { list: params.size > 0 ? `?${params}` : '' }
   return (
     <Stack>
       <PageHeader icon={IconDatabase} title={t('admin.data.title')} description={t('admin.data.description')}
@@ -50,9 +70,18 @@ export function DataPage() {
         <Text c="dimmed">{t('admin.data.empty')}</Text>
       ) : (
         <>
-        <SegmentedControl aria-label={t('admin.data.filterLabel')} size="xs" style={{ alignSelf: 'flex-start' }} value={filter}
-          onChange={(v) => setFilter(v as Visibility | 'all')}
+        <Group gap="sm">
+        <TextInput leftSection={<IconSearch size={16} />} placeholder={t('admin.data.search')} aria-label={t('admin.data.search')} value={q}
+          maw={{ sm: 420 }} miw={260} style={{ flex: 1 }} onChange={(e) => set('q', e.currentTarget.value)}
+          rightSection={q ? <CloseButton size="sm" aria-label={t('common.clear')} onClick={() => set('q', '')} /> : undefined} />
+        <SegmentedControl aria-label={t('admin.data.filterLabel')} size="sm" value={filter}
+          onChange={(v) => set('access', v === 'all' ? '' : (v as Visibility))}
           data={[{ value: 'all', label: t('admin.data.filterAll') }, ...visibilities.map((v) => ({ value: v, label: t(`admin.data.visibility.${v}`) }))]} />
+        </Group>
+        {shown.length === 0 ? (
+          <EmptyState icon={IconSearch} title={t('admin.data.noMatch')} hint={t('admin.data.noMatchHint')}
+            action={<Button variant="light" onClick={() => setParams({}, { replace: true })}>{t('admin.data.showAll')}</Button>} />
+        ) : (
         <Table.ScrollContainer minWidth={640}>
         <Table striped>
           <Table.Thead>
@@ -65,11 +94,16 @@ export function DataPage() {
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {shown.map((it) => (
+            {shown.map(({ it, columns }) => (
               <Table.Tr key={it.key}>
                 <Table.Td>
-                  <Anchor component={Link} to={`/admin/data/${it.key}`} ff="monospace">{it.key}</Anchor>
-                  {it.description && <Text size="xs" c="dimmed">{it.description}</Text>}
+                  <Anchor component={Link} to={`/admin/data/${it.key}`} state={back} ff="monospace">
+                    <Highlight component="span" inherit highlight={words}>{it.key}</Highlight>
+                  </Anchor>
+                  {it.description && <Highlight size="xs" c="dimmed" highlight={words}>{it.description}</Highlight>}
+                  {columns.length > 0 && (
+                    <Highlight size="xs" highlight={words}>{t('admin.data.inColumns', { names: columns.join(', ') })}</Highlight>
+                  )}
                   <OwnerBadges item={it} />
                 </Table.Td>
                 <Table.Td>
@@ -89,6 +123,7 @@ export function DataPage() {
           </Table.Tbody>
         </Table>
         </Table.ScrollContainer>
+        )}
         </>
       )}
       <DataCreateModal opened={creating} onClose={() => setCreating(false)} />
