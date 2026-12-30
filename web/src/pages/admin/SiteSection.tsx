@@ -2,8 +2,7 @@ import { Alert, Loader, Stack, Tabs } from '@mantine/core'
 import { IconAdjustments, IconDeviceMobile, IconHome, IconLayout, IconPalette, IconWorld } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
-import { useAdminSite } from '../../api/admin'
-import { usePageVersions } from '../../api/pages'
+import { useAdminSite, useSummary } from '../../api/admin'
 import { CountBadge } from '../../components/CountBadge'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
@@ -24,7 +23,8 @@ export function SiteSection() {
   const p = params.get('tab')
   const tab: Tab = tabs.find((x) => x === p) ?? 'pages'
   const site = useAdminSite()
-  const drafts = usePageVersions().data?.filter((v) => v.status === 'draft').length ?? 0
+  // The same number as in the menu: drafts an agent left for an admin to decide on, not the admins' own.
+  const drafts = useSummary().data?.agentSiteDrafts ?? 0
   return (
     <Stack>
       <PageHeader icon={IconWorld} title={t('admin.site.title')} description={t('admin.site.description')}

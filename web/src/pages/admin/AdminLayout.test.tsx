@@ -102,8 +102,8 @@ describe('AdminLayout', () => {
     await waitFor(() => expect(screen.getByTestId('menu-waiting')).toHaveAttribute('data-waiting', 'true'))
   })
 
-  it('shows Site with the number of drafts in its folded group, and only Site', async () => {
-    mockApi({ ...adminRoutes, 'GET /admin/summary': { body: { pendingApplications: 0, siteDrafts: 2 } } })
+  it('shows Site with the number of agent drafts in its folded group, and only Site', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/summary': { body: { pendingApplications: 0, agentSiteDrafts: 2 } } })
     renderApp('/admin/users')
     const link = await screen.findByRole('link', { name: new RegExp(`^${uk.admin.nav.site}`) })
     expect(within(link).getByText('2')).toBeInTheDocument()
