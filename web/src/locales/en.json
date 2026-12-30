@@ -992,6 +992,11 @@
       "visibilityHint": "Everyone: guests too. Residents: logged-in residents and admins. Admins: only admins, here and through the AI agent; never on the site. Pages published on the site can show residents-level data to logged-in residents.",
       "filterLabel": "Show",
       "filterAll": "All",
+      "search": "Key, description, module or column",
+      "noMatch": "Nothing found",
+      "noMatchHint": "The search looks at the key, description, module and columns, not at what the rows hold.",
+      "showAll": "Show all",
+      "inColumns": "Columns: {{names}}",
       "rows": "Rows",
       "updated": "Updated",
       "empty": "No data yet.",
@@ -1028,7 +1033,8 @@
       "ownedAlert": "Managed by module \"{{name}}\": only who can see it can be changed here.",
       "ownedOffAlert": "The module is off, so this data reaches neither the site nor residents now.",
       "coreOwner": {
-        "premises": "Housing stock"
+        "premises": "Housing stock",
+        "site": "Site"
       },
       "ownerCore": "System: {{name}}",
       "ownedAlertCore": "Managed by the system (\"{{name}}\"): only who can see it can be changed here.",
@@ -3672,6 +3678,7 @@
     "none": "No labels yet: create them under Chats → Labels."
   },
   "common": {
+    "clear": "Clear",
     "save": "Save",
     "cancel": "Cancel",
     "add": "Add",

@@ -27,16 +27,24 @@ export function useModuleEnabled(code: string): boolean | undefined {
 
 /** A module's localized name by its code; the code itself until the list loads. */
 /** Owners of data items that are parts of the system, not modules (they cannot be turned off). */
-export const isCoreOwner = (code: string | null | undefined) => code === 'premises'
+export const isCoreOwner = (code: string | null | undefined) => code === 'premises' || code === 'site'
 
 export function useModuleName(code: string, names?: Record<string, string>): string {
+  return useModuleNames()(code, names)
+}
+
+/** The same for a list: a function that names any module by its code. */
+export function useModuleNames(): (code: string, names?: Record<string, string>) => string {
   const { t, i18n } = useTranslation()
-  const m = useAdminModules().data?.find((x) => x.code === code)
-  if (m) return t(m.nameKey)
-  // A module an agent built carries its own name, by language.
-  if (names && Object.keys(names).length > 0) return names[i18n.language] ?? names.en ?? Object.values(names)[0]
-  // Parts of the system that are not modules (the housing stock) have their own name.
-  return t(`admin.data.coreOwner.${code}`, { defaultValue: code })
+  const modules = useAdminModules().data
+  return (code, names) => {
+    const m = modules?.find((x) => x.code === code)
+    if (m) return t(m.nameKey)
+    // A module an agent built carries its own name, by language.
+    if (names && Object.keys(names).length > 0) return names[i18n.language] ?? names.en ?? Object.values(names)[0]
+    // Parts of the system that are not modules (the housing stock, the site) have their own name.
+    return t(`admin.data.coreOwner.${code}`, { defaultValue: code })
+  }
 }
 
 /** Turns a module on or off. */

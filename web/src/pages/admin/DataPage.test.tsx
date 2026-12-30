@@ -42,6 +42,25 @@ describe('DataPage', () => {
     expect(screen.getByText('contacts')).toBeInTheDocument()
   })
 
+  it('searches, together with the filter, and keeps both after opening an item', async () => {
+    mockApi({ ...routes, 'GET /admin/data/dues.paid': { body: { item: dues, rows: [] } } })
+    const { user } = renderApp('/admin/data')
+    const search = await screen.findByRole('textbox', { name: uk.admin.data.search })
+    await user.type(search, 'phone')
+    expect(screen.getByRole('link', { name: 'contacts' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'house.address' })).not.toBeInTheDocument()
+    await user.clear(search)
+    await user.type(search, 'nowhere')
+    expect(screen.getByText(uk.admin.data.noMatch)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.admin.data.showAll }))
+    await user.type(search, 'dues')
+    await user.click(screen.getByText(uk.admin.data.visibility.residents, { selector: 'label *' }))
+    await user.click(screen.getByRole('link', { name: 'dues.paid' }))
+    await user.click(await screen.findByRole('link', { name: uk.admin.data.back }))
+    expect(await screen.findByRole('textbox', { name: uk.admin.data.search })).toHaveValue('dues')
+    expect(screen.queryByRole('link', { name: 'contacts' })).not.toBeInTheDocument()
+  })
+
   it('creates a value and opens it', async () => {
     const created = { ...dataItems[1], key: 'house.phone', value: null }
     const { calls } = mockApi({ ...routes, 'POST /admin/data': { status: 201, body: created }, 'GET /admin/data/house.phone': { body: { item: created, rows: [] } } })
