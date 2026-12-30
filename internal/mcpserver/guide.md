@@ -46,7 +46,8 @@ What that means:
 - `fetch` may reach only this site (`connect-src 'self'`) — that is how you read public data.
 - Links that should open in the whole window (for example to `/login` or `/register`) need
   `target="_top"`: `<a href="/register" target="_top">Join</a>`. Other links may use
-  `target="_blank"`.
+  `target="_blank"`; in the installed app on a phone such a link of this site (a document, say) opens in
+  the same window, so the phone's back button returns to your page.
 - Phone, e-mail and other app links (`tel:`, `mailto:`, `sms:`, `geo:`, …) and links to other sites
   work as plain `<a href>`: Homelander opens an app link in the whole window (the phone's dialer or
   mail app takes it, the site stays open) and another site in a new tab, because the page's own
