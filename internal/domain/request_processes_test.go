@@ -3,6 +3,7 @@ package domain_test
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -261,5 +262,20 @@ func TestProcessFieldsConditionsApprovals(t *testing.T) {
 	}
 	if v := r.view(r.dispatcher, req.ID); v.State != "in_work" {
 		t.Fatalf("after two = %s", v.State)
+	}
+}
+
+// A graph given to be saved often shares its lists with the built-in process, which every request reads.
+func TestSaveProcessDraftLeavesTheGivenGraph(t *testing.T) {
+	r := newReqEnv(t)
+	g := clone(domain.BasicProcess)
+	g.Nodes[0].ID = " " + g.Nodes[0].ID
+	g.Edges[0].ID += " "
+	want := clone(g)
+	if _, _, err := r.svc.SaveProcessDraft(ctx, "basic", nil, g, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(g, want) {
+		t.Errorf("the given graph was changed: %+v", g)
 	}
 }
