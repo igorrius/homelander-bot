@@ -15,7 +15,7 @@ phone in the bot → **Active**
    sends them to the bot: they share their phone there, and the bot opens the same form with the
    number already confirmed, so approval lets them in at once. Someone without Telegram presses
    **I don't have Telegram**, confirms in a short warning that they really have none and will contact
-   the admins themselves to confirm the account, and types the number in the form. They fill in name, their apartment and **I am** (owner, tenant, …), and agrees to the terms. The
+   the admins themselves to confirm the account, and types the number in the form. They fill in name, their apartment and **I am** (owner, tenant, …), and agree to the terms. The
    apartment is found by its number: typing "512" offers "Section 3 · apt 512", so there is no house
    to pick. Parking places, storage rooms and non-residential premises can be found the same way (see
    [Housing stock](stock.md#registration)). **Add another premise** lists more of them in the same

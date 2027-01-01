@@ -8,7 +8,7 @@ Your version is at the bottom of the admin menu.
 
 ## 1.67: pets and found animals {#v1-67}
 
-*January 2027*
+*January 1, 2027*
 
 ![My pets and a found dog waiting for an answer](/screenshots/en/cabinet-pets-light.webp){.shot .phone .light-only}
 ![My pets and a found dog waiting for an answer](/screenshots/en/cabinet-pets-dark.webp){.shot .phone .dark-only}

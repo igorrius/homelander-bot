@@ -46,8 +46,8 @@ features:
     title: Requests
     details: Residents report a leak or a broken lift with photos in the cabinet or the bot; a dispatcher files phone calls. Each category's team takes them on, the resident hears about every step, and admins draw the process in a visual editor, with approvals and deadlines. A stopped lift can open a request by itself.
   - icon: ✍️
-    title: Documents for signature
-    details: Upload a PDF and choose who signs. People sign it with Diia.Signature or any qualified e-signature (КЕП), or right on the page with a key file, and the server checks every signature itself against Ukraine's trusted list.
+    title: Documents and signatures
+    details: Keep the charter, budgets and forms in one place, each for everyone, residents or admins. Or upload a PDF and choose who signs. People sign it with Diia.Signature or any qualified e-signature (КЕП), or right on the page with a key file, and the server checks every signature itself against Ukraine's trusted list.
   - icon: 🏛
     title: General meetings
     details: Co-owners vote with the weight of the area they own, on paper or in the cabinet with a qualified signature. The system prints the sheets, counts the votes, reminds those who haven't voted and prepares the minutes and reports.
@@ -55,8 +55,8 @@ features:
     title: Doorbell and doors by QR code
     details: A visitor scans the sign at the entrance or the sticker on a flat's door and rings the flat through the bot. With a module for your lock or barrier, residents and the guests they expect open it by the same code.
   - icon: 🚗
-    title: Cars and "call the owner"
-    details: Residents register their cars; when one blocks the way, anyone types its plate and every owner gets the call at once. A QR code under the windshield lets someone from outside call too. A phone number is shared only when its owner taps.
+    title: Cars, pets and "call the owner"
+    details: Residents register their cars; when one blocks the way, anyone types its plate and every owner gets the call at once. A QR code under the windshield lets someone from outside call too. A found dog gets home the same way, by the code on its tag, or by a photo sent to those who have such a pet. A phone number is shared only when its owner taps.
   - icon: 🏢
     title: Premises register
     details: Houses, entrances and floors from a few rules, areas, owners with shares and documents an admin checks, owners imported from a spreadsheet, custom fields, and an export for an audit.
