@@ -13,7 +13,7 @@ import (
 func TestMergeCoversUserColumns(t *testing.T) {
 	moved := []string{
 		"residencies.user_id", "user_roles.user_id", "property_owners.user_id", "powers_of_attorney.rep_user_id",
-		"vehicles.user_id", "requests.author_user_id", "requests.on_behalf_user_id", "request_followers.user_id",
+		"vehicles.user_id", "pets.user_id", "requests.author_user_id", "requests.on_behalf_user_id", "request_followers.user_id",
 		"request_assignees.user_id", "project_team.user_id", "sign_identities.user_id", "person_notes.user_id",
 		"door_rings.user_id", "door_blocks.user_id", "channels.user_id", "guest_passes.issued_by", "guest_passes.accepted_user_id",
 		// Moved in open polls and questionnaires through their units (u<id>); the actor columns stay.
@@ -25,6 +25,7 @@ func TestMergeCoversUserColumns(t *testing.T) {
 		"bot_menu_queue.user_id", "outbox.user_id", "pinned_messages.user_id", "poll_messages.user_id",
 		"project_bot_dialogs.user_id", "project_contribution_messages.user_id", "module_page_keys.user_id",
 		"module_member_tags.user_id", "vehicle_call_messages.user_id", "vehicle_call_targets.user_id",
+		"pet_call_messages.user_id", "pet_call_targets.user_id", "pet_calls.caller_id",
 		"door_call_messages.user_id", "door_call_targets.user_id", "door_calls.caller_id",
 		"vehicle_calls.caller_id", "consent_events.user_id", "sign_signers.user_id", "meeting_esheets.user_id", "invitations.accepted_user_id",
 		"proposals.user_id", "request_entries.author_user_id",
@@ -49,7 +50,7 @@ func TestMergeCoversUserColumns(t *testing.T) {
 		"request_processes.updated_by", "resident_list.created_by", "service_accounts.created_by", "sign_documents.cancelled_by",
 		"sign_documents.created_by", "sign_files.uploaded_by", "sign_identities.confirmed_by", "sign_signatures.reviewed_by",
 		"sign_signatures.uploaded_by", "simple_page_versions.created_by", "simple_page_versions.published_by",
-		"simple_page_versions.updated_by", "simple_pages.created_by", "vehicle_calls.answered_by", "door_calls.answered_by",
+		"simple_page_versions.updated_by", "simple_pages.created_by", "vehicle_calls.answered_by", "pet_calls.answered_by", "door_calls.answered_by",
 		// A merged account points at the primary.
 		"users.merged_into",
 	}

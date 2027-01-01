@@ -6,6 +6,39 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.67: pets and found animals {#v1-67}
+
+*January 2027*
+
+![My pets and a found dog waiting for an answer](/screenshots/en/cabinet-pets-light.webp){.shot .phone .light-only}
+![My pets and a found dog waiting for an answer](/screenshots/en/cabinet-pets-dark.webp){.shot .phone .dark-only}
+
+**What it is for.** A dog runs about the yard and nobody knows whose it is. Now a neighbour scans its tag or sends a photo, and the owner
+gets a message in the bot at once.
+
+**How to turn it on** (admins): open **Modules and integrations → Modules** and switch on **Pets**. To show the photo of an animal nobody has
+claimed in a chat, choose a label in **Community affairs → Pets → Settings**.
+
+**Add your pet** (residents): open **My pets** in the cabinet and press **Add**. One line is enough: "Lara, a red dachshund". Then
+either press **QR code** and order a tag with that file at any engraving shop, or scan the tag the pet already wears.
+
+**Found an animal?** Press **I found an animal** on the cabinet home. Scan the tag or type its code; without a tag, add a photo, and
+residents who have such a pet get it with the button **It's mine**.
+
+![A pet's QR code with files for a tag](/screenshots/en/cabinet-pet-qr-light.webp){.shot .phone .light-only}
+![A pet's QR code with files for a tag](/screenshots/en/cabinet-pet-qr-dark.webp){.shot .phone .dark-only}
+
+**Good to know:**
+
+- Another service's tag, such as Animal ID, reaches the owner here only when it is scanned in Homelander. An ordinary phone camera
+  opens that service's site, as before.
+- The finder doesn't see the owner's name, flat or phone until the owner sends the number.
+- A finder from outside needs Telegram and shares their phone first. For those without it an owner can show their own phone on the
+  code's page.
+- Homelander gives the file for a tag; the tag itself is made by a shop.
+
+More: [Pets](guide/pets.md).
+
 ## 1.66: documents of the community {#v1-66}
 
 *December 30, 2026*

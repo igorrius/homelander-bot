@@ -187,6 +187,7 @@ export const permissionCatalog: PermissionDef[] = [
   { key: 'penalties.manage', group: 'work', risk: false, implies: [] },
   { key: 'projects.manage', group: 'work', risk: false, implies: ['people.view'] },
   { key: 'vehicles.manage', group: 'work', risk: false, implies: [] },
+  { key: 'pets.manage', group: 'work', risk: false, implies: [] },
   { key: 'reports.view', group: 'work', risk: false, implies: [] },
   { key: 'signs.manage', group: 'work', risk: false, implies: [] },
   { key: 'roles.manage', group: 'system', risk: true, implies: [] },

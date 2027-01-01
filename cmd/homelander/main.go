@@ -219,9 +219,21 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	vehicles := &domain.VehicleService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
 		Limits: limits, PublicURL: cfg.PublicURL.String(), Secret: cfg.AppSecret}
 	doors := &domain.DoorService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
-		Limits: limits, PublicURL: cfg.PublicURL.String(), Secret: cfg.AppSecret, OnScan: vehicles.Forget}
-	vehicles.OnDialog = doors.Forget
+		Limits: limits, PublicURL: cfg.PublicURL.String(), Secret: cfg.AppSecret}
 	fileStore := &domain.FileService{R: repos, Now: now, Store: documents, Secret: cfg.AppSecret, Log: log}
+	pets := &domain.PetService{R: repos, Now: now, Modules: modules, Files: fileStore, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
+		Limits: limits, PublicURL: cfg.PublicURL.String(), Secret: cfg.AppSecret}
+	// One account talks about one thing at a time: a dialog started anywhere ends the others.
+	forget := func(others ...interface {
+		Forget(messenger, externalID string)
+	}) func(string, string) {
+		return func(messenger, externalID string) {
+			for _, o := range others {
+				o.Forget(messenger, externalID)
+			}
+		}
+	}
+	vehicles.OnDialog, doors.OnScan, pets.OnDialog = forget(doors, pets), forget(vehicles, pets), forget(vehicles, doors)
 	library := &domain.DocumentLibrary{R: repos, Now: now, Modules: modules, Data: data, Files: fileStore, PublicURL: cfg.PublicURL.String()}
 	requests := &domain.RequestService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
 		Region: cfg.DefaultPhoneRegion, PublicURL: cfg.PublicURL.String(), Store: documents}
@@ -236,8 +248,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Signatures: signatures, Notifier: notifier, PublicURL: cfg.PublicURL.String()}
 	signatures.Sources = map[string]domain.SignSource{domain.SignSourceMeeting: meetings.SignSource()}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def(),
-		vehicles.Def(), doors.Def(), requests.Def(), signatures.Def(), meetings.Def(), library.Def(), domain.JoinGuardDef(), domain.GuestPassesDef()}
-	users.EraseHooks = append(users.EraseHooks, signatures.EraseSigner)
+		vehicles.Def(), pets.Def(), doors.Def(), requests.Def(), signatures.Def(), meetings.Def(), library.Def(), domain.JoinGuardDef(), domain.GuestPassesDef()}
+	users.EraseHooks = append(users.EraseHooks, signatures.EraseSigner, pets.EraseUser)
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
@@ -280,7 +292,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		PublicURL: cfg.PublicURL.String(), DefaultLocale: siteLocale, Notifier: notifier}
 	users.Privacy, projects.Privacy, property.Privacy, polls.Privacy = privacySvc, privacySvc, privacySvc, privacySvc
 	signatures.Privacy = privacySvc
-	vehicles.Privacy = privacySvc
+	vehicles.Privacy, pets.Privacy = privacySvc, privacySvc
 	if err := privacySvc.Ensure(ctx); err != nil {
 		return fmt.Errorf("privacy rules: %w", err)
 	}
@@ -370,6 +382,10 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleCommand("car", vehicles)
 	bot.HandleText(vehicles)
 	bot.HandleStart(domain.VehicleQRStartPrefix, vehicles)
+	bot.HandleButtons(domain.PetButtonPrefix, pets, "")
+	bot.HandleText(pets)
+	bot.HandleLocation(pets)
+	bot.HandleStart(domain.PetQRStartPrefix, pets)
 	bot.HandleButtons(domain.DoorButtonPrefix, doors, "")
 	bot.HandleText(doors)
 	bot.HandleStart(domain.DoorStartPrefix, doors)
@@ -383,7 +399,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		bot.SetFiles(api)
 	}
 	projects.BotURL, projects.LoginLink, projects.Messengers, projects.Feed = bot.BotURL, auth.CreateLoginLink, messengers, feed
-	vehicles.Messengers, doors.Messengers = messengers, messengers
+	vehicles.Messengers, doors.Messengers, pets.Messengers = messengers, messengers, messengers
 	requests.LoginLink, requests.Messengers = auth.CreateLoginLink, messengers
 	questionnaires.BotURL, questionnaires.LoginLink, questionnaires.Messengers = bot.BotURL, auth.CreateLoginLink, messengers
 	bot.HandleStart("q_", questionnaires)
@@ -417,7 +433,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	// Guest passes (#412): temporary use of modules' actions in the bot, issued by residents and admins.
 	guests := &domain.GuestPassService{R: repos, Now: now, Secret: cfg.AppSecret, Region: cfg.DefaultPhoneRegion, Limits: limits,
 		Notifier: notifier, Messengers: messengers, I18n: tr, DefaultLocale: siteLocale, BotURL: bot.BotURL, Alerts: alerts, Log: log}
-	auth.Guests, auth.Vehicles, auth.Doors = guests, vehicles, doors
+	auth.Guests, auth.Vehicles, auth.Doors, auth.Pets = guests, vehicles, doors, pets
 	doors.Runtime, doors.Guests = moduleRuntime, guests
 	bot.HandleStart(domain.GuestPassStartPrefix, guests)
 	bot.HandleButtons(domain.GuestButtonPrefix, guests, "")
@@ -440,6 +456,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	worker.OnSent("project:", projects.StatusSent)
 	worker.OnSent("vcall:", vehicles.CallSent)
 	worker.OnSent("vcalla:", vehicles.AnnounceSent)
+	worker.OnSent(domain.PetCallOrigin, pets.Sent)
+	worker.OnSent(domain.PetAnnounceOrigin, pets.Sent)
 	worker.OnSent("door:", doors.CallSent)
 	notifier.Wake = worker.Wake
 	penaltyWorker := domain.NewPenaltyWorker(repos, now, moderators, notifier, log)
@@ -540,7 +558,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		domain.MeetingProposalKinds(meetings, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Roles: roles, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles, Doors: doors, Documents: library, Requests: requests, Signatures: signatures, Meetings: meetings,
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles, Pets: pets, Doors: doors, Documents: library, Requests: requests, Signatures: signatures, Meetings: meetings,
 		CommunityReports: communityReports, Life: life, ReportCards: reportCards, Invites: invites, Invitations: invitations, Guests: guests,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
@@ -558,7 +576,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports,
 		Questionnaires: questionnaires, Meetings: meetings, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Fields: fields, Modules: modules, Runtime: moduleRuntime,
-		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Doors: doors, Documents: library, Life: life, Requests: requests, Meetings: meetings, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
+		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Pets: pets, Doors: doors, Documents: library, Life: life, Requests: requests, Meetings: meetings, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
 		Health: tel, Meter: tel.Meter("homelander/mcp"), Roles: roles, PermissionTexts: permissionTexts, Guests: guests, Users: users}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))
@@ -612,6 +630,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
 	go domain.NewVehicleCallTimer(vehicles, log).Run(ctx)
 	go doors.RunTimer(ctx, log)
+	go pets.RunTimer(ctx, log)
 	go domain.RunRequestDeadlines(ctx, requests, log)
 	go domain.RunFileUploadsCleaner(ctx, fileStore, log)
 	go signatures.RunChecks(ctx)

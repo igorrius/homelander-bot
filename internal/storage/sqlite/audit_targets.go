@@ -53,6 +53,7 @@ var auditTargetKinds = map[string]auditTargetKind{
 	"module":             {query: `SELECT json_extract(manifest, '$.name'), 1, 0 FROM installed_modules WHERE code = ?`, byText: true},
 	"owner":              {query: `SELECT name, 0, 0 FROM property_owners WHERE id = ?`, personal: true},
 	"vehicle":            {query: `SELECT plate_norm, 0, user_id FROM vehicles WHERE id = ?`, personal: true},
+	"pet":                {query: `SELECT about, 0, user_id FROM pets WHERE id = ?`, personal: true},
 	"guest_pass_type":    {query: `SELECT name, 0, 0 FROM guest_pass_types WHERE id = ?`},
 	"guest_pass":         {query: `SELECT type_name, 0, 0 FROM guest_passes WHERE id = ?`},
 	"community_document": {query: `SELECT title, 0, 0 FROM community_documents WHERE id = ? AND deleted_at IS NULL`},

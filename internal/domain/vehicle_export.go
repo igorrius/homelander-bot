@@ -49,7 +49,7 @@ func (s *VehicleService) ExportRegister(ctx context.Context, w io.Writer, lang s
 	for _, r := range rows {
 		prem, ok := premises[r.UserID]
 		if !ok && s.I18n != nil {
-			if prem, err = s.premisesText(ctx, loc, r.UserID); err != nil {
+			if prem, err = s.people().premisesText(ctx, loc, r.UserID); err != nil {
 				return err
 			}
 			premises[r.UserID] = prem

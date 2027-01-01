@@ -152,6 +152,10 @@ func (t tools) moduleSettingsTable() map[string]moduleSettings {
 		out[domain.DoorbellCode] = settingsOf(d.Doors.Settings, d.Doors.SaveSettings,
 			"callsPerDay (1–500, default 30): how many rings of flats one visitor may make in a day.")
 	}
+	if d.Pets != nil {
+		out[domain.PetsCode] = settingsOf(d.Pets.Settings, d.Pets.SaveSettings,
+			"qrCalls (default true): residents may make a QR code for their pet's tag, by which anyone who shares their phone with the bot may call them. personPerDay (1–100): calls one person may make a day. waitMinutes (1–1440): after this long without an answer the finder is told, and a photo of an animal without a tag goes to announceLabelId. announceLabelId (0: off): a label whose chats and forum topics (and people) get that photo and the finder's note, no names. callHours (1–72): how long a call may be answered. Send all fields.")
+	}
 	if d.Vehicles != nil {
 		out[domain.VehiclesCode] = settingsOf(d.Vehicles.Settings, d.Vehicles.SaveSettings,
 			"callsPerHour, callsPerDay: calls one person may make (0: no limit). samePlateMinutes: the same person can't call the same plate again sooner. callMinutes (5–1440): how long owners may answer a call. escalateTo: \"admins\", \"label\" (the people with escalateLabelId, from label_list; never its chats) or \"none\": who hears, privately, about a call nobody answered in escalateAfterMinutes, one an owner can't come to, or spam. announceLabelId (0: off): a label whose chats and forum topics (and people) get a public post, the plate and reason only, about a call nobody answered in escalateAfterMinutes; separate from escalateTo. "+

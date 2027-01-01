@@ -58,6 +58,8 @@ type Deps struct {
 	Projects  *domain.ProjectService // also the project_* tools
 	// Vehicles serves vehicles_stats and module_settings_* for the Vehicles module (nil: neither).
 	Vehicles *domain.VehicleService
+	// Pets serves pets_stats and module_settings_* for the Pets module (nil: neither).
+	Pets *domain.PetService
 	// Documents serves the document_* tools (nil: none of them).
 	Documents *domain.DocumentLibrary
 	// Doors serves the doorbell_* and sign_* tools (nil: none of them).
@@ -171,6 +173,9 @@ func New(d Deps) http.Handler {
 		}
 		if d.Vehicles != nil {
 			t.addVehicles(s)
+		}
+		if d.Pets != nil {
+			t.addPets(s)
 		}
 		if d.Doors != nil {
 			t.addDoorbell(s)

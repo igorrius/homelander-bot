@@ -462,7 +462,7 @@ func auditPath(target string, ref int64) string {
 	switch kind {
 	case "module":
 		switch raw {
-		case "feed", "penalties", "polls", "questionnaires", "projects", "vehicles", "pages":
+		case "feed", "penalties", "polls", "questionnaires", "projects", "vehicles", "pets", "pages":
 			return "/admin/modules/" + raw
 		case "requests":
 			return "/admin/requests"
@@ -552,6 +552,12 @@ func auditPath(target string, ref int64) string {
 		if ref > 0 {
 			return "/admin/users/" + r
 		}
+	case "pet":
+		if ref > 0 {
+			return "/admin/users/" + r
+		}
+	case "pet_call":
+		return "/admin/modules/pets"
 	case "vehicle_call":
 		return "/admin/modules/vehicles"
 	}

@@ -12,7 +12,7 @@ import { UserSelect } from './property/Pickers'
 
 /** The lines of a merge's moves that are not zero, in the order a person reads them. */
 const moveKeys: (keyof MergeMoves)[] = [
-  'residencies', 'residenciesKept', 'roles', 'rolesKept', 'labels', 'owners', 'poas', 'vehicles', 'vehiclesKept',
+  'residencies', 'residenciesKept', 'roles', 'rolesKept', 'labels', 'owners', 'poas', 'vehicles', 'vehiclesKept', 'pets',
   'requests', 'requestFollows', 'requestAssigned', 'projectTeam', 'fieldValues', 'fieldValuesKept', 'signIdentity',
   'ballots', 'ballotsDropped', 'responses', 'responsesDropped',
 ]

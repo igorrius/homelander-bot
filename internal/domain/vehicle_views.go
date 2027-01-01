@@ -48,24 +48,6 @@ type AdminCall struct {
 	Answers map[int64]string // each owner's answer
 }
 
-// callPerson builds how viewer sees a person; phone adds their phone.
-func (s *VehicleService) callPerson(ctx context.Context, loc string, id int64, phone bool) (*CallPerson, error) {
-	p := &CallPerson{ID: id, Name: s.personName(ctx, id)}
-	if s.I18n != nil {
-		prem, err := s.premisesText(ctx, loc, id)
-		if err != nil {
-			return nil, err
-		}
-		p.Premises = prem
-	}
-	if phone {
-		if u, err := s.R.Users.Get(ctx, id); err == nil {
-			p.Phone = u.Phone
-		}
-	}
-	return p, nil
-}
-
 // answersLeft are the answers an owner may still give, the same as the bot's buttons.
 func answersLeft(c VehicleCall, t CallTarget, now time.Time) []string {
 	switch {
@@ -96,7 +78,7 @@ func (s *VehicleService) MyCallViews(ctx context.Context, userID int64) ([]Outgo
 			}
 		}
 		if c.AnsweredBy != nil {
-			p, err := s.callPerson(ctx, loc, *c.AnsweredBy, c.Answer == AnswerPhone)
+			p, err := s.people().callPerson(ctx, loc, *c.AnsweredBy, c.Answer == AnswerPhone)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -119,7 +101,7 @@ func (s *VehicleService) MyCallViews(ctx context.Context, userID int64) ([]Outgo
 			in.Caller = p
 		}
 		if c.CallerID != nil {
-			p, err := s.callPerson(ctx, loc, *c.CallerID, false)
+			p, err := s.people().callPerson(ctx, loc, *c.CallerID, false)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -149,12 +131,12 @@ func (s *VehicleService) AdminCalls(ctx context.Context, adminID int64, q CallQu
 			}
 		}
 		if c.CallerID != nil {
-			if a.Caller, err = s.callPerson(ctx, loc, *c.CallerID, false); err != nil {
+			if a.Caller, err = s.people().callPerson(ctx, loc, *c.CallerID, false); err != nil {
 				return nil, 0, err
 			}
 		}
 		for _, t := range c.Targets {
-			p, err := s.callPerson(ctx, loc, t.UserID, false)
+			p, err := s.people().callPerson(ctx, loc, t.UserID, false)
 			if err != nil {
 				return nil, 0, err
 			}

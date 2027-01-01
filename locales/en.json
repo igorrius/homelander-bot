@@ -617,6 +617,88 @@
         "spam": "You marked the call as spam. This person can't call this car any more."
       }
     },
+    "pets": {
+      "kind": {
+        "dog": "Dog",
+        "cat": "Cat",
+        "any": "Other"
+      },
+      "unknown": "unknown",
+      "owner": {
+        "title": "🐾 Your pet was found{{if .Pet}}: {{.Pet}}{{end}}",
+        "photo": {
+          "dog": "🐕 Someone found a dog. Is it yours?",
+          "cat": "🐈 Someone found a cat. Is it yours?",
+          "any": "🐾 Someone found an animal. Is it yours?"
+        },
+        "place": "Where: {{.Place}}",
+        "map": "On the map: {{.Link}}",
+        "finder": "Found by: {{.Who}}",
+        "state": {
+          "coming": "✅ You answered: I'm coming.",
+          "mine": "✅ You answered: it's mine.",
+          "notMine": "You answered: not mine.",
+          "phone": "✅ You sent your phone number.",
+          "cant": "You answered: I can't come.",
+          "spam": "You marked the call as spam. This person can't call about your pet any more.",
+          "expired": "The call has ended.",
+          "taken": "Another owner has already answered."
+        }
+      },
+      "button": {
+        "coming": "🏃 I'm coming",
+        "phone": "📞 Send my number",
+        "cant": "🙅 Can't come",
+        "spam": "🚫 Spam",
+        "mine": "🐾 It's mine",
+        "notMine": "Not mine"
+      },
+      "finder": {
+        "coming": "🏃 The owner is coming.",
+        "mine": "🐾 The owner has turned up: they say it's their animal. They can see who you are and where you live.",
+        "phone": "📞 The owner sent their number: {{.Who}}",
+        "cant": "🙅 The owner can't come right now.",
+        "spam": "The owner declined the call.",
+        "waiting": "Nobody has answered yet. The owner still has the message; I'll write as soon as they answer.",
+        "announced": "Nobody has answered yet, so I showed the photo in the community's chat. I'll write as soon as the owner turns up.",
+        "expired": "The owner didn't answer, and the call has ended."
+      },
+      "announce": {
+        "dog": "🐕 A dog was found.",
+        "cat": "🐈 A cat was found.",
+        "any": "🐾 An animal was found.",
+        "claim": "Is it yours? Answer in the cabinet, in “Pets”.",
+        "button": "It's mine",
+        "answered": "✅ The owner has turned up. Thank you!",
+        "ended": "The search has ended."
+      },
+      "bot": {
+        "askPhone": "🐾 You found an animal with a tag.\n\nShare your phone number with the button below so that the owner can call you back. They will see it with your name. A call can't be made without a number.\n\nYour name and number are erased {{.Days}} days after your last call.",
+        "askPlace": "Where is the animal? Write it in a few words or send a location (📎 → Location).",
+        "skip": "Call without the place",
+        "cancel": "Cancel",
+        "cancelled": "Cancelled.",
+        "sent": "The owner has got your message. I'll write as soon as they answer.",
+        "limited": "Too many calls. Try again later.",
+        "invalid": "This QR code doesn't work: it was replaced or turned off, or you can't call this owner.",
+        "scanAgain": "The call wasn't finished in time. Scan the code on the tag again.",
+        "noteTooLong": "Too long: 200 characters at most. Write less or send a location.",
+        "ownPet": "This is your pet. The code works.",
+        "closed": "The call has ended or has been answered already."
+      },
+      "outsider": {
+        "caller": "{{if .Name}}{{.Name}}, {{end}}{{.Phone}} (not a resident, by the QR code)",
+        "erased": "not a resident, by the QR code (data erased)"
+      },
+      "export": {
+        "kind": "Kind",
+        "about": "Description",
+        "tag": "Tag",
+        "owner": "Owner",
+        "premises": "Premises",
+        "added": "Added"
+      }
+    },
     "doorbell": {
       "who": {
         "guest": "Guest",
@@ -912,6 +994,10 @@
         "title": "Your cars",
         "about": "so that admins and neighbours can reach you through the bot when your car blocks a way out or something happened to it"
       },
+      "pets": {
+        "title": "Your pets",
+        "about": "so that whoever finds your animal can reach you through the bot"
+      },
       "signing": {
         "title": "Qualified signatures",
         "about": "so that documents you sign with a qualified electronic signature are checked: the signature must be yours"
@@ -944,6 +1030,9 @@
       "evidence": "messages a restriction was applied for",
       "plate": "Registration plate",
       "carName": "Car name",
+      "petAbout": "The description of your pet",
+      "petPhoto": "Your pet's photo",
+      "petTag": "The code on your pet's tag",
       "certificateName": "the name in your signature certificate",
       "taxNumberHash": "a keyed hash of the tax number in your certificate (the number itself is not kept)",
       "signatureFile": "the signature files you upload"

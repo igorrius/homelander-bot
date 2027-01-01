@@ -9,7 +9,7 @@ export type Permission =
   | 'staff'
   | 'people.view' | 'people.contacts' | 'people.manage' | 'people.notes' | 'applications.review' | 'property.manage' | 'property.sensitive' | 'people.erase' | 'roles.assign'
   | 'feed.publish' | 'polls.manage' | 'polls.results.view' | 'questionnaires.manage' | 'chats.manage' | 'pages.manage' | 'invite.send'
-  | 'penalties.manage' | 'projects.manage' | 'vehicles.manage' | 'reports.view' | 'signs.manage'
+  | 'penalties.manage' | 'projects.manage' | 'vehicles.manage' | 'pets.manage' | 'reports.view' | 'signs.manage'
   | 'requests.file_for' | 'requests.dispatch' | 'requests.work' | 'requests.manage'
   | 'signatures.manage' | 'meetings.manage' | 'meetings.votes' | 'documents.manage'
   | 'roles.manage' | 'stock.manage' | 'labels.manage' | 'site.manage' | 'modules.manage' | 'data.manage'
@@ -132,6 +132,7 @@ export const pagePermission: Record<string, Permission | readonly Permission[]> 
   '/admin/modules/projects': 'projects.manage',
   '/admin/modules/penalties': 'penalties.manage',
   '/admin/modules/vehicles': 'vehicles.manage',
+  '/admin/modules/pets': 'pets.manage',
   '/admin/modules/doorbell': ['stock.manage', 'signs.manage'],
   '/admin/requests': ['requests.work', 'requests.manage', 'requests.file_for'],
   '/admin/signatures': 'signatures.manage',

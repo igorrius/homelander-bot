@@ -211,6 +211,7 @@
       "proposals": "Agents' proposals",
       "languages": "Languages",
       "vehicles": "Vehicles",
+      "pets": "Pets",
       "doorbell": "Doorbell",
       "roles": "Roles",
       "guests": "Guest passes",
@@ -334,6 +335,7 @@
         "channels": "Messengers",
         "history": "History",
         "vehicles": "Cars",
+        "pets": "Pets",
         "penalties": "Penalties",
         "consents": "Consents"
       },
@@ -484,6 +486,7 @@
           "poas": "Powers of attorney: {{count}}",
           "vehicles": "Cars: {{count}}",
           "vehiclesKept": "Cars with a plate the kept account already has (they stay with the duplicate): {{count}}",
+          "pets": "Pets: {{count}}",
           "requests": "Requests: {{count}}",
           "requestFollows": "Followed requests: {{count}}",
           "requestAssigned": "Requests assigned to them: {{count}}",
@@ -3137,6 +3140,67 @@
       },
       "export": "Download CSV"
     },
+    "pets": {
+      "title": "Pets",
+      "description": "Residents' pets. Residents add them in the cabinet; you can find an owner by the description or the code on the tag.",
+      "search": "Description, tag code or owner's name",
+      "codes": "Codes",
+      "owner": "Owner",
+      "added": "Added",
+      "export": "Download CSV",
+      "empty": "No pets yet: residents add them in the cabinet.",
+      "noMatch": "No pet matches.",
+      "noneForPerson": "No pets.",
+      "tabs": {
+        "pets": "Pets",
+        "calls": "Found",
+        "settings": "Settings"
+      },
+      "calls": {
+        "empty": "No animals found yet.",
+        "hint": "Calls are kept for 90 days.",
+        "when": "When",
+        "animal": "Animal",
+        "finder": "Found by",
+        "place": "Where",
+        "owners": "Owners and answers",
+        "state": "State",
+        "via": {
+          "code": "by the QR code",
+          "tag": "by another service's tag",
+          "photo": "by a photo"
+        },
+        "answers": {
+          "coming": "is coming",
+          "mine": "says it is theirs",
+          "phone": "sent their number",
+          "cant": "can't come",
+          "spam": "spam"
+        },
+        "states": {
+          "open": "Open",
+          "answered": "Answered",
+          "declined": "Declined",
+          "expired": "Ended"
+        },
+        "announced": "Shown in the chat"
+      },
+      "settings": {
+        "qrCalls": "Calls by a QR code",
+        "qrCallsHint": "Residents can make a QR code for a tag. Anyone who scans it can call the owner by sharing their phone number with the bot. An outsider's name and phone are erased 30 days after their last call.",
+        "callHours": "A call lasts, hours",
+        "callHoursHint": "After that it can't be answered.",
+        "personPerDay": "Calls a day from one person",
+        "personPerDayHint": "How many found animals one person may report a day.",
+        "waitMinutes": "Wait for an answer, minutes",
+        "waitMinutesHint": "Then the bot tells the finder that nobody has answered yet and shows the photo in the chat, if one is chosen below.",
+        "announce": "Show the photo in a chat",
+        "announceHint": "Only for animals without a tag that nobody has claimed. The photo and the place go to the chats and forum topics with this label, without the finder's name.",
+        "announceOff": "Don't show",
+        "saved": "Saved",
+        "save": "Save"
+      }
+    },
     "doorbell": {
       "title": "Doorbell",
       "description": "QR codes at entrances, houses, gates and barriers: a visitor rings an apartment, and residents and guests with a pass open.",
@@ -3551,6 +3615,12 @@
           "description": "Vehicles and calls to their owners."
         }
       },
+      "pets": {
+        "manage": {
+          "name": "Manage pets",
+          "description": "Residents' pets and the calls about found animals."
+        }
+      },
       "reports": {
         "view": {
           "name": "See community reports",
@@ -3916,6 +3986,7 @@
     "other_required": "Write your answer for \"Other\"",
     "too_soon": "Too soon: try again later",
     "too_many_vehicles": "10 cars at most",
+    "too_many_pets": "At most 10 pets",
     "pattern": "Doesn't match the field's pattern",
     "unknown_option": "Not one of the options",
     "has_values": "Records already have values",
@@ -4341,6 +4412,21 @@
         "qr_replaced": "Car QR code replaced",
         "qr_removed": "Car QR code turned off"
       },
+      "pets": {
+        "added": "Pet added",
+        "changed": "Pet changed",
+        "removed": "Pet removed",
+        "called": "Found animal reported",
+        "call_answered": "Found animal answered",
+        "phone_shared": "Phone sent to the finder",
+        "call_spam": "Call about a pet marked spam",
+        "call_announced": "Found animal shown in the chat",
+        "call_closed": "Search for the owner ended",
+        "exported": "Pet register downloaded",
+        "qr_created": "Pet QR code made",
+        "qr_replaced": "Pet QR code replaced",
+        "qr_removed": "Pet QR code turned off"
+      },
       "doorbell": {
         "point_created": "QR code of a place made",
         "point_renamed": "Place with a QR code renamed",
@@ -4477,6 +4563,7 @@
       "polls": "Polls",
       "projects": "Projects",
       "vehicles": "My cars",
+      "pets": "My pets",
       "doorbell": "Doorbell",
       "guests": "Guests",
       "more": "More",
@@ -4852,6 +4939,10 @@
     "vehicles": {
       "name": "Vehicles",
       "description": "Residents add their cars (name and plate) in the cabinet; admins see every car and find its owner by plate. Residents call a car's owner from the bot (/car) or the cabinet."
+    },
+    "pets": {
+      "name": "Pets",
+      "description": "Residents add their pets in the cabinet, make a QR code for a tag or note the code of the tag a pet already wears. Whoever finds an animal calls its owner by the code, or sends a photo to those who have such a pet."
     },
     "doorbell": {
       "name": "Doorbell",
@@ -5690,6 +5781,130 @@
         "sticker": "Small sticker",
         "sheet": "Sheet of 10 stickers"
       }
+    }
+  },
+  "pets": {
+    "title": "My pets",
+    "intro": "Add your pets so that you can be reached quickly if one gets lost. Other residents never see your list.",
+    "add": "Add a pet",
+    "addButton": "Add",
+    "edit": "Edit",
+    "remove": "Remove",
+    "removeConfirm": "Remove \"{{pet}}\"? Its QR code will stop working.",
+    "save": "Save",
+    "empty": "No pets yet.",
+    "kind": "Kind",
+    "kinds": {
+      "dog": "Dog",
+      "cat": "Cat",
+      "other": "Other"
+    },
+    "about": "Description",
+    "aboutHint": "Name and looks, e.g. \"Lara, a red dachshund\".",
+    "photo": "Photo",
+    "photoHint": "Optional. Only you and the admins see it.",
+    "photoAdd": "Add a photo",
+    "photoReplace": "Another photo",
+    "photoRemove": "Remove",
+    "tag": "QR code the tag already has",
+    "tagHint": "Optional. If the pet wears another service's tag, such as Animal ID, scan it or type the code printed beside it.",
+    "hasTag": "Tag {{tag}}",
+    "code": {
+      "scan": "Scan",
+      "photo": "From a photo",
+      "aim": "Point the camera at the QR code.",
+      "noCamera": "The camera is not available. Allow it in the browser's settings, take a picture of the code and choose \"From a photo\", or type the code.",
+      "unread": "No QR code is seen in the photo. Take it closer and straight on, or type the code.",
+      "invalid": "This does not look like a tag's code.",
+      "not_registered": "Nobody has registered this tag. Choose \"No tag\" and send a photo.",
+      "own_pet": "This is your own pet. The code works."
+    },
+    "found": {
+      "title": "Found an animal?",
+      "button": "I found an animal",
+      "intro": "Is a dog or a cat running loose? Scan its tag or send a photo, and the owner gets a message at once.",
+      "by": "Has it a tag",
+      "withTag": "It has a tag",
+      "noTag": "No tag",
+      "code": "Code on the tag",
+      "codeHint": "Scan the QR code or type the code printed beside it.",
+      "photoIntro": "Only residents who have registered such a pet get the photo.",
+      "photoIntroChat": "Residents who have registered such a pet get the photo. If nobody claims it, the photo and the place are shown in the community's chat without your name.",
+      "note": "Where the animal is",
+      "noteHint": "Optional, e.g. \"By entrance 2, I hold it on a leash\". Up to 200 characters.",
+      "notAnonymous": "The owner sees your name and premises. Your phone number is not shown to them.",
+      "notAnonymousPhoto": "Only whoever says the animal is theirs sees your name and premises.",
+      "send": "Send"
+    },
+    "calls": {
+      "title": "Found animals",
+      "others": "You may know this animal",
+      "made": "You found",
+      "yourPet": "Your pet was found: {{pet}}",
+      "isYours": {
+        "dog": "A dog was found. Is it yours?",
+        "cat": "A cat was found. Is it yours?",
+        "other": "An animal was found. Is it yours?"
+      },
+      "youFound": {
+        "dog": "You found a dog",
+        "cat": "You found a cat",
+        "other": "You found an animal"
+      },
+      "place": "Where: {{place}}",
+      "map": "Show on the map",
+      "finder": "Found by:",
+      "outsider": "Not a resident, by the QR code",
+      "erased": "data erased",
+      "noName": "no name",
+      "myAnswer": {
+        "coming": "You are coming",
+        "phone": "You sent your phone number",
+        "cant": "You can't come",
+        "spam": "You marked it spam",
+        "mine": "You said it is yours",
+        "notMine": "Not yours"
+      },
+      "otherAnswered": "Another owner has answered.",
+      "ended": "The search has ended.",
+      "answer": {
+        "coming": "I'm coming",
+        "phone": "Send my phone number",
+        "cant": "Can't come",
+        "spam": "Spam",
+        "mine": "It's mine",
+        "notMine": "Not mine"
+      },
+      "phoneHint": "Your number goes only to the person who found the animal, and only if you press \"Send my phone number\".",
+      "mineHint": "After \"It's mine\" you see who found the animal.",
+      "status": {
+        "waiting": "Waiting for an answer",
+        "coming": "The owner is coming",
+        "mine": "The owner turned up",
+        "phone": "The owner sent their number",
+        "declined": "The owner can't come",
+        "ended": "Ended"
+      },
+      "reached": "Owners reached: {{count}}",
+      "reachedNobody": "Nobody has registered such a pet yet",
+      "announced": "The photo was shown in the community's chat.",
+      "close": "End the search",
+      "closeConfirm": "Is the animal home, or is there no need to search any more? This call can't be answered after that."
+    },
+    "qr": {
+      "button": "QR code",
+      "title": "QR code: {{pet}}",
+      "intro": "Order a tag with this code at any engraving or print shop. Whoever scans it calls you through the bot: they share their phone number first, and you see it. They never see your name, flat or phone unless you choose to show them.",
+      "make": "Make a QR code",
+      "tag": "Round tag, 32 mm",
+      "tagHint": "Black on white, with a hole for the ring. SVG is for an engraving or print shop, PNG for ordinary printing. Try the code on one tag before you order many.",
+      "bare": "Only the QR code",
+      "showPhone": "Show my phone on the code's page",
+      "showPhoneHint": "For people without Telegram. Everyone who scans the tag will see your number.",
+      "replace": "Replace the code",
+      "replaceConfirm": "A new code will be made. A tag with the old one stops working. Replace it?",
+      "remove": "Turn off",
+      "removeConfirm": "A tag with this code will stop working for good. You can make a new code later. Turn it off?"
     }
   },
   "doorbell": {
@@ -7148,6 +7363,10 @@
     "doorIntro": "Ring the apartment through our Telegram bot: its residents get a message and answer.",
     "doorPhone": "The bot will ask you to share your phone number. Only the people you ring see it.",
     "actionIntro": "Open our Telegram bot: it shows what you can do here if you have access or someone expects you.",
-    "actionPhone": "The bot may ask you to share your phone number to find your guest pass."
+    "actionPhone": "The bot may ask you to share your phone number to find your guest pass.",
+    "petTitle": "Found this animal?",
+    "petIntro": "Our Telegram bot tells the owner at once. You can write or show on the map where the animal is.",
+    "petPhone": "The bot will ask you to share your phone number so that the owner can call you back.",
+    "petCall": "No Telegram? Call the owner:"
   }
 }

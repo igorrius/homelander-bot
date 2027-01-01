@@ -161,6 +161,17 @@ phone goes to the caller only if you press **Send my phone number**. See
 If your community allows it, **QR code** on a car gives you a code to print and put under the windshield. Anyone who scans
 it can call you through the bot after sharing their own phone. See [Calls by a QR code](guide/vehicles.md#qr).
 
+## My pets {#pets}
+
+When the community uses the **Pets** module, **My pets** keeps your pets: what kind, one line with the name and the looks, and a
+photo if you like. Other residents don't see your list. **QR code** by a pet gives you a file to order a tag with at any
+engraving shop: whoever scans the tag calls you through the bot. If the pet already wears another service's tag, such as Animal
+ID, scan it into the pet's card, and a neighbour who scans it in Homelander will reach you too.
+
+**I found an animal** (on the cabinet home and in **My pets**) reaches the owner by the code on the tag. If there is no tag, add a
+photo: residents who have such a pet get it with the button **It's mine**. Your phone is not shown to them, and theirs comes to
+you only if they press **Send my number**. See [Pets](guide/pets.md).
+
 ## Doorbell {#doorbell}
 
 When the community uses the **Doorbell** module, someone at the entrance or at your door scans a QR code and rings you through

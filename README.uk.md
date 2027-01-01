@@ -91,6 +91,8 @@
   Бот — повноцінний канал: `/projects` і картки проєктів, «Я вніс(ла)» коротким діалогом, а команда
   записує внески, додає витрати з фото чеків, закриває етапи з фото, публікує статус і відкриває збір
   просто з Telegram.
+- 🐾 **Тварини, які знаходять дорогу додому.** Мешканці додають своїх тварин і отримують QR-код для жетона або сканують жетон,
+  який уже є. Сусід, що знайшов собаку, сканує жетон чи надсилає фото, і [власник одразу про це дізнається](docs/uk/guide/pets.md) в боті.
 - 🔔 **Дзвінок у двері за QR-кодом.** Відвідувач сканує табличку на під’їзді чи наліпку на дверях квартири й дзвонить у неї
   через бота; мешканці бачать, хто прийшов, і відповідають кнопкою. З модулем для вашого замка чи шлагбаума мешканці й гості,
   на яких чекають, [відчиняють його тим самим кодом](docs/uk/guide/doorbell.md#actions). Чотири дизайни для друку, а ваш ШІ може намалювати інші
@@ -224,7 +226,7 @@ docker compose up -d
   [модуль разом зі ШІ](docs/uk/guide/build-a-module.md), [плейбук модулів](docs/uk/guide/module-playbook.md),
   [покарання](docs/uk/guide/penalties.md), [опитування](docs/uk/guide/polls.md),
   [розширені опитування](docs/uk/guide/questionnaires.md), [звіти](docs/uk/guide/reports.md),
-  [проєкти](docs/uk/guide/projects.md), [автомобілі](docs/uk/guide/vehicles.md), [дзвінок у двері](docs/uk/guide/doorbell.md), [звернення](docs/uk/guide/requests.md),
+  [проєкти](docs/uk/guide/projects.md), [автомобілі](docs/uk/guide/vehicles.md), [домашні тварини](docs/uk/guide/pets.md), [дзвінок у двері](docs/uk/guide/doorbell.md), [звернення](docs/uk/guide/requests.md),
   [документи на підпис](docs/uk/guide/signatures.md), [загальні збори](docs/uk/guide/meetings.md), [документи](docs/uk/guide/documents.md), [сайт](docs/uk/guide/site.md),
   [кабінет](docs/uk/guide/cabinet.md), [команди бота](docs/uk/guide/bot-commands.md),
   [персональні дані](docs/uk/guide/privacy.md)

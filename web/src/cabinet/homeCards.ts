@@ -8,6 +8,7 @@ import { ModuleActionsCard } from '../pages/cabinet/ModuleActionsCard'
 import { ModulePagesCard } from '../pages/cabinet/ModulePagesCard'
 import { MyHomeCard } from '../pages/cabinet/MyHomeCard'
 import { PenaltiesCard } from '../pages/cabinet/PenaltiesCard'
+import { PetCallsCard } from '../pages/cabinet/PetCallsCard'
 import { PollsHomeCard } from '../pages/cabinet/PollsHomeCard'
 import { ProfileCard } from '../pages/cabinet/ProfileCard'
 import { SimplePagesCard } from '../pages/cabinet/SimplePagesCard'
@@ -33,6 +34,7 @@ export const cabinetHomeCards: readonly HomeCard[] = [
   { key: 'doorCalls', Component: DoorCallsCard, module: 'doorbell', needs: 'resident' },
   // A call to the person's car is urgent too.
   { key: 'vehicleCalls', Component: VehicleCallsCard, module: 'vehicles', needs: 'resident' },
+  { key: 'petCalls', Component: PetCallsCard, module: 'pets', needs: 'resident' },
   // What the person may do now (open the gate): above the news.
   { key: 'actions', Component: ModuleActionsCard, needs: 'resident' },
   // Cards of modules' own pages (a page with card: true), for whoever its permission lets open it.

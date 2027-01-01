@@ -66,7 +66,7 @@ async function allPersonModules(page) {
   await page.route('**/api/v1/admin/modules', async (route) => {
     const res = await route.fetch()
     const body = await res.json()
-    const on = new Set(['vehicles', 'penalties'])
+    const on = new Set(['vehicles', 'pets', 'penalties'])
     await route.fulfill({ response: res, json: body.map((m) => (on.has(m.code) ? { ...m, enabled: true } : m)) })
   })
 }
@@ -135,6 +135,13 @@ async function shotsFor(demo, lang) {
     { name: 'stock-house3-unset', who: 'admin', path: `/admin/stock/${h3.id}` },
     { name: 'stock-parking', who: 'admin', path: `/admin/stock/${parking.id}` },
     { name: 'stock-common', who: 'admin', path: '/admin/stock/common' },
+    { name: 'pets-cabinet', who: 'resident', path: '/my/pets' },
+    { name: 'pets-form', who: 'resident', path: '/my/pets', popover: true, act2: async (page) => { await page.getByTestId('pet-add').click(); await page.getByTestId('pet-save').waitFor(); await page.waitForTimeout(400) } },
+    { name: 'pets-found', who: 'resident', path: '/my/pets', popover: true, act2: async (page) => { await page.getByTestId('pet-found').click(); await page.getByTestId('found-send').waitFor(); await page.waitForTimeout(400) } },
+    { name: 'pets-qr', who: 'resident', path: '/my/pets', popover: true, act2: async (page) => { await page.getByTestId('pet-qr-1').click(); await page.getByTestId('pet-qr-code').waitFor(); await page.waitForTimeout(400) } },
+    { name: 'pets-admin', who: 'admin', path: '/admin/modules/pets' },
+    { name: 'pets-admin-calls', who: 'admin', path: '/admin/modules/pets?tab=calls' },
+    { name: 'pets-admin-settings', who: 'admin', path: '/admin/modules/pets?tab=settings' },
     { name: 'stock-popover', who: 'admin', path: `/admin/stock/${h2.id}`, popover: true,
       act2: async (page) => {
         // A premise on a middle floor of section 2.

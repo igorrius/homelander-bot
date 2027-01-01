@@ -128,6 +128,7 @@ type Bot struct {
 	commands  []commandRoute
 	dynamic   []domain.DynamicCommandHandler
 	texts     []domain.TextHandler
+	locations []domain.LocationHandler
 	noCabinet func(ctx context.Context, u domain.User) bool
 	// fileHandlers take private photos and documents; files reads them.
 	fileHandlers []domain.FileHandler
@@ -345,6 +346,10 @@ func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {
 		if !b.takePrivateFile(ctx, m) && !b.takePrivateMessage(ctx, m) {
 			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
 		}
+	case m.Location != nil:
+		if !b.takeLocation(ctx, m) {
+			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
+		}
 	case b.isCommand(m.Text, "cabinet"):
 		b.handleCabinet(ctx, m, lang)
 	case b.isCommand(m.Text, "penalties") && b.callbacks != nil:
@@ -395,6 +400,22 @@ func (b *Bot) takePrivateText(ctx context.Context, m *gotgbot.Message) bool {
 		return false
 	}
 	return taken
+}
+
+// HandleLocation offers h the places on the map people send in private; register before Run.
+func (b *Bot) HandleLocation(h domain.LocationHandler) { b.locations = append(b.locations, h) }
+
+func (b *Bot) takeLocation(ctx context.Context, m *gotgbot.Message) bool {
+	for _, h := range b.locations {
+		taken, err := h.OnLocation(ctx, Type, strconv.FormatInt(m.From.Id, 10), m.Location.Latitude, m.Location.Longitude)
+		if err != nil {
+			b.log.Warn("telegram location not handled", "err", err)
+		}
+		if taken {
+			return true
+		}
+	}
+	return false
 }
 
 // HandleMessages offers h the private messages nothing waited for: forwarded ones, and photos and documents.
@@ -552,6 +573,8 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 		key = "notify.doorbell.bot.thanks"
 	case res == domain.DoorRefused:
 		key = "notify.doorbell.bot.invalid"
+	case res == domain.PetRefused:
+		key = "notify.pets.bot.invalid"
 	case res == domain.OutsiderRefused:
 		key = "notify.vehicles.outsider.invalid"
 	default:

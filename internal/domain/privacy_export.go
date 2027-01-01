@@ -61,6 +61,14 @@ type ExportedPOA struct {
 	State     string  `json:"state"`
 }
 
+// ExportedPet is one entry of a personal export.
+type ExportedPet struct {
+	Kind    string    `json:"kind"`
+	About   string    `json:"about"`
+	Tag     string    `json:"tag"`
+	AddedAt time.Time `json:"addedAt"`
+}
+
 // ExportedVehicle is one entry of a personal export.
 type ExportedVehicle struct {
 	Name    string    `json:"name,omitempty"`
@@ -90,6 +98,7 @@ type PersonalExport struct {
 	Ownerships       []ExportedOwnership    `json:"ownerships"`
 	PowersOfAttorney []ExportedPOA          `json:"powersOfAttorney"`
 	Vehicles         []ExportedVehicle      `json:"vehicles"`
+	Pets             []ExportedPet          `json:"pets"`
 }
 
 // Export gathers what the community keeps about a user, and audits that they took it.
@@ -172,6 +181,15 @@ func (s *PrivacyService) Export(ctx context.Context, userID int64, a Actor) (Per
 		}
 		for _, v := range vs {
 			out.Vehicles = append(out.Vehicles, ExportedVehicle{v.Name, v.Plate, v.CreatedAt})
+		}
+	}
+	if s.R.Pets != nil {
+		ps, err := s.R.Pets.ByUser(ctx, userID)
+		if err != nil {
+			return out, err
+		}
+		for _, p := range ps {
+			out.Pets = append(out.Pets, ExportedPet{p.Kind, p.About, p.Tag, p.CreatedAt})
 		}
 	}
 	err = s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: ActPrivacyExport, Target: UserTarget(userID),

@@ -304,7 +304,7 @@ describe('Agents’ proposals', () => {
       expect(await screen.findByText(uk.admin.proposals.role.nobody)).toBeInTheDocument()
     })
 
-    const moves = { residencies: 1, residenciesKept: 0, roles: 0, rolesKept: 0, labels: 0, owners: 0, poas: 0, vehicles: 0, vehiclesKept: 0,
+    const moves = { residencies: 1, residenciesKept: 0, roles: 0, rolesKept: 0, labels: 0, owners: 0, poas: 0, vehicles: 0, vehiclesKept: 0, pets: 0,
       requests: 0, requestFollows: 0, requestAssigned: 0, projectTeam: 0, fieldValues: 0, fieldValuesKept: 0, signIdentity: false,
       ballots: 0, ballotsDropped: 0, responses: 0, responsesDropped: 0 }
     const merge = (report: unknown) => roleProposal('person.merge', { fromPhone: '+38•••••0202', intoPhone: '+38•••••0201', report }, 'об\'єднання')

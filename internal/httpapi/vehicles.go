@@ -158,8 +158,8 @@ const (
 	carQRWindow = 10 * time.Minute
 )
 
-// printedQR is what the page behind a printed code needs: whether it is a car's or a door's, and the bot's link. Of a
-// car it says nothing more; of a door, its place. A code that doesn't work, for any reason, is just not found.
+// printedQR is what the page behind a printed code needs: whether it is a car's, a door's or a pet's, and the bot's
+// link. Of a car it says nothing more; of a door, its place; of a pet, its owner's phone if they chose to show it. A code that doesn't work, for any reason, is just not found.
 func (h handlerCtx) printedQR(w http.ResponseWriter, r *http.Request) {
 	if h.api.Limits != nil && !h.api.Limits.Allow("car-qr:"+ClientIP(r, h.api.Cfg.TrustProxy), carQRLimit, carQRWindow) {
 		h.fail(w, domain.ErrRateLimited)
@@ -171,6 +171,10 @@ func (h handlerCtx) printedQR(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, domain.ErrNotFound) && h.api.Doors != nil {
 		out["kind"] = "door"
 		link, out["place"], out["rings"], err = h.api.Doors.QRBotLink(r.Context(), botURL, code, h.reportLocale(r))
+	}
+	if errors.Is(err, domain.ErrNotFound) && h.api.Pets != nil {
+		out = map[string]any{"kind": "pet"}
+		link, out["phone"], err = h.api.Pets.QRBotLink(r.Context(), botURL, code)
 	}
 	if err != nil {
 		h.fail(w, err)
