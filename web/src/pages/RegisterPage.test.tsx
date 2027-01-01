@@ -22,6 +22,8 @@ async function fillForm(user: User) {
 /** On the web the first step is the bot; these tests fill the form here, as people without Telegram do. */
 async function toForm(user: User) {
   await user.click(await screen.findByRole('button', { name: uk.register.noTelegram }))
+  await user.click(await screen.findByRole('checkbox', { name: uk.register.without.understand }))
+  await user.click(screen.getByRole('button', { name: uk.register.without.continue }))
 }
 
 const submit = () => screen.getByRole('button', { name: uk.register.submit })
@@ -143,7 +145,7 @@ describe('RegisterPage', () => {
     expect(await screen.findByText(uk.errors.try_later)).toBeInTheDocument()
   })
 
-  it('starts in the bot on the web, with the form one click away for people without Telegram', async () => {
+  it('starts in the bot on the web, with the form still there for people without Telegram', async () => {
     const { calls } = mockApi(publicRoutes)
     const { user } = renderApp('/register')
     const start = await screen.findByTestId('start-in-bot')
@@ -152,6 +154,28 @@ describe('RegisterPage', () => {
     await toForm(user)
     expect(await screen.findByLabelText(uk.register.phone)).toBeInTheDocument()
     expect(callsTo(calls, 'POST /register')).toHaveLength(0)
+  })
+
+  it('asks again before the form without Telegram, and opens it only once they tick that they understand', async () => {
+    mockApi(publicRoutes)
+    const { user } = renderApp('/register')
+    await user.click(await screen.findByRole('button', { name: uk.register.noTelegram }))
+    let dialog = await screen.findByRole('dialog', { name: uk.register.without.title })
+    expect(within(dialog).getByText(uk.register.without.login)).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: uk.register.openBot })).toHaveAttribute('href', 'https://t.me/test_bot')
+    expect(within(dialog).getByRole('button', { name: uk.register.without.continue })).toBeDisabled()
+    await user.click(within(dialog).getByRole('checkbox', { name: uk.register.without.understand }))
+
+    // Closed and opened again, it asks from the start.
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByLabelText(uk.register.phone)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.register.noTelegram }))
+    dialog = await screen.findByRole('dialog', { name: uk.register.without.title })
+    expect(within(dialog).getByRole('button', { name: uk.register.without.continue })).toBeDisabled()
+    await user.click(within(dialog).getByRole('checkbox', { name: uk.register.without.understand }))
+    await user.click(within(dialog).getByRole('button', { name: uk.register.without.continue }))
+    expect(await screen.findByLabelText(uk.register.phone)).toBeInTheDocument()
   })
 
   it('says registration is unavailable without houses', async () => {
