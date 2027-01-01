@@ -172,6 +172,13 @@ const checks = {
       if (open !== left) throw new Error(`${open} dialogs are open, want ${left}`)
     }
   }, '/my/pets'],
+  // The bot's "Scan the tag" opens the form by a link; the form must close by back and not come back after it.
+  'the form of a found animal opened from the bot': [['/my/pets'], async (a) => {
+    await a.page.getByTestId('found-send').waitFor({ timeout: 5000 })
+    await a.page.keyboard.press('Escape'); await a.settle()
+    if (await a.page.locator('[aria-modal="true"]').count()) throw new Error('the form is still open')
+    if (new URL(a.page.url()).search) throw new Error('the mark of the link stayed in the address')
+  }, '/my/pets?found=1'],
   'back from the form without Telegram to its first step': [['/register', '/register'], async (a) => {
     const ask = () => tapButton(a, "I don't have Telegram, fill in the form here")
     await ask()

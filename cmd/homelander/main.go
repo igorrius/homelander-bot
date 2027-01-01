@@ -383,7 +383,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleText(vehicles)
 	bot.HandleStart(domain.VehicleQRStartPrefix, vehicles)
 	bot.HandleButtons(domain.PetButtonPrefix, pets, "")
+	bot.HandleCommand("pet", pets)
 	bot.HandleText(pets)
+	bot.HandleFile(pets)
 	bot.HandleLocation(pets)
 	bot.HandleStart(domain.PetQRStartPrefix, pets)
 	bot.HandleButtons(domain.DoorButtonPrefix, doors, "")
@@ -400,6 +402,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	projects.BotURL, projects.LoginLink, projects.Messengers, projects.Feed = bot.BotURL, auth.CreateLoginLink, messengers, feed
 	vehicles.Messengers, doors.Messengers, pets.Messengers = messengers, messengers, messengers
+	pets.LoginLink = auth.CreateLoginLink
 	requests.LoginLink, requests.Messengers = auth.CreateLoginLink, messengers
 	questionnaires.BotURL, questionnaires.LoginLink, questionnaires.Messengers = bot.BotURL, auth.CreateLoginLink, messengers
 	bot.HandleStart("q_", questionnaires)

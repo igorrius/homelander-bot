@@ -21,7 +21,8 @@ type petDialog struct {
 	chatID  string
 	userID  int64 // a resident; 0: someone from outside
 	name    string
-	phone   string // of someone from outside; "" until they shared it
+	phone   string    // of someone from outside; "" until they shared it
+	found   *petFound // of /pet; nil: a code was scanned
 	expires time.Time
 }
 
@@ -202,6 +203,11 @@ func (s *PetService) OnText(ctx context.Context, messenger, fromExternalID, text
 	if strings.HasPrefix(text, "/") || s.I18n == nil {
 		return false, nil
 	}
+	if d, ok, err := s.foundDialog(ctx, messenger, fromExternalID); err != nil {
+		return false, err
+	} else if ok {
+		return s.foundText(ctx, messenger, fromExternalID, d, text)
+	}
 	return s.finish(ctx, messenger, fromExternalID, petPlace{note: text})
 }
 
@@ -210,6 +216,13 @@ func (s *PetService) OnLocation(ctx context.Context, messenger, fromExternalID s
 	if s.I18n == nil {
 		return false, nil
 	}
+	if d, ok, err := s.foundDialog(ctx, messenger, fromExternalID); err != nil {
+		return false, err
+	} else if ok && d.found.step != petStepPlace {
+		return s.again(ctx, messenger, s.dialogLoc(ctx, d.userID), d, "")
+	} else if ok {
+		return s.foundPlace(ctx, messenger, fromExternalID, petPlace{lat: &lat, lon: &lon})
+	}
 	return s.finish(ctx, messenger, fromExternalID, petPlace{lat: &lat, lon: &lon})
 }
 
@@ -217,7 +230,7 @@ func (s *PetService) OnLocation(ctx context.Context, messenger, fromExternalID s
 func (s *PetService) finish(ctx context.Context, messenger, externalID string, at petPlace) (bool, error) {
 	key := dialogKey(messenger, externalID)
 	d, ok := s.dialogs.get(key, s.Now())
-	if !ok || d.userID == 0 && d.phone == "" {
+	if !ok || d.found != nil || d.userID == 0 && d.phone == "" {
 		return false, nil
 	}
 	loc := s.dialogLoc(ctx, d.userID)
@@ -236,7 +249,7 @@ func (s *PetService) finish(ctx context.Context, messenger, externalID string, a
 // botCall makes the call of a finished dialog and returns the text key of the answer.
 func (s *PetService) botCall(ctx context.Context, messenger, externalID string, at petPlace) (string, error) {
 	d, ok := s.dialogs.take(dialogKey(messenger, externalID), s.Now())
-	if !ok || d.userID == 0 && d.phone == "" {
+	if !ok || d.found != nil || d.userID == 0 && d.phone == "" {
 		return "bot.scanAgain", nil
 	}
 	var o *Outsider
@@ -276,6 +289,9 @@ func (s *PetService) OnButton(ctx context.Context, messenger, fromExternalID, _,
 			return ButtonReply{Keep: true}, err
 		}
 		return ButtonReply{Text: s.t(loc, text, nil), Keyboard: [][]LinkButton{}}, nil
+	}
+	if r, ok, err := s.foundButton(ctx, messenger, fromExternalID, step); ok {
+		return r, err
 	}
 	parts := strings.Split(step, ":")
 	if len(parts) != 3 || parts[0] != "a" {

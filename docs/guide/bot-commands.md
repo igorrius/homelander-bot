@@ -10,6 +10,7 @@
 | `/polls` | Active residents | Open [polls](polls.md) the person may vote in, each with a button to a fresh ballot. In the menu of residents and of people who may see poll results, while the module is on. |
 | `/projects` | Active residents, team members, admins | The [projects](projects.md#in-the-bot) in progress the person can see, each opening the project's card: progress, money while it collects, **I contributed**, and the team's buttons by their ticks. In the menu of residents and of people with a role, while the module is on. |
 | `/car` | Active residents, admins | [Call the owner](vehicles.md#call) of a car by its plate: asks the plate, then the reason. In the menu of residents and of people who manage vehicles, while the Vehicles module is on. |
+| `/pet` | Active residents, people who manage pets | [I found an animal](pets.md#found): asks for its photo or the code on its tag, then where it is. In their menu while the Pets module is on. |
 | `/request` | Active residents, staff who file for others | Sends a one-time link to the cabinet's [new request](requests.md#filing) form, where photos come from the phone. Messages about your request have **Reply**: your next message becomes a public comment. In the menu while the Requests module is on. |
 | `/<page>` | People whose roles allow the page | A module's own page, such as `/board`: its command is in the bot's menu only of the people who may open it, and it answers with the page as a message with buttons. See [Module pages and forms](modules.md#module-pages). |
 | `/<command>` in reply to a message, **in a group** | People whose roles allow it | Hands that message to a module, such as `/vote`; only in the chats an admin chose for it. The answer comes in private. See [Handing a message to a module](modules.md#messages). |
@@ -72,7 +73,8 @@ the owner's answer.
 [Pets](pets.md) adds: to the owner of a found pet, or to those who have such an animal, the message with the place and the photo and the
 buttons **🏃 I'm coming** or **🐾 It's mine**, **📞 Send my number**, **🙅 Can't come** or **Not mine** and, for a call by a code, **🚫 Spam**;
 to the finder, each answer and a word when nobody has answered yet. Whoever scanned a pet's QR code is asked for their phone
-(someone from outside), then for the place in words or as a location.
+(someone from outside), then for the place in words or as a location. `/pet` asks for a photo or a
+code, for a photo also the kind, then the place, with **Cancel** and 10 minutes per step.
 
 [Doorbell](doorbell.md) adds: to the people of a flat, a ring with **🏃 I'm coming**, **📞 Send my number**, **🙅 I can't** and
 **🚫 Spam**, updated once someone answers or 3 minutes pass; to whoever scanned the QR code, the steps (phone, flat, who they

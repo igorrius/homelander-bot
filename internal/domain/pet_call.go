@@ -158,6 +158,11 @@ type petPlace struct {
 
 // Found tells the owner of an animal someone here found: by its code, or by a photo.
 func (s *PetService) Found(ctx context.Context, userID int64, in FoundInput, a Actor) (PetCall, error) {
+	return s.found(ctx, userID, in, petPlace{}, a)
+}
+
+// found is Found with a place on the map, when the finder sent one.
+func (s *PetService) found(ctx context.Context, userID int64, in FoundInput, at petPlace, a Actor) (PetCall, error) {
 	if err := s.Modules.Require(ctx, PetsCode); err != nil {
 		return PetCall{}, err
 	}
@@ -191,22 +196,16 @@ func (s *PetService) Found(ctx context.Context, userID int64, in FoundInput, a A
 		return PetCall{}, err
 	}
 	// Every code counts, registered or not, and before the lookup: codes can't be tried one after another.
-	if in.Code != "" && s.Limits != nil && !s.Limits.Allow("pet-code:"+strconv.FormatInt(userID, 10), PetLookupsPerHour, time.Hour) {
+	if in.Code != "" && !s.mayLookUp(userID) {
 		return PetCall{}, ErrRateLimited
 	}
 	var out PetCall
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		c := PetCall{Kind: in.Kind, Note: in.Note, CallerID: &userID}
+		c := PetCall{Kind: in.Kind, Note: in.Note, CallerID: &userID, Lat: at.lat, Lon: at.lon}
 		if in.Code != "" {
-			via, pets, err := s.lookup(ctx, code)
+			via, pets, err := s.othersPets(ctx, userID, code)
 			if err != nil {
 				return err
-			}
-			if len(pets) == 0 {
-				return &ValidationError{Fields: map[string]string{"code": PetNotRegistered}}
-			}
-			if slices.ContainsFunc(pets, func(p Pet) bool { return p.UserID == userID }) {
-				return &ValidationError{Fields: map[string]string{"code": PetOwn}}
 			}
 			c.Via, c.Kind, c.Targets = via, pets[0].Kind, petTargets(pets)
 		} else {
@@ -227,6 +226,37 @@ func (s *PetService) Found(ctx context.Context, userID int64, in FoundInput, a A
 		return err
 	})
 	return out, err
+}
+
+func (s *PetService) mayLookUp(userID int64) bool {
+	return s.Limits == nil || s.Limits.Allow("pet-code:"+strconv.FormatInt(userID, 10), PetLookupsPerHour, time.Hour)
+}
+
+// checkCode says whether a typed code names someone else's pet, with the refusals of Found.
+func (s *PetService) checkCode(ctx context.Context, userID int64, raw string) error {
+	code, ok := s.readPetCode(raw)
+	if !ok {
+		return &ValidationError{Fields: map[string]string{"code": "invalid"}}
+	}
+	if !s.mayLookUp(userID) {
+		return ErrRateLimited
+	}
+	_, _, err := s.othersPets(ctx, userID, code)
+	return err
+}
+
+// othersPets finds the pets a code names; a refusal when it names none or the finder's own.
+func (s *PetService) othersPets(ctx context.Context, userID int64, code petCode) (string, []Pet, error) {
+	via, pets, err := s.lookup(ctx, code)
+	switch {
+	case err != nil:
+		return "", nil, err
+	case len(pets) == 0:
+		return "", nil, &ValidationError{Fields: map[string]string{"code": PetNotRegistered}}
+	case slices.ContainsFunc(pets, func(p Pet) bool { return p.UserID == userID }):
+		return "", nil, &ValidationError{Fields: map[string]string{"code": PetOwn}}
+	}
+	return via, pets, nil
 }
 
 // lookup finds the pets a code names.
@@ -560,6 +590,9 @@ func (s *PetService) waited(ctx context.Context, c PetCall, set PetSettings) err
 		if err := s.announce(ctx, c, set.AnnounceLabelID); err != nil {
 			return err
 		}
+	}
+	if !c.Announced && len(c.Targets) == 0 {
+		return nil // nobody has such a pet: the finder heard so at once, and there is no one to wait for
 	}
 	return s.tellFinder(ctx, c, key, 0)
 }

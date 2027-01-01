@@ -370,3 +370,127 @@ func TestPetCallExpires(t *testing.T) {
 		t.Fatalf("late answer = %v", err)
 	}
 }
+
+// TestPetCommand walks /pet in the bot: by a photo, by a code, and what it refuses.
+func TestPetCommand(t *testing.T) {
+	p := newPetEnv(t)
+	var img bytes.Buffer
+	p.must(png.Encode(&img, image.NewGray(image.Rect(0, 0, 8, 8))))
+	files := &fileMessenger{fakeMessenger: p.msgr, files: map[string][]byte{"dog": img.Bytes(), "text": []byte("not a picture")}}
+	p.svc.Messengers = domain.Messengers{"telegram": files}
+	p.svc.LoginLink = func(_ context.Context, _ int64, path string) (string, error) {
+		return "https://example.org" + path, nil
+	}
+	command := func(ext string) bool {
+		t.Helper()
+		done, err := p.svc.OnCommand(ctx, "telegram", ext, "chat"+ext)
+		p.must(err)
+		return done
+	}
+	text := func(ext, s string) string {
+		t.Helper()
+		if done, err := p.svc.OnText(ctx, "telegram", ext, s); err != nil || !done {
+			t.Fatalf("text %q = %v, %v", s, done, err)
+		}
+		return p.lastText()
+	}
+	file := func(ext, id string) string {
+		t.Helper()
+		if done, err := p.svc.OnFile(ctx, "telegram", ext, domain.IncomingFile{ID: id, Photo: true}); err != nil || !done {
+			t.Fatalf("file %q = %v, %v", id, done, err)
+		}
+		return p.lastText()
+	}
+	press := func(ext, data string) domain.ButtonReply {
+		t.Helper()
+		r, err := p.svc.OnButton(ctx, "telegram", ext, "1", data)
+		p.must(err)
+		return r
+	}
+	has := func(got, want string) {
+		t.Helper()
+		if !strings.Contains(got, want) {
+			t.Fatalf("got %q, want %q in it", got, want)
+		}
+	}
+	calls := func() []domain.PetCall {
+		t.Helper()
+		out, _, err := p.r.PetCalls.List(ctx, domain.PetCallQuery{Limit: 10})
+		p.must(err)
+		return out
+	}
+
+	if !p.svc.InMenuFor(ctx, p.c) || p.svc.InMenuFor(ctx, domain.User{}) {
+		t.Fatal("the command is in the menu of residents only")
+	}
+	if command("999") {
+		t.Fatal("a stranger gets the bot's help")
+	}
+	// Nothing waits for a photo before the command.
+	if done, err := p.svc.OnFile(ctx, "telegram", "300", domain.IncomingFile{ID: "dog"}); done || err != nil {
+		t.Fatalf("a photo out of nowhere = %v, %v", done, err)
+	}
+
+	// By a photo, with the place on the map. The rest of an album says nothing.
+	command("300")
+	has(p.lastText(), "Send its photo")
+	has(file("300", "text"), "can't take this file")
+	has(file("300", "gone"), "could not read")
+	has(file("300", "dog"), "Who is in the photo")
+	n := len(p.msgr.sends)
+	file("300", "dog")
+	if len(p.msgr.sends) != n {
+		t.Fatal("an album's second photo was answered")
+	}
+	has(text("300", "a dog"), "Who is in the photo")
+	has(press("300", "pet:k:dog").Text, "Where is the animal")
+	if done, err := p.svc.OnLocation(ctx, "telegram", "300", 50.45, 30.52); !done || err != nil {
+		t.Fatalf("location = %v, %v", done, err)
+	}
+	has(p.lastText(), "got the photo")
+	got := calls()
+	if len(got) != 1 || got[0].Via != domain.PetViaPhoto || got[0].PhotoID == nil || got[0].Lat == nil || len(got[0].Targets) != 2 {
+		t.Fatalf("calls = %+v", got)
+	}
+	has(press("300", "pet:f").Text, "/pet") // the dialog is over
+
+	// By the code on the tag: a refusal lets the finder type again or send a photo.
+	command("300")
+	has(text("300", "1"), "does not look like")
+	has(text("300", "B11111"), "Nobody here has registered")
+	has(text("300", "a40417"), "Where is the animal")
+	has(text("300", strings.Repeat("x", 201)), "Too long")
+	has(text("300", "by the lift"), "owner has got")
+	if got = calls(); len(got) != 2 {
+		t.Fatalf("calls = %+v", got)
+	}
+	command("100")
+	has(text("100", "A40417"), "your own pet")
+
+	// Nobody has a pet of the kind: said at once, and never "the owner still has the message".
+	command("300")
+	file("300", "dog")
+	press("300", "pet:k:other")
+	has(press("300", "pet:f").Text, "no one to send")
+	id := calls()[0].ID
+	p.clock.Advance(time.Hour)
+	_, err := p.svc.RunCalls(ctx)
+	p.must(err)
+	if told := p.texts("pcallr:" + itoa(id)); len(told) != 0 {
+		t.Fatalf("told = %q", told)
+	}
+
+	// The scanner is in the cabinet.
+	command("300")
+	if r := press("300", "pet:s"); len(r.Keyboard) != 1 || r.Keyboard[0][0].URL != "https://example.org/my/pets?found=1" {
+		t.Fatalf("scanner = %+v", r)
+	}
+	if done, _ := p.svc.OnText(ctx, "telegram", "300", "A40417"); done {
+		t.Fatal("the dialog goes on after the scanner was opened")
+	}
+	command("300")
+	press("300", "pet:x")
+	if done, _ := p.svc.OnText(ctx, "telegram", "300", "A40417"); done {
+		t.Fatal("the dialog goes on after Cancel")
+	}
+}

@@ -127,7 +127,9 @@ type PetService struct {
 	Secret        []byte
 	// OnDialog is told of an account that started a dialog here, so that others waiting for its text end; nil: none.
 	OnDialog func(messenger, externalID string)
-	dialogs  petDialogs
+	// LoginLink makes a one-time link into the cabinet, for the tag scanner; nil: the bot offers none.
+	LoginLink func(ctx context.Context, userID int64, path string) (string, error)
+	dialogs   petDialogs
 }
 
 // Def is the pets module's registry entry: off by default.

@@ -171,7 +171,7 @@ photo if you like. Other residents don't see your list. **QR code** by a pet giv
 engraving shop: whoever scans the tag calls you through the bot. If the pet already wears another service's tag, such as Animal
 ID, scan it into the pet's card, and a neighbour who scans it in Homelander will reach you too.
 
-**I found an animal** (on the cabinet home and in **My pets**) reaches the owner by the code on the tag. If there is no tag, add a
+**I found an animal** (on the cabinet home, in **My pets**, or `/pet` in the bot) reaches the owner by the code on the tag. If there is no tag, add a
 photo: residents who have such a pet get it with the button **It's mine**. Your phone is not shown to them, and theirs comes to
 you only if they press **Send my number**. See [Pets](guide/pets.md).
 
