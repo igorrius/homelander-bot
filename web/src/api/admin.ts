@@ -414,6 +414,7 @@ export interface MergeMoves {
   poas: number
   vehicles: number
   vehiclesKept: number
+  pets: number
   requests: number
   requestFollows: number
   requestAssigned: number

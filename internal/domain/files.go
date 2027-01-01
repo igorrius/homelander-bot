@@ -356,7 +356,8 @@ func (s *FileService) FileURL(id, viewer int64) string {
 }
 
 // OpenSigned opens a file through a FileURL: the signature must name the file and the viewer and not have expired.
-// The view goes to the audit log as the viewer's, except of the Documents module's files: those are published to be read.
+// The view goes to the audit log as the viewer's, except of the Documents module's files,
+// published to be read, and of pets' photos, which lists show at once.
 func (s *FileService) OpenSigned(ctx context.Context, id int64, viewer, exp, sig string) (StoredFile, io.ReadCloser, error) {
 	if s == nil || s.Store == nil || len(s.Secret) == 0 {
 		return StoredFile{}, nil, ErrNotFound
@@ -381,7 +382,7 @@ func (s *FileService) OpenSigned(ctx context.Context, id int64, viewer, exp, sig
 	} else {
 		entry.ActorService = strings.TrimPrefix(f.Owner, "module:")
 	}
-	if f.Owner != FileOwnerDocuments {
+	if f.Owner != FileOwnerDocuments && f.Owner != FileOwnerPets {
 		if err := s.R.Audit.Add(ctx, entry); err != nil {
 			return StoredFile{}, nil, err
 		}

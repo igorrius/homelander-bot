@@ -687,7 +687,7 @@ describe('UserCardPage', () => {
     const report = {
       from: { id: 5, name: 'Olena Test', phone: '+380500000005', status: 'active' },
       into: { id: 7, name: 'Olena Kept', phone: '+380500000007', status: 'active' },
-      moves: { residencies: 1, residenciesKept: 0, roles: 0, rolesKept: 0, labels: 0, owners: 2, poas: 0, vehicles: 0, vehiclesKept: 0,
+      moves: { residencies: 1, residenciesKept: 0, roles: 0, rolesKept: 0, labels: 0, owners: 2, poas: 0, vehicles: 0, vehiclesKept: 0, pets: 0,
         requests: 0, requestFollows: 0, requestAssigned: 0, projectTeam: 0, fieldValues: 0, fieldValuesKept: 0, signIdentity: false,
         ballots: 0, ballotsDropped: 1, responses: 0, responsesDropped: 0 },
       channels: { telegram: 'unlinked' }, note: false, noteKept: false,

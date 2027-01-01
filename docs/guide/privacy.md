@@ -57,9 +57,9 @@ agree again.
   it, the vote counts once it is given.
 - **Chats**: `/rules` answers with a link to the policy, since moderation processes data.
 
-**People from outside** (someone who calls a car's owner or rings a flat by a QR code, a guest with a pass) are not members and are
+**People from outside** (someone who calls a car's or a pet's owner or rings a flat by a QR code, a guest with a pass) are not members and are
 asked for no consent text. Before they share their phone the bot says who will see it and when it is erased: 30 days after
-their last [call](vehicles.md#qr) or [ring](doorbell.md#limits), or after their last [pass](people.md#guest-passes) ends. Admins
+their last [call](vehicles.md#qr), also [about a pet](pets.md#qr), or [ring](doorbell.md#limits), or after their last [pass](people.md#guest-passes) ends. Admins
 see how many rings and calls there were, not who visited whom.
 
 Paper consents are recorded on the person's card, section **Consents**.

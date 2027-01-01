@@ -68,6 +68,7 @@ const ProfilePage = lazy(() => loadFresh(() => import('./pages/cabinet/ProfilePa
 const MyTokensPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyTokensPage')).then((m) => ({ default: m.MyTokensPage })))
 const DoorbellPage = lazy(() => loadFresh(() => import('./pages/cabinet/DoorbellPage')).then((m) => ({ default: m.DoorbellPage })))
 const MyVehiclesPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyVehiclesPage')).then((m) => ({ default: m.MyVehiclesPage })))
+const MyPetsPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyPetsPage')).then((m) => ({ default: m.MyPetsPage })))
 const MyRequestsPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyRequestsPage')).then((m) => ({ default: m.MyRequestsPage })))
 const MyRequestNewPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyRequestsPage')).then((m) => ({ default: m.MyRequestNewPage })))
 const MyRequestPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyRequestsPage')).then((m) => ({ default: m.MyRequestPage })))
@@ -87,6 +88,7 @@ const MyGuestsPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyGuests
 const GuestsPage = lazy(() => loadFresh(() => import('./pages/admin/GuestsPage')).then((m) => ({ default: m.GuestsPage })))
 const DoorbellAdminPage = lazy(() => loadFresh(() => import('./pages/admin/DoorbellAdminPage')).then((m) => ({ default: m.DoorbellAdminPage })))
 const VehiclesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/VehiclesAdminPage')).then((m) => ({ default: m.VehiclesAdminPage })))
+const PetsAdminPage = lazy(() => loadFresh(() => import('./pages/admin/PetsAdminPage')).then((m) => ({ default: m.PetsAdminPage })))
 const OverviewPage = lazy(() => loadFresh(() => import('./pages/admin/OverviewPage')).then((m) => ({ default: m.OverviewPage })))
 const SiteSection = lazy(() => loadFresh(() => import('./pages/admin/SiteSection')).then((m) => ({ default: m.SiteSection })))
 const LanguagesPage = lazy(() => loadFresh(() => import('./pages/admin/LanguagesPage')).then((m) => ({ default: m.LanguagesPage })))
@@ -162,6 +164,7 @@ export default function App() {
           <Route path="privacy" element={<MyPrivacyPage />} />
           <Route path="tokens" element={<MyTokensPage />} />
           <Route path="vehicles" element={<MyVehiclesPage />} />
+          <Route path="pets" element={<MyPetsPage />} />
           <Route path="doorbell" element={<DoorbellPage />} />
           <Route path="guests" element={<MyGuestsPage />} />
           <Route path="requests" element={<MyRequestsPage />} />
@@ -236,6 +239,7 @@ export default function App() {
           <Route path="modules/questionnaires/:id" element={<QuestionnairePage />} />
           <Route path="modules/projects" element={<ProjectsAdminPage />} />
           <Route path="modules/vehicles" element={<VehiclesAdminPage />} />
+          <Route path="modules/pets" element={<PetsAdminPage />} />
           <Route path="modules/doorbell" element={<DoorbellAdminPage />} />
           <Route path="requests" element={<RequestsAdminPage />} />
           <Route path="requests/:id" element={<RequestPage />} />

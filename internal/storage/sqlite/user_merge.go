@@ -79,6 +79,7 @@ func (r Users) MergeRecords(ctx context.Context, from, into int64) (domain.Merge
 			return exec(&m.POAs, `UPDATE powers_of_attorney SET rep_user_id = ? WHERE rep_user_id = ?`, into, from)
 		},
 		func() error { return moveUnique(&m.Vehicles, &m.VehiclesKept, `vehicles`, `user_id`, ``, false) },
+		func() error { return exec(&m.Pets, `UPDATE pets SET user_id = ? WHERE user_id = ?`, into, from) },
 		func() error {
 			if err := exec(&m.Requests, `UPDATE requests SET author_user_id = ? WHERE author_user_id = ?`, into, from); err != nil {
 				return err

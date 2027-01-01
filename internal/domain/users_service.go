@@ -78,6 +78,9 @@ type Repos struct {
 	LanguagePacks LanguagePackRepo
 	// Vehicles are the vehicles module's cars.
 	Vehicles VehicleRepo
+	// Pets and PetCalls are the pets module's register and the calls about found animals.
+	Pets     PetRepo
+	PetCalls PetCallRepo
 	// VehicleCalls are the vehicles module's "call the owner".
 	VehicleCalls VehicleCallRepo
 	// Outsiders are the people from outside who called by a car's QR code or rang at a door.

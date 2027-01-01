@@ -144,8 +144,9 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	files := &domain.FileService{R: r, Now: clock, Store: docstore.New(t.TempDir()), Secret: secret}
 	documents := &domain.DocumentLibrary{R: r, Now: clock, Modules: modules, Data: data, Files: files, PublicURL: "https://example.com"}
 	vehicles := &domain.VehicleService{R: r, Now: clock, Modules: modules}
+	pets := &domain.PetService{R: r, Now: clock, Modules: modules, Files: files, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://example.com", Secret: secret}
 	modules.Defs = []domain.ModuleDef{on(feed.Def()), on(simplePages.Def()), on(penalties.Def()), on(polls.Def()), on(property.Def()), on(projects.Def()),
-		vehicles.Def(), doors.Def(), documents.Def(), domain.JoinGuardDef(), domain.GuestPassesDef()}
+		vehicles.Def(), pets.Def(), doors.Def(), documents.Def(), domain.JoinGuardDef(), domain.GuestPassesDef()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -177,6 +178,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Languages:        languages,
 		Projects:         projects,
 		Vehicles:         vehicles,
+		Pets:             pets,
 		Doors:            doors,
 		Documents:        documents,
 		CommunityReports: &domain.CommunityReportService{R: r, Now: clock, Modules: modules, I18n: tr, DefaultLocale: defLocale, Location: time.UTC},

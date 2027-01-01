@@ -42,6 +42,13 @@ async function carQrPath(demo) {
   return new URL((await res.json()).qrLink).pathname
 }
 
+/** The page behind the QR code of the resident's dog. */
+async function petQrPath(demo) {
+  const headers = { Cookie: `${demo.resident.name}=${demo.resident.value}` }
+  const pets = await (await fetch(`${demo.url}/api/v1/me/pets`, { headers })).json()
+  return new URL(pets[0].qrLink).pathname
+}
+
 /** The page behind the QR code of the demo's barrier, the last of the places. */
 async function barrierQrPath(demo) {
   const headers = { Cookie: `${demo.admin.name}=${demo.admin.value}` }
@@ -486,6 +493,23 @@ const allShots = [
     } },
   { name: 'car-qr', path: carQrPath, who: 'guest', size: phone },
   { name: 'admin-vehicles', path: '/admin/modules/vehicles', who: 'admin', size: desktop },
+  // Pets: the resident's own with a found dog waiting for an answer, a code to order a tag, the form of a finder, the
+  // page behind the code and the admin's list.
+  { name: 'cabinet-pets', path: '/my/pets', who: 'resident', size: { width: 390, height: 1320 } },
+  { name: 'cabinet-pet-qr', path: '/my/pets', who: 'resident', size: { width: 390, height: 1100 },
+    act: async (page) => {
+      await page.locator('[data-testid^=pet-qr-]').first().click()
+      await page.getByTestId('pet-qr-code').waitFor()
+      await page.waitForTimeout(400)
+    } },
+  { name: 'cabinet-pet-found', path: '/my/pets', who: 'resident', size: phone,
+    act: async (page) => {
+      await page.getByTestId('pet-found').click()
+      await page.getByTestId('found-send').waitFor()
+      await page.waitForTimeout(400)
+    } },
+  { name: 'pet-qr', path: petQrPath, who: 'guest', size: phone },
+  { name: 'admin-pets', path: '/admin/modules/pets', who: 'admin', size: { width: 1280, height: 620 } },
   // The doorbell: a flat's sticker in the cabinet, the places with a code, and the designs of signs.
   { name: 'cabinet-door-sign', path: '/my/doorbell', who: 'resident', size: { width: 390, height: 1200 },
     act: async (page) => {

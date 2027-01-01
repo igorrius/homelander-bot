@@ -58,29 +58,34 @@ func (s *seeder) documents(cookie string) {
 }
 
 func (s *seeder) documentFile(cookie, name string, data []byte) int64 {
+	var out struct {
+		FileID int64 `json:"fileId"`
+	}
+	s.sendFile("/api/v1/admin/documents/files", cookie, name, data, &out)
+	return out.FileID
+}
+
+// sendFile posts a file as the multipart field "file" and reads the answer into out.
+func (s *seeder) sendFile(path, cookie, name string, data []byte, out any) {
 	if s.err != nil {
-		return 0
+		return
 	}
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	fw, _ := mw.CreateFormFile("file", name)
 	_, _ = fw.Write(data)
 	_ = mw.Close()
-	req, _ := http.NewRequest(http.MethodPost, s.base+"/api/v1/admin/documents/files", &body)
+	req, _ := http.NewRequest(http.MethodPost, s.base+path, &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	req.Header.Set("X-Requested-With", "homelander")
 	req.Header.Set("Cookie", cookie)
 	r, err := http.DefaultClient.Do(req)
 	if err != nil {
 		s.err = err
-		return 0
+		return
 	}
 	defer func() { _ = r.Body.Close() }()
-	var out struct {
-		FileID int64 `json:"fileId"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&out); err != nil || r.StatusCode != http.StatusCreated {
+	if err := json.NewDecoder(r.Body).Decode(out); err != nil || r.StatusCode != http.StatusCreated {
 		s.err = errors.Join(fmt.Errorf("upload %s = %d", name, r.StatusCode), err)
 	}
-	return out.FileID
 }

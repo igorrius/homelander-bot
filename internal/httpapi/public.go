@@ -43,6 +43,8 @@ type API struct {
 	Projects *domain.ProjectService
 	// Vehicles are residents' cars; nil serves none of it.
 	Vehicles *domain.VehicleService
+	// Pets are residents' animals; nil serves none of it.
+	Pets *domain.PetService
 	// Documents are the community's documents; nil serves none of it.
 	Documents *domain.DocumentLibrary
 	// Doors are the doorbell module; nil serves none of it.

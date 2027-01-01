@@ -39,6 +39,7 @@ type MergeMoves struct {
 	POAs            int  `json:"poas"`
 	Vehicles        int  `json:"vehicles"`
 	VehiclesKept    int  `json:"vehiclesKept"`
+	Pets            int  `json:"pets"`
 	Requests        int  `json:"requests"`
 	RequestFollows  int  `json:"requestFollows"`
 	RequestAssigned int  `json:"requestAssigned"`

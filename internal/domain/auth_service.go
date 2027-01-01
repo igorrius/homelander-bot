@@ -44,6 +44,8 @@ const (
 	OutsiderKnown   ActivationResult = "outsider_known"
 	OutsiderRefused ActivationResult = "outsider_refused"
 	// DoorPhoneTaken and DoorRefused are the same for someone who opened a door's code.
+	// PetRefused: a pet's code can't be used any more, or not by them.
+	PetRefused     ActivationResult = "pet_refused"
 	DoorPhoneTaken ActivationResult = "door_phone_taken"
 	DoorRefused    ActivationResult = "door_refused"
 )
@@ -93,6 +95,8 @@ type AuthService struct {
 	Vehicles *VehicleService
 	// Doors does the same for a door's code; nil: none.
 	Doors *DoorService
+	// Pets does the same for a pet's code; nil: none.
+	Pets *PetService
 }
 
 func (s *AuthService) defaultLocale(ctx context.Context) string {
@@ -226,6 +230,12 @@ func (s *AuthService) activate(ctx context.Context, acct account, name, phone st
 	}
 	if s.Doors != nil {
 		out, ok, err := s.Doors.takePhone(ctx, acct, name, phone)
+		if err != nil || ok {
+			return out, err
+		}
+	}
+	if s.Pets != nil {
+		out, ok, err := s.Pets.takePhone(ctx, acct, name, phone)
 		if err != nil || ok {
 			return out, err
 		}

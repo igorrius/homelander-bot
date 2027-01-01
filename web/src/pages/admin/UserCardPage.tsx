@@ -1,6 +1,6 @@
 import { ActionIcon, Alert, Anchor, Badge, Box, Breadcrumbs, Button, Card, Checkbox, Code, Grid, Group, List, Loader, NavLink, Select, Stack, Table, Text, Textarea, TextInput, Title, Tooltip } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { IconCar, IconChevronRight, IconGavel, IconHistory, IconHome, IconId, IconLock, IconMessages, IconPencil, IconShieldLock, IconTrash, type Icon } from '@tabler/icons-react'
+import { IconCar, IconPaw, IconChevronRight, IconGavel, IconHistory, IconHome, IconId, IconLock, IconMessages, IconPencil, IconShieldLock, IconTrash, type Icon } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,6 +26,8 @@ import { PenaltyPager } from './PenaltyPager'
 import { IssueButton } from './PenaltyPersonPage'
 import { PenaltyTable } from './PenaltyTable'
 import { VehicleList } from './VehiclesAdminPage'
+import { PetList } from './PetsAdminPage'
+import { useAdminPets } from '../../api/pets'
 import { useAdminVehicles } from '../../api/vehicles'
 import { useModuleEnabled } from '../../api/modules'
 import { useUserPenalties } from '../../api/penalties'
@@ -382,11 +384,11 @@ function Residencies({ card, readOnly }: { card: UserCard; readOnly: boolean }) 
 }
 
 /** The sections of the card, in the order of the menu: the person's own data first, then what modules add. */
-const sections = ['details', 'apartments', 'channels', 'consents', 'history', 'vehicles', 'penalties'] as const
+const sections = ['details', 'apartments', 'channels', 'consents', 'history', 'vehicles', 'pets', 'penalties'] as const
 type CoreSection = (typeof sections)[number]
 /** A section is one of the card's own, or a module page drawn on person cards ("m:<module>:<page>"). */
 type Section = CoreSection | `m:${string}`
-const moduleSections: readonly Section[] = ['vehicles', 'penalties']
+const moduleSections: readonly Section[] = ['vehicles', 'pets', 'penalties']
 const isModuleSection = (s: Section) => moduleSections.includes(s) || s.startsWith('m:')
 const pageSection = (p: MyPage): Section => `m:${p.module}:${p.name}`
 
@@ -397,6 +399,7 @@ const sectionIcons: Record<CoreSection, typeof IconId> = {
   consents: IconShieldLock,
   history: IconHistory,
   vehicles: IconCar,
+  pets: IconPaw,
   penalties: IconGavel,
 }
 
@@ -472,6 +475,8 @@ export function UserCardPage() {
   const penalties = useUserPenalties(id, penaltiesOn, penaltyPage)
   // Only the count, for the menu; the section loads its own list.
   const vehicles = useAdminVehicles({ userId: id, limit: 1 }, vehiclesOn)
+  const petsOn = useModuleEnabled('pets') === true && can(me.data, 'pets.manage')
+  const pets = useAdminPets({ userId: id, limit: 1 }, petsOn)
   // Wide screens show the menu and the open section side by side; phones show the menu, then a section on its own.
   const wide = useMediaQuery('(min-width: 62em)', true, { getInitialValueInEffect: false })
   const [params] = useSearchParams()
@@ -479,7 +484,7 @@ export function UserCardPage() {
   const raw = params.get('tab')
   // Module pages that add a section to person cards (staff only; the server checks the module permission).
   const modulePages = useRecordPages('person')
-  const on = (s: Section) => (s === 'vehicles' ? vehiclesOn : s === 'penalties' ? penaltiesOn : s === 'consents' ? consentsOn : true)
+  const on = (s: Section) => (s === 'vehicles' ? vehiclesOn : s === 'pets' ? petsOn : s === 'penalties' ? penaltiesOn : s === 'consents' ? consentsOn : true)
   const known = (r: string) => (sections as readonly string[]).includes(r) ? on(r as Section) : modulePages.some((p) => pageSection(p) === r)
   const chosen: Section | null = raw && known(raw) ? (raw as Section) : null
   // A phone with no section chosen (or an unknown one) shows the menu; a wide screen opens the details.
@@ -514,6 +519,7 @@ export function UserCardPage() {
     ...(consentsOn ? [{ key: 'consents' as const }] : []),
     { key: 'history' },
     ...(vehiclesOn ? [{ key: 'vehicles' as const, count: vehicles.data?.total }] : []),
+    ...(petsOn ? [{ key: 'pets' as const, count: pets.data?.total }] : []),
     ...(penaltiesOn ? [{ key: 'penalties' as const, count: penalties.data?.total }] : []),
     ...modulePages.map((p) => ({ key: pageSection(p), label: pickText(p.title, i18n.language) || p.name, icon: pageIcon(p.icon, p.iconNodes) })),
   ]
@@ -585,6 +591,7 @@ export function UserCardPage() {
               </Card>
             ))}
             {vehiclesOn && panel('vehicles', tab === 'vehicles' && <VehicleList userId={user.id} />)}
+            {petsOn && panel('pets', tab === 'pets' && <PetList userId={user.id} />)}
             {penaltiesOn && panel('penalties', (
               <Card>
                 <Stack>

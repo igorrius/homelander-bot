@@ -164,6 +164,14 @@ const checks = {
   'a document from the panel': [['file', '/admin/documents', '/admin', '/'], async (a) => {
     await a.site('a[part=admin]'); await a.panel('/admin/documents'); await tapLink(a, 'Paper for public')
   }],
+  'back in the scanner of a tag closes the scanner, then the form': [['/my/pets'], async (a) => {
+    await a.page.getByTestId('pet-found').click(); await a.page.getByTestId('pet-scan').click(); await a.settle()
+    for (const left of [1, 0]) {
+      await a.page.keyboard.press('Escape'); await a.settle()
+      const open = await a.page.locator('[aria-modal="true"]').count()
+      if (open !== left) throw new Error(`${open} dialogs are open, want ${left}`)
+    }
+  }, '/my/pets'],
   'back from the form without Telegram to its first step': [['/register', '/register'], async (a) => {
     const ask = () => tapButton(a, "I don't have Telegram, fill in the form here")
     await ask()

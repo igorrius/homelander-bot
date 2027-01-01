@@ -91,7 +91,7 @@ func TestPermissionCatalogEndpoint(t *testing.T) {
 	if err := jsonUnmarshal(r.Body.Bytes(), &list); err != nil {
 		t.Fatalf("%d %s", r.Code, r.Body)
 	}
-	if len(list) != 41 || list[0].Key != "people.view" {
+	if len(list) != 42 || list[0].Key != "people.view" {
 		t.Fatalf("catalog = %d entries, first %v", len(list), list[0])
 	}
 	risky := map[string]bool{"people.contacts": true, "people.erase": true, "roles.assign": true, "roles.manage": true,
@@ -136,7 +136,7 @@ func TestPermissionCatalogEndpointModules(t *testing.T) {
 	if err := jsonUnmarshal(r.Body.Bytes(), &list); err != nil {
 		t.Fatalf("%d %s", r.Code, r.Body)
 	}
-	if len(list) != 43 {
+	if len(list) != 44 {
 		t.Fatalf("catalog = %d entries: %s", len(list), r.Body)
 	}
 	for _, p := range list[:41] {
@@ -144,7 +144,7 @@ func TestPermissionCatalogEndpointModules(t *testing.T) {
 			t.Errorf("core entry %+v", p)
 		}
 	}
-	open, cams := list[41], list[42]
+	open, cams := list[42], list[43]
 	if open.Key != "module:gate.open" || open.Group != "module" || open.Module != "gate" ||
 		open.Name["en"] != "Open the barrier" || open.ModuleName["en"] != "Gate" || open.Risk ||
 		open.Implies == nil || len(open.Implies) != 0 {

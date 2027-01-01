@@ -69,6 +69,11 @@ or spam. `/car` asks one question at a time with **Cancel**, 10 minutes per step
 Someone from outside who scanned a [car's QR code](vehicles.md#qr) is asked for their phone, then the reason, and gets
 the owner's answer.
 
+[Pets](pets.md) adds: to the owner of a found pet, or to those who have such an animal, the message with the place and the photo and the
+buttons **🏃 I'm coming** or **🐾 It's mine**, **📞 Send my number**, **🙅 Can't come** or **Not mine** and, for a call by a code, **🚫 Spam**;
+to the finder, each answer and a word when nobody has answered yet. Whoever scanned a pet's QR code is asked for their phone
+(someone from outside), then for the place in words or as a location.
+
 [Doorbell](doorbell.md) adds: to the people of a flat, a ring with **🏃 I'm coming**, **📞 Send my number**, **🙅 I can't** and
 **🚫 Spam**, updated once someone answers or 3 minutes pass; to whoever scanned the QR code, the steps (phone, flat, who they
 are) with **Cancel**, and then the answer. Where a [module's action](doorbell.md#actions) hangs at the code, a ring also has a button

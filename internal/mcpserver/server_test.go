@@ -141,6 +141,8 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The pets module is not in Defs (off); TestMCPPets turns it on.
+	e.deps.Pets = &domain.PetService{R: r, Now: c.Now, Modules: modules, I18n: tr}
 	// The doorbell module is not in Defs (off); TestMCPDoorbell turns it on.
 	e.deps.Doors = &domain.DoorService{R: r, Now: c.Now, Modules: modules, I18n: tr, PublicURL: pubURL,
 		DefaultLocale: func(context.Context) string { return "uk" }}

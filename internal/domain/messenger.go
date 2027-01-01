@@ -92,6 +92,12 @@ type TextHandler interface {
 	OnText(ctx context.Context, messenger, fromExternalID, text string) (bool, error)
 }
 
+// LocationHandler takes a place on the map someone sent the bot in private when the module waits for one; false means
+// not taken.
+type LocationHandler interface {
+	OnLocation(ctx context.Context, messenger, fromExternalID string, lat, lon float64) (bool, error)
+}
+
 // CommandHandler answers a private command; false means not taken (the bot
 // answers with its help). InMenuFor says whether the command is in the person's
 // own menu now: the same checks as the command's, which still runs them on use.
