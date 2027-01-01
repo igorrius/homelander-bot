@@ -23,6 +23,9 @@ You can also start in the bot: press **Start** and share your phone first. The b
 with an **Apply** button that opens the same form right inside Telegram, with your number already
 confirmed, and once approved you have nothing else to do.
 
+No Telegram at all? Choose **I don't have Telegram** under the registration link. The site asks you to confirm it, because
+without the bot nobody can check your number: contact the admins yourself so that they confirm your account.
+
 ## Cabinet {#my-home}
 
 **Cabinet** is the first screen (on a phone, a button in the bottom bar; your community chooses which one sits in the middle). It is a column of cards, and each shows only when it has

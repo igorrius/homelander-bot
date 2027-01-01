@@ -8,7 +8,7 @@
 
 ## 1.67: домашні тварини {#v1-67}
 
-*січень 2027*
+*1 січня 2027*
 
 ![Мої тварини та знайдений собака, що чекає на відповідь](/screenshots/uk/cabinet-pets-light.webp){.shot .phone .light-only}
 ![Мої тварини та знайдений собака, що чекає на відповідь](/screenshots/uk/cabinet-pets-dark.webp){.shot .phone .dark-only}

@@ -49,7 +49,7 @@ It answers three questions every house chat runs into sooner or later:
 - **Labels, not chat IDs.** Everything the system sends goes to a [label](guide/chats.md): the chats,
   forum topics and people carrying it get the message, people privately.
 - **Modules.** Features beyond the core (the feed, pages, penalties, polls, projects, property, vehicles, pets,
-  the doorbell, requests, documents for signature, general meetings) are built-in
+  the doorbell, requests, documents, documents for signature, general meetings) are built-in
   modules that an admin turns on in **Modules and integrations → Modules**. An AI agent can also
   [build a module](guide/build-a-module.md): JavaScript that runs in a sandbox with only the
   permissions an admin approved. What a module does is in the audit log as `module:<code>`.
