@@ -30,6 +30,16 @@
     "intro": "Fill in the form and an administrator will check it.",
     "startInBot": "Start in the Telegram bot: it asks you to share your phone number and opens this form with the number already confirmed. Then, as soon as an administrator approves your application, you can log in.",
     "noTelegram": "I don't have Telegram, fill in the form here",
+    "without": {
+      "title": "Do you really not have Telegram?",
+      "why": "This form is only for people who really have no Telegram. The system works through it: the bot confirms your number. Without Telegram:",
+      "approval": "your application cannot be approved automatically: to confirm your account you have to contact the site's administrators yourself;",
+      "login": "you cannot log in to the cabinet, even once the application is approved: the bot sends the login code;",
+      "notices": "you get no notifications and cannot vote or use the other features for residents.",
+      "haveIt": "Came here from Telegram? Then you have it: open the bot and share your number.",
+      "understand": "I really don't have Telegram, and I will contact the administrators myself to confirm my account",
+      "continue": "Fill in the form without Telegram"
+    },
     "phone": "Phone number",
     "firstName": "First name",
     "lastName": "Last name",

@@ -1,4 +1,5 @@
-import { ActionIcon, Alert, Anchor, Button, Checkbox, Group, Loader, Paper, ScrollArea, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Button, Checkbox, Divider, Group, List, Loader, Modal, Paper, ScrollArea, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
 import { IconPlus, IconX } from '@tabler/icons-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -89,12 +90,47 @@ function SharePhone({ waiting, cancelled, onShare }: { waiting: boolean; cancell
 }
 
 /**
+ * Asked before the form opens without Telegram: many who press that link came from Telegram and do have it. Says
+ * what they lose, offers the bot again, and lets them on only after they tick that they understand.
+ */
+function WithoutTelegram({ opened, botUrl, onClose, onManual }: { opened: boolean; botUrl: string; onClose(): void; onManual(): void }) {
+  const { t } = useTranslation()
+  const [understood, setUnderstood] = useState(false)
+  const close = () => {
+    setUnderstood(false)
+    onClose()
+  }
+  return (
+    <Modal opened={opened} onClose={close} title={t('register.without.title')} centered>
+      <Stack>
+        <Text size="sm">{t('register.without.why')}</Text>
+        <List size="sm" spacing={6}>
+          <List.Item>{t('register.without.approval')}</List.Item>
+          <List.Item>{t('register.without.login')}</List.Item>
+          <List.Item>{t('register.without.notices')}</List.Item>
+        </List>
+        <Text size="sm" fw={500}>{t('register.without.haveIt')}</Text>
+        <Button component="a" href={botUrl} target="_blank" rel="noopener noreferrer" onClick={close} fullWidth>
+          {t('register.openBot')}
+        </Button>
+        <Divider />
+        <Checkbox label={t('register.without.understand')} checked={understood} onChange={(e) => setUnderstood(e.currentTarget.checked)} />
+        <Button variant="default" disabled={!understood} onClick={onManual} fullWidth>
+          {t('register.without.continue')}
+        </Button>
+      </Stack>
+    </Modal>
+  )
+}
+
+/**
  * The form opened on the web, with no phone proven by the bot: the first step is the bot, which confirms the number
  * and gives the same form back with it filled in, so approval then lets the person in at once. People without
- * Telegram can still fill the form here.
+ * Telegram can still fill the form here, once they confirm they understand what they lose.
  */
 function StartInBot({ botUrl, onManual }: { botUrl: string; onManual(): void }) {
   const { t } = useTranslation()
+  const [asking, { open, close }] = useDisclosure(false)
   return (
     <Stack maw={520} data-testid="start-in-bot">
       <Text>{t('register.startInBot')}</Text>
@@ -105,9 +141,10 @@ function StartInBot({ botUrl, onManual }: { botUrl: string; onManual(): void }) 
         {t('register.qrHint')}
       </Text>
       <QrLink url={botUrl} />
-      <Anchor component="button" type="button" size="sm" onClick={onManual} w="fit-content">
+      <Anchor component="button" type="button" size="sm" onClick={open} w="fit-content">
         {t('register.noTelegram')}
       </Anchor>
+      <WithoutTelegram opened={asking} botUrl={botUrl} onClose={close} onManual={onManual} />
     </Stack>
   )
 }
@@ -156,8 +193,9 @@ export function RegisterPage() {
   // When the server refused the token on submit (it expired meanwhile); a proof fetched later replaces it.
   const [refusedAt, setRefusedAt] = useState<number | null>(null)
   const dropped = refusedAt !== null && !(prefill.isSuccess && prefill.dataUpdatedAt > refusedAt)
-  // Chose to fill the form here instead of starting in the bot.
-  const [manual, setManual] = useState(false)
+  // Chose to fill the form here instead of starting in the bot: a step of its own, so back returns to the bot's.
+  const manual = (location.state as { manual?: boolean } | null)?.manual === true
+  const fillHere = () => void navigate(location.pathname + location.search, { state: { manual: true } })
   // What the person typed; null while they have not touched the field.
   const [ownPhone, setOwnPhone] = useState<string | null>(null)
   const [firstName, setFirstName] = useState('')
@@ -257,8 +295,8 @@ export function RegisterPage() {
     if (options.isError || terms.isError) return <Alert color="red">{t('errors.unknown')}</Alert>
     const { houses, statuses } = options.data
     if (houses.length === 0 || statuses.length === 0) return <Alert>{t('register.unavailable')}</Alert>
+    if (proof === null && !manual && site.data?.botUrl) return <StartInBot botUrl={site.data.botUrl} onManual={fillHere} />
     if (register.isSuccess) return <Done botUrl={site.data?.botUrl ?? ''} inTelegram={tg !== null && locked} joining={joining} />
-    if (proof === null && !manual && site.data?.botUrl) return <StartInBot botUrl={site.data.botUrl} onManual={() => setManual(true)} />
     const chosen = rows.map((r) => r.premiseId)
     const rowsComplete = rows.every((r, i) => r.premiseId && r.statusId && chosen.indexOf(r.premiseId) === i)
     const complete = phone.trim() && firstName.trim() && lastName.trim() && rowsComplete && consent && (minAge === 0 || age)
