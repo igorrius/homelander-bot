@@ -341,7 +341,7 @@ async function shotsFor(demo, lang) {
         await page.waitForTimeout(300)
       } },
     { name: 'register-without-telegram', who: 'guest', path: '/register',
-      act: async (page) => {
+      act2: async (page) => {
         await page.getByRole('button', { name: /немає Telegram|have Telegram/ }).click()
         await page.getByRole('dialog').waitFor()
         await page.waitForTimeout(400)
