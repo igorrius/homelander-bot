@@ -130,6 +130,8 @@ async function launch(start = '/my') {
 
 const tapLink = async (a, name) => { await a.page.getByRole('link', { name }).first().click(); await a.settle() }
 
+const tapButton = async (a, name) => { await a.page.getByRole('button', { name }).click(); await a.settle() }
+
 const checks = {
   'opened and left at once': [['/'], async () => {}],
   'the logo on the home page': [['/'], async (a) => { for (let i = 0; i < 3; i++) await a.site('#logo') }],
@@ -170,6 +172,19 @@ const checks = {
       if (open !== left) throw new Error(`${open} dialogs are open, want ${left}`)
     }
   }, '/my/pets'],
+  'back from the form without Telegram to its first step': [['/register', '/register'], async (a) => {
+    const ask = () => tapButton(a, "I don't have Telegram, fill in the form here")
+    await ask()
+    await a.page.keyboard.press('Escape'); await a.settle()
+    if (await a.page.getByRole('dialog').count()) throw new Error('the question is still open')
+    await ask()
+    await a.page.getByLabel("I really don't have Telegram").check()
+    await tapButton(a, 'Fill in the form without Telegram')
+    await a.page.getByLabel('First name').waitFor()
+    await a.page.goBack(); await a.settle()
+    await a.page.getByTestId('start-in-bot').waitFor({ timeout: 5000 })
+    await a.page.goForward(); await a.settle()
+  }, '/register'],
   // Escape reaches the browser's CloseWatcher as the phone's back button does.
   'back with the side menu open closes the menu': [['/admin', '/'], async (a) => {
     await a.site('a[part=admin]'); await a.burger()

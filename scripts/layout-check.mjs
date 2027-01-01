@@ -347,12 +347,23 @@ async function shotsFor(demo, lang) {
         await until.fill(lang === 'uk' ? '24.12.2030 18:00' : '12/24/2030 6:00 PM')
         await page.waitForTimeout(300)
       } },
+    { name: 'register-without-telegram', who: 'guest', path: '/register',
+      act2: async (page) => {
+        await page.getByRole('button', { name: /немає Telegram|have Telegram/ }).click()
+        await page.getByRole('dialog').waitFor()
+        await page.waitForTimeout(400)
+      } },
     { name: 'register', who: 'guest', path: '/register', popover: true,
       act2: async (page) => {
-        // With a bot the page starts in it; the form is one click away.
+        // With a bot the page starts in it; the form opens after a question.
         const manual = page.getByRole('button', { name: /немає Telegram|have Telegram/ })
         await manual.or(page.locator('input[aria-haspopup=listbox]').first()).first().waitFor()
-        if (await manual.isVisible()) await manual.click()
+        if (await manual.isVisible()) {
+          await manual.click()
+          await page.getByRole('dialog').getByRole('checkbox').check()
+          await page.getByRole('dialog').getByRole('button', { name: /без Telegram|without Telegram/ }).click()
+          await page.getByRole('dialog').waitFor({ state: 'detached' })
+        }
         await page.getByRole('combobox').first().waitFor()
         const picker = page.locator('input[aria-haspopup=listbox]').first()
         await picker.click()
