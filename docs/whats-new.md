@@ -6,6 +6,22 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.68: found an animal, right in the bot {#v1-68}
+
+*January 1, 2027*
+
+**What it is for.** Whoever finds an animal in the yard has Telegram open, not the cabinet. The bot's menu now has `/pet`, **I found
+an animal**.
+
+**How to use it** (residents): choose `/pet` in the bot's menu and send the animal's photo, or type the code from its tag. Say who it
+is and where: in words or as a location. The owner, or everyone with such a pet, gets the message at once.
+
+**How to turn it on** (admins): nothing to do where the **Pets** module is on; the command is in residents' menus while it is.
+
+**Good to know:** to scan a tag, press **📷 Scan the tag**; the scanner opens in the cabinet.
+
+More: [Found an animal](guide/pets.md#found).
+
 ## 1.67: pets and found animals {#v1-67}
 
 *January 1, 2027*

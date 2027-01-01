@@ -67,6 +67,12 @@ describe('my pets', () => {
     expect(callsTo(calls, 'POST /me/pet-calls').map((c) => c.body)).toEqual([{ code: 'B11111', note: '' }, { kind: 'cat', photoId: 3, note: 'Біля арки' }])
   }, 15000)
 
+  it('opens the form of a found animal by the link from the bot', async () => {
+    mockApi({ ...residentRoutes, 'GET /me/pets': { body: [] }, 'GET /me/pet-calls': { body: none } })
+    renderApp('/my/pets?found=1')
+    expect(await screen.findByTestId('found-send')).toBeInTheDocument()
+  })
+
   it('claims a found animal from the cabinet home', async () => {
     let mine = false
     const { calls } = mockApi({

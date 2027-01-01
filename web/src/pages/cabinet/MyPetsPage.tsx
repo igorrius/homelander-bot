@@ -1,7 +1,8 @@
 import { Alert, Badge, Button, Card, Group, Loader, Modal, Stack, Text, Title } from '@mantine/core'
 import { IconPaw, IconPencil, IconPlus, IconQrcode, IconSearch } from '@tabler/icons-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
 import { consentRequired } from '../../api/consents'
 import { useMyPetCalls, useMyPets, useRemoveMyPet, useSaveMyPet, type MyPet, type PetInput } from '../../api/pets'
 import { ConfirmButton } from '../../components/ConfirmButton'
@@ -50,7 +51,10 @@ export function MyPetsPage() {
   // The pet being changed, or "new".
   const [form, setForm] = useState<MyPet | 'new' | null>(null)
   const [qrFor, setQrFor] = useState<number | null>(null)
-  const [finding, setFinding] = useState(false)
+  // The bot's "Scan the tag" opens the form by ?found=1; the mark goes at once, or a reload would open it again.
+  const [params, setParams] = useSearchParams()
+  const [finding, setFinding] = useState(params.has('found'))
+  useEffect(() => { if (params.has('found')) void setParams({}, { replace: true }) }, [params, setParams])
   const [consentFor, setConsentFor] = useState<string | null>(null)
 
   const open = (p: MyPet | 'new') => {

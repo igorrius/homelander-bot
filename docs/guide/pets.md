@@ -64,6 +64,10 @@ looked up.
 
 In both cases the finder can write where the animal is.
 
+**In the bot** it is the command `/pet`, also in the bot's menu. Send the animal's photo and choose its kind, or type the code from
+the tag; then write where it is or send a location. **📷 Scan the tag** opens the scanner in the cabinet: the bot itself can't read a
+QR code from a photo.
+
 ![The form of someone who found an animal](/screenshots/en/cabinet-pet-found-light.webp){.shot .phone .light-only}
 ![The form of someone who found an animal](/screenshots/en/cabinet-pet-found-dark.webp){.shot .phone .dark-only}
 
