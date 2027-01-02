@@ -10,15 +10,29 @@ outside service learns whose pet it is. The module is off by default; turn it on
 
 - **Kind**: dog, cat or other;
 - **Description**: one line with the name and the looks, such as "Lara, a red dachshund";
-- **Photo**, if they like: only the owner and the admins see it;
-- **QR code the tag already has**, if the pet wears [another service's tag](#tags).
+- **Photo**, if they like: seen by the owner, the people the pet is shared with and the admins;
+- **QR code the tag already has**, if the pet wears [another service's tag](#tags);
+- **Shared with the people I live with**: see [below](#household).
 
-Other residents don't see the list. One person may have up to 10 pets. If the community's
+Other residents don't see the list, except for the pets shared with them. One person may have up to 10 pets. If the community's
 [personal data rules](privacy.md) ask for consent to the register, it is asked with the first pet, and withdrawing it deletes the
 person's pets. "My data" downloads include them.
 
 ![My pets and a found dog waiting for an answer](/screenshots/en/cabinet-pets-light.webp){.shot .phone .light-only}
 ![My pets and a found dog waiting for an answer](/screenshots/en/cabinet-pets-dark.webp){.shot .phone .dark-only}
+
+### One pet for the whole household {#household}
+
+Nobody at home needs to add the same dog twice. While **Shared with the people I live with** is on, the other residents of the flat:
+
+- see the pet in their own **My pets**, and can edit its description, photo and codes;
+- are called too when it is found. The first answer counts, and the others see that someone is already on the way.
+
+Only the person who added the pet can remove it, stop sharing it or show a phone number on the code's page; the number shown is theirs.
+
+The people you live with are the residents registered in the same flat; the form names them. An owner and a tenant of one flat
+don't count as living together, and neither do people who share a parking space or a storeroom. For a new pet the switch is on
+when someone else is registered in the flat; for pets added before version 1.69 it is off.
 
 ## The pet's own QR code {#qr}
 

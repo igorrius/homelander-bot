@@ -137,8 +137,12 @@ func (s *PetService) OnStart(ctx context.Context, messenger, fromExternalID, cha
 		return true, err
 	}
 	d := petDialog{code: code, chatID: chatID}
-	if known && u.ID == p.UserID {
-		return say(OutMessage{Text: s.t(loc, "bot.ownPet", nil)})
+	if known {
+		if _, err := s.shared(ctx, u.ID, p.ID); err == nil {
+			return say(OutMessage{Text: s.t(loc, "bot.ownPet", nil)})
+		} else if !errors.Is(err, ErrNotFound) {
+			return true, err
+		}
 	}
 	if known && petPerson(u) {
 		d.userID = u.ID

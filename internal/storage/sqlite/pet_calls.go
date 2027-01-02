@@ -174,7 +174,7 @@ func (r PetCalls) CountBy(ctx context.Context, userID, outsiderID int64, since t
 // SpamMarks counts the spam answers to a person's calls made since a time.
 func (r PetCalls) SpamMarks(ctx context.Context, userID, outsiderID int64, since time.Time) (int, error) {
 	var n int
-	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM pet_calls c JOIN pet_call_targets t ON t.call_id = c.id
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(DISTINCT c.id) FROM pet_calls c JOIN pet_call_targets t ON t.call_id = c.id
 		WHERE c.created_at >= ? AND (c.caller_id = ? OR c.outsider_id = ?) AND t.answer = 'spam'`, fmtTime(since), userID, outsiderID).Scan(&n)
 	return n, mapErr(err)
 }
@@ -182,7 +182,7 @@ func (r PetCalls) SpamMarks(ctx context.Context, userID, outsiderID int64, since
 // OutsiderCallsTo counts the calls from outside about a pet since a time.
 func (r PetCalls) OutsiderCallsTo(ctx context.Context, petID int64, since time.Time) (int, error) {
 	var n int
-	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM pet_calls c JOIN pet_call_targets t ON t.call_id = c.id
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(DISTINCT c.id) FROM pet_calls c JOIN pet_call_targets t ON t.call_id = c.id
 		WHERE c.outsider = 1 AND c.created_at >= ? AND t.pet_id = ?`, fmtTime(since), petID).Scan(&n)
 	return n, mapErr(err)
 }
