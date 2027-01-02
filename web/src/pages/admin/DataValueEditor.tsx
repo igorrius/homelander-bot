@@ -1,6 +1,7 @@
 import { Alert, Box, Button, FileInput, Group, Image, Input, NumberInput, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { acceptPhotos, pictureTypes } from '../../lib/files'
 import { adminAssetUrl, usePatchDataItem, useUploadDataImage } from '../../api/data'
 import type { DataItem, LocalizedText } from '../../api/types'
 import { LocalizedTextInputs } from '../../components/LocalizedTextInputs'
@@ -78,7 +79,7 @@ function ValueForm({ item }: { item: DataItem }) {
       <Stack>
         {id ? <Image src={adminAssetUrl(id)} alt={item.key} mah={240} w="auto" fit="contain" radius="sm" /> : <Text c="dimmed">{t('admin.data.noImage')}</Text>}
         <Group align="flex-end">
-          <FileInput label={t('admin.data.uploadImage')} accept="image/png,image/jpeg,image/webp,image/gif" value={null} error={fields.file ?? fields.value}
+          <FileInput label={t('admin.data.uploadImage')} accept={acceptPhotos(pictureTypes)} value={null} error={fields.file ?? fields.value}
             onChange={(f) => f && upload.mutate(f, { onSuccess: (a) => patch.mutate({ valueType: 'image', value: a.id }) })} />
           {id && (
             <Button variant="default" loading={patch.isPending} onClick={() => patch.mutate({ valueType: 'image', value: null })}>

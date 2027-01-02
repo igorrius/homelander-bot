@@ -3,6 +3,7 @@ import { notifications } from '@mantine/notifications'
 import { IconInfoCircle, IconNews, IconPhoto, IconPinnedOff, IconSend, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { acceptPhotos, pictureTypes } from '../../lib/files'
 import { useNavigate, useParams } from 'react-router'
 import { useChats, useLabels } from '../../api/chats'
 import { adminAssetUrl } from '../../api/data'
@@ -25,7 +26,6 @@ import { ModuleGate } from './ModuleOff'
 /** Telegram allows 4096 characters in a message and 1024 in a photo caption; the backend keeps a margin. */
 const maxBody = 4000
 const maxCaption = 1000
-const imageTypes = 'image/png,image/jpeg,image/webp,image/gif'
 const deliveryColors: Record<DeliveryState, string> = { pending: 'yellow', sent: 'teal', failed: 'red' }
 
 const postPath = (id: number) => `/admin/modules/feed/posts/${id}`
@@ -215,7 +215,7 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
                   <Group mt={6} align="flex-end" gap="sm">
                     <Image src={adminAssetUrl(imageAssetId)} alt={t('cabinet.feed.image')} h={120} w="auto" maw="100%" fit="contain" radius="sm" />
                     <Group gap="xs">
-                      <FileButton accept={imageTypes} onChange={(f) => f && upload.mutate(f, { onSuccess: (a) => setImageAssetId(a.id) })}>
+                      <FileButton accept={acceptPhotos(pictureTypes)} onChange={(f) => f && upload.mutate(f, { onSuccess: (a) => setImageAssetId(a.id) })}>
                         {(props) => <Button {...props} variant="default" size="xs" loading={upload.isPending}>{t('admin.feed.editor.replaceImage')}</Button>}
                       </FileButton>
                       <Button variant="subtle" color="red" size="xs" onClick={() => setImageAssetId(null)}>
@@ -225,7 +225,7 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
                   </Group>
                 ) : (
                   <Group mt={6}>
-                    <FileButton accept={imageTypes} onChange={(f) => f && upload.mutate(f, { onSuccess: (a) => setImageAssetId(a.id) })}>
+                    <FileButton accept={acceptPhotos(pictureTypes)} onChange={(f) => f && upload.mutate(f, { onSuccess: (a) => setImageAssetId(a.id) })}>
                       {(props) => (
                         <Button {...props} variant="default" leftSection={<IconPhoto size={16} />} loading={upload.isPending}>
                           {t('admin.feed.editor.uploadImage')}

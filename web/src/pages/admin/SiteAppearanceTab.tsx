@@ -2,13 +2,13 @@ import { Alert, Button, Card, FileButton, Group, Image, Stack, Text, Title } fro
 import { IconPhotoUp, IconRestore } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { acceptPhotos, pictureTypes } from '../../lib/files'
 import { useResetSiteIcon, useUploadSiteIcon } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { Site } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { errorText } from '../../lib/errors'
 
-const iconTypes = 'image/png,image/jpeg,image/webp,image/gif'
 
 /** Why an icon was refused, from the server's reason on the "file" field. */
 function uploadError(t: TFunction, err: unknown): string {
@@ -40,7 +40,7 @@ export function SiteAppearanceTab({ site }: { site: Site }) {
         <Text size="sm">{custom ? t('admin.site.appearance.custom') : t('admin.site.appearance.default')}</Text>
         {error && <Alert color="red">{uploadError(t, error)}</Alert>}
         <Group>
-          <FileButton accept={iconTypes} onChange={(f) => { reset.reset(); if (f) upload.mutate(f) }}>
+          <FileButton accept={acceptPhotos(pictureTypes)} onChange={(f) => { reset.reset(); if (f) upload.mutate(f) }}>
             {(props) => (
               <Button {...props} leftSection={<IconPhotoUp size={16} />} loading={upload.isPending}>
                 {t('admin.site.appearance.upload')}
