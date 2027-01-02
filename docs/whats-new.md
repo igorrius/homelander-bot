@@ -18,6 +18,7 @@ flat see the pet in their cabinet, can edit it and get the calls. For a new pet 
 in the flat.
 
 **Good to know:** an owner and a tenant of one flat don't see each other's pets. Only the person who added a pet can remove it.
+Since 1.69.1 photos of pets are kept small and open quickly.
 
 More: [One pet for the whole household](guide/pets.md#household).
 

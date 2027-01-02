@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -158,6 +159,7 @@ type FileService struct {
 	// RemoveBackup removes a deleted file's backup copy where that can be done (S3); may be nil.
 	RemoveBackup func(ctx context.Context, d Document) error
 	Log          *slog.Logger
+	small        smallPhotos
 }
 
 // fileAccepts is whether a file of contentType is one of the kinds (none: any).
@@ -357,8 +359,9 @@ func (s *FileService) FileURL(id, viewer int64) string {
 
 // OpenSigned opens a file through a FileURL: the signature must name the file and the viewer and not have expired.
 // The view goes to the audit log as the viewer's, except of the Documents module's files,
-// published to be read, and of pets' photos, which lists show at once.
-func (s *FileService) OpenSigned(ctx context.Context, id int64, viewer, exp, sig string) (StoredFile, io.ReadCloser, error) {
+// published to be read, and of pets' photos, which lists show at once. small asks for the small copy of a photo kept to be recognised;
+// other files have none and open whole.
+func (s *FileService) OpenSigned(ctx context.Context, id int64, viewer, exp, sig string, small bool) (StoredFile, io.ReadCloser, error) {
 	if s == nil || s.Store == nil || len(s.Secret) == 0 {
 		return StoredFile{}, nil, ErrNotFound
 	}
@@ -385,6 +388,12 @@ func (s *FileService) OpenSigned(ctx context.Context, id int64, viewer, exp, sig
 	if f.Owner != FileOwnerDocuments && f.Owner != FileOwnerPets {
 		if err := s.R.Audit.Add(ctx, entry); err != nil {
 			return StoredFile{}, nil, err
+		}
+	}
+	if small && recognisedPhotos[f.Owner] {
+		if data, ok := s.smallPhoto(ctx, f); ok {
+			f.Size, f.ContentType = int64(len(data)), "image/jpeg"
+			return f, io.NopCloser(bytes.NewReader(data)), nil
 		}
 	}
 	rc, err := s.Store.Open(f.StoredName)

@@ -41,6 +41,8 @@ func (e *apiEnv) petPhoto(tok string) int64 {
 
 func TestPetsHTTP(t *testing.T) {
 	e, tok := adminEnv(t)
+	e.api.Runtime = &domain.ModuleRuntime{Files: e.api.Pets.Files}
+	e.rebuild()
 	a := e.login(e.mkResident("+380500000001", e.apt(e.house, 1), func(u *domain.User) { u.FirstName, u.LastName = "Olena", "Koval" }))
 	b := e.login(e.mkResident("+380500000002", e.apt(e.house, 2), func(u *domain.User) { u.FirstName, u.LastName = "Petro", "Marchuk" }))
 	if r := e.do("GET", "/api/v1/me/pets", nil, a, ""); r.Code != 404 || r.errCode() != "module_disabled" {
@@ -55,6 +57,13 @@ func TestPetsHTTP(t *testing.T) {
 	r := e.do("POST", "/api/v1/me/pets", map[string]any{"kind": "dog", "about": "Lara", "tag": "https://animal-id.net/s/A40417/7", "photoId": e.petPhoto(a)}, a, "")
 	if r.Code != 201 || r.json()["tag"] != "A40417" || r.json()["photoUrl"] == "" {
 		t.Fatalf("add = %d %s", r.Code, r.Body)
+	}
+	photo, _ := r.json()["photoUrl"].(string)
+	for _, u := range []string{photo, photo + "&size=small"} {
+		if p := e.do("GET", u, nil, a, ""); p.Code != 200 || p.Header().Get("Content-Type") != "image/jpeg" || p.Header().Get("Cache-Control") != "private, max-age=3600" ||
+			p.Header().Get("Content-Length") != fmt.Sprint(p.Body.Len()) {
+			t.Fatalf("photo %s = %d %v", u, p.Code, p.Header())
+		}
 	}
 	path := fmt.Sprintf("/api/v1/me/pets/%d", int64(r.json()["id"].(float64)))
 	for _, x := range [][2]string{{"PATCH", path}, {"DELETE", path}, {"POST", path + "/qr"}, {"DELETE", path + "/qr"}} {

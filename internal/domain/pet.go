@@ -92,6 +92,8 @@ type PetRepo interface {
 	// DeleteByUser deletes a person's pets, and what calls remember of them, and returns their photos.
 	DeleteByUser(ctx context.Context, userID int64) (photos []int64, err error)
 	List(ctx context.Context, q PetQuery) ([]PetRow, int, error)
+	// ReplacePhoto puts one photo in the place of another, in the pets and the calls.
+	ReplacePhoto(ctx context.Context, old, photo int64) error
 	// Counts counts the pets by kind, their owners, and those with our code and with another service's tag.
 	Counts(ctx context.Context) (PetCounts, error)
 	// Block and Blocked take keyed hashes of an outsider's account and phone.
@@ -276,14 +278,6 @@ func (s *PetService) Mine(ctx context.Context, userID int64) ([]Pet, error) {
 		return nil, err
 	}
 	return s.ours(ctx, userID)
-}
-
-// UploadPhoto keeps a photo for a pet or a found animal being written down; nothing shows it until that is saved.
-func (s *PetService) UploadPhoto(ctx context.Context, userID int64, f UploadFile) (StoredFile, error) {
-	if err := s.Modules.Require(ctx, PetsCode); err != nil {
-		return StoredFile{}, err
-	}
-	return s.Files.Upload(ctx, FileOwnerPets, userID, f, []string{FileKindImage}, FileUsage{})
 }
 
 // PhotoURL is a link that opens a photo for the viewer; "" without one.

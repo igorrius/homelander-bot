@@ -618,6 +618,7 @@ func (s *PetService) waited(ctx context.Context, c PetCall, set PetSettings) err
 
 // RunTimer moves calls on until ctx is done.
 func (s *PetService) RunTimer(ctx context.Context, log *slog.Logger) {
+	go s.shrinkOnce(ctx, log)
 	tk := time.NewTicker(20 * time.Second)
 	defer tk.Stop()
 	for {

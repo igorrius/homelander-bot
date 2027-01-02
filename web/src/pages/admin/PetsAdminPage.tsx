@@ -12,6 +12,7 @@ import { LabelSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { PageLink } from '../../components/PageLink'
 import { PetPicture } from '../../components/pets/PetPicture'
+import { smallPhoto } from '../../lib/files'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { useCan } from '../../lib/permissions'
@@ -112,7 +113,7 @@ function CallRow({ c }: { c: AdminPetCall }) {
       <Table.Td>{formatDateTime(c.createdAt, i18n.language)}</Table.Td>
       <Table.Td>
         <Group gap="sm" wrap="nowrap">
-          {c.photoUrl && <Image src={c.photoUrl} alt={t('pets.photo')} w={56} h={56} radius="sm" />}
+          {c.photoUrl && <Image src={smallPhoto(c.photoUrl)} alt={t('pets.photo')} w={56} h={56} radius="sm" />}
           <div>
             <Text size="sm">{t(`pets.kinds.${c.kind}`)}</Text>
             <Text size="xs" c="dimmed">{t(`admin.pets.calls.via.${c.via}`)}</Text>
