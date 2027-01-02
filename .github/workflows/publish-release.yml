@@ -1,0 +1,58 @@
+# Publishes a release when a pull request that adds releases/vX.Y.Z.md is merged
+# (docs/releasing.md): the file's name is the tag, its text the top of the notes.
+# Publishing it starts the Release workflow, which builds and signs everything.
+#
+# It needs the owner's own token (secret RELEASE_TOKEN of the environment "release"):
+# only a repository admin may create v* tags, and a release made with the built-in
+# GITHUB_TOKEN would not start the Release workflow.
+name: Publish release
+
+on:
+  pull_request:
+    paths: [releases/**, .github/workflows/publish-release.yml]
+  push:
+    branches: [main]
+    paths: [releases/**]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # On the pull request too, so a wrong name or number shows before the merge.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.file.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # no step needs the token in git config
+          fetch-depth: 0 # the earlier tags
+      - id: file
+        run: bash scripts/release-file.sh >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: check
+    if: github.event_name == 'push' && needs.check.outputs.tag != ''
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # no step needs the token in git config
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::The environment \"release\" has no secret RELEASE_TOKEN (docs/releasing.md, One-time setup). Add it and re-run this job."; exit 1
+          fi
+          kind=--latest
+          [[ "$TAG" == *-* ]] && kind=--prerelease
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" \
+            --notes-file "releases/$TAG.md" --generate-notes "$kind"
