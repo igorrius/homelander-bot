@@ -2,7 +2,7 @@ import { Box, Container } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useMe, useRegisterOptions, useSite } from '../api/public'
 import { usePublicData } from '../api/publicData'
 import type { HomeItem } from '../api/types'
@@ -16,6 +16,8 @@ import { SiteHeader } from '../components/SiteHeader'
 import { VersionFooter } from '../components/VersionFooter'
 import { useTabs } from '../lib/appHistory'
 import { useLocalized } from '../lib/localized'
+import { isStandalone } from '../lib/pwa'
+import { wasSignedIn } from '../lib/signedInMark'
 import { loadFresh } from '../lib/staleBuild'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -32,13 +34,17 @@ const BuiltInHome = lazy(() => loadFresh(() => import('../components/BuiltInHome
  * Until it knows what is published it shows the loading screen, neither a page nor the built-in home, nor
  * even our header (its default title would flash before a full-window page); index.html usually brings
  * the answer along. A home page that does not show up gives way to the built-in one.
+ *
+ * In the installed app a session that ended brings up the sign-in, as it does in the cabinet: the site
+ * without the bottom bar would look like the app had lost its menu.
  */
 export function SiteRoute({ page: fixed }: { page?: string }) {
   const { t, i18n } = useTranslation()
   const params = useParams()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const signedIn = !!useMe().data
+  const { pathname, search } = useLocation()
+  const me = useMe().data
+  const signedIn = !!me
   const home = useStartPath(signedIn) ?? CABINET
   const tabs = useTabs(home)
   const page = fixed ?? params.page ?? ''
@@ -48,6 +54,7 @@ export function SiteRoute({ page: fixed }: { page?: string }) {
   // The page that failed to show up; the built-in home stands in for it until another one is published.
   const [failed, setFailed] = useState<string | null>(null)
   const bar = useSiteBar()
+  if (me === null && isStandalone() && wasSignedIn()) return <Navigate to={'/login?next=' + encodeURIComponent(pathname + search)} replace />
   if (site.isPending) return <BootScreen />
   const pages = site.data?.pages ?? []
   let src: string | null

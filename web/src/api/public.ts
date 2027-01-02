@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
+import { forgetSignedIn, markSignedIn } from '../lib/signedInMark'
 import { myDataKey } from './publicData'
 import type { Me, PremiseHit, RegisterOptions, Site } from './types'
 
@@ -15,6 +16,7 @@ export function setSessionUser(qc: QueryClient, user: Me | null) {
   qc.removeQueries({ queryKey: ['admin'] })
   qc.removeQueries({ queryKey: ['cabinet'] })
   qc.removeQueries({ queryKey: myDataKey })
+  if (user) markSignedIn()
   qc.setQueryData(qk.me, user)
 }
 
@@ -56,7 +58,9 @@ export function useMe() {
     queryKey: qk.me,
     queryFn: async () => {
       try {
-        return await api<Me>('/me')
+        const user = await api<Me>('/me')
+        markSignedIn()
+        return user
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) return null
         throw err
@@ -73,7 +77,11 @@ export function useLogout() {
   const qc = useQueryClient()
   return useMutation<void, ApiError, void>({
     mutationFn: () => api<void>('/auth/logout', { method: 'POST' }),
-    onSuccess: () => setSessionUser(qc, null),
+    onSuccess: () => {
+      // Signing out on purpose leaves the site open as a guest's.
+      forgetSignedIn()
+      setSessionUser(qc, null)
+    },
   })
 }
 

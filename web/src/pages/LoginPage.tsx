@@ -8,6 +8,7 @@ import { PageShell } from '../components/PageShell'
 import { errorText, fieldErrors } from '../lib/errors'
 import { forgetPendingCode, pendingCodePhone, rememberPendingCode } from '../lib/pendingCode'
 import { safeNext } from '../lib/redirect'
+import { forgetSignedIn } from '../lib/signedInMark'
 import { useOnce } from '../lib/useOnce'
 import { can } from '../lib/permissions'
 import { START_STATE } from '../cabinet/startPage'
@@ -37,6 +38,11 @@ export function LoginPage() {
   useEffect(() => {
     if (me.data) forgetPendingCode()
   }, [me.data])
+  // The sign-in came up once for the session that ended: from here the site opens as a guest's.
+  const guest = me.data === null
+  useEffect(() => {
+    if (guest) forgetSignedIn()
+  }, [guest])
 
   const sendCode = useOnce(async () => {
     verify.reset()

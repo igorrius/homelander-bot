@@ -4,6 +4,7 @@
 //
 //   make back                         # builds the binary first
 //   node scripts/back-check.mjs       # with ./homelander already built
+//   node scripts/back-check.mjs session   # only the checks with "session" in the name
 //
 // The rule itself is in web/src/lib/appHistory.ts; jsdom has no real history, hence this script.
 // PW_CHANNEL=chrome uses the installed Google Chrome instead of Playwright's Chromium.
@@ -132,12 +133,21 @@ const tapLink = async (a, name) => { await a.page.getByRole('link', { name }).fi
 
 const tapButton = async (a, name) => { await a.page.getByRole('button', { name }).click(); await a.settle() }
 
+/** The session ends on the server; the browser no longer sends a working cookie. */
+const endSession = (a) => a.page.context().setExtraHTTPHeaders({})
+/** The person comes back to the app, which Android kept open. */
+const comeBack = async (a) => { await a.page.evaluate(() => window.dispatchEvent(new Event('visibilitychange'))); await a.settle() }
+
 const checks = {
   'opened and left at once': [['/'], async () => {}],
   'the logo on the home page': [['/'], async (a) => { for (let i = 0; i < 3; i++) await a.site('#logo') }],
   'the cabinet and back from the site, three times': [['/my', '/'], async (a) => {
     for (let i = 0; i < 3; i++) { await a.bar('/'); await a.site('a[part=cabinet]') }
   }],
+  // The sign-in comes up by itself, in place of the page; the site back from it stays open to a guest.
+  'the session ended while the app was open on the site': [['/login'], async (a) => { await endSession(a); await comeBack(a) }],
+  'the session ended and the app reloaded on the site': [['/login'], async (a) => { await endSession(a); await a.page.reload(); await a.settle() }],
+  'the session ended on a page of the site': [['/login', '/'], async (a) => { await a.site('#news'); await endSession(a); await comeBack(a) }],
   'sections of the cabinet': [['/my/feed', '/'], async (a) => { await a.bar('/my'); await a.bar('/my/feed'); await a.bar('/my'); await a.bar('/my/feed') }],
   'from a page inside a section to another section': [['/my', '/'], async (a) => {
     await a.bar('/my/feed'); await a.page.locator('a[href^="/my/feed/"]').first().click(); await a.settle(); await a.bar('/my')
@@ -217,7 +227,7 @@ async function run([name, [want, walk, start]]) {
 }
 
 try {
-  const queue = Object.entries(checks)
+  const queue = Object.entries(checks).filter(([name]) => name.includes(process.argv[2] ?? ''))
   await Promise.all(Array.from({ length: 4 }, async () => { for (let c = queue.shift(); c; c = queue.shift()) await run(c) }))
 } finally {
   await browser.close()
