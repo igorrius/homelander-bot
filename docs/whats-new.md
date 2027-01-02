@@ -6,6 +6,21 @@ you upgrade, see [Upgrading](upgrading.md).
 
 Your version is at the bottom of the admin menu.
 
+## 1.69: one pet for the whole household {#v1-69}
+
+*January 2027*
+
+**What it is for.** A dog belongs to the family, not to whoever typed it in. Now nobody at home adds it again, and everyone is called
+when it is found.
+
+**How to use it** (residents): open **My pets → Edit** and switch on **Shared with the people I live with**. The other residents of the
+flat see the pet in their cabinet, can edit it and get the calls. For a new pet the switch is already on if someone else is registered
+in the flat.
+
+**Good to know:** an owner and a tenant of one flat don't see each other's pets. Only the person who added a pet can remove it.
+
+More: [One pet for the whole household](guide/pets.md#household).
+
 ## 1.68: found an animal, right in the bot {#v1-68}
 
 *January 1, 2027*

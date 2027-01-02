@@ -65,8 +65,8 @@ export function PetQr({ p }: { p: MyPet }) {
             <FileButton id="svg" label="SVG" onClick={saveSvg} />
             <FileButton id="png" label="PNG" onClick={savePng} />
           </SimpleGrid>
-          <Switch label={t('pets.qr.showPhone')} description={t('pets.qr.showPhoneHint')} checked={p.showPhone} disabled={save.isPending} data-testid="pet-show-phone"
-            onChange={(e) => save.mutate({ id: p.id, kind: p.kind, about: p.about, photoId: p.photoId, tag: p.tag, showPhone: e.currentTarget.checked })} />
+          {!p.owner && <Switch label={t('pets.qr.showPhone')} description={t('pets.qr.showPhoneHint')} checked={p.showPhone} disabled={save.isPending} data-testid="pet-show-phone"
+            onChange={(e) => save.mutate({ id: p.id, kind: p.kind, about: p.about, photoId: p.photoId, tag: p.tag, household: p.household, showPhone: e.currentTarget.checked })} />}
           <Group justify="space-between" gap="xs">
             <ConfirmButton size="xs" variant="light" message={t('pets.qr.replaceConfirm')} onConfirm={() => make.mutate({ id: p.id, replace: true })}>
               {t('pets.qr.replace')}

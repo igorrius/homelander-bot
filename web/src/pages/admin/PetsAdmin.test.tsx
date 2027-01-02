@@ -6,7 +6,7 @@ import { callsTo, mockApi } from '../../test/api'
 import { adminRoutes, penaltiesModule } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
-const pet: AdminPet = { id: 4, kind: 'dog', about: 'Лара, руда такса', photoId: 0, photoUrl: '', tag: 'A40417', hasQr: true, showPhone: false,
+const pet: AdminPet = { id: 4, kind: 'dog', about: 'Лара, руда такса', photoId: 0, photoUrl: '', tag: 'A40417', hasQr: true, showPhone: false, household: false,
   createdAt: '2027-01-01T10:00:00Z', owner: { id: 7, firstName: 'Олена', lastName: 'Коваль' } }
 const call: AdminPetCall = { id: 9, via: 'photo', kind: 'dog', note: 'Біля арки', photoUrl: '/api/v1/files/3', mapLink: '', state: 'answered', answer: 'coming', announced: true,
   createdAt: '2027-01-01T10:00:00Z', expiresAt: '2027-01-02T10:00:00Z', finder: { id: 5, name: 'Іван Бондар', premises: 'кв. 40' },

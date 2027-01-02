@@ -46,6 +46,7 @@ type Pet struct {
 	Tag       string // the code of another service's tag the pet wears; "": none
 	QRCode    string // what our own printed link carries; "": none
 	ShowPhone bool   // the code's page shows the owner's phone
+	Household bool   // the people the owner lives with see the pet and are called too
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -57,6 +58,7 @@ type PetInput struct {
 	PhotoID   int64  // 0: no photo
 	Tag       string // as scanned or typed; "": none
 	ShowPhone bool
+	Household bool
 }
 
 // PetQuery filters the admins' list. Q matches the description, the tag, the owner's name or, unless NoContacts, phone.
@@ -268,12 +270,12 @@ func (s *PetService) clean(in PetInput) (PetInput, error) {
 
 func petKind(k string) bool { return k == "dog" || k == "cat" || k == "other" }
 
-// Mine returns a person's pets, oldest first.
+// Mine returns a person's pets, oldest first, then those the people they live with share.
 func (s *PetService) Mine(ctx context.Context, userID int64) ([]Pet, error) {
 	if err := s.Modules.Require(ctx, PetsCode); err != nil {
 		return nil, err
 	}
-	return s.R.Pets.ByUser(ctx, userID)
+	return s.ours(ctx, userID)
 }
 
 // UploadPhoto keeps a photo for a pet or a found animal being written down; nothing shows it until that is saved.
@@ -334,7 +336,8 @@ func (s *PetService) Add(ctx context.Context, userID int64, in PetInput, a Actor
 			return &ValidationError{Fields: map[string]string{"about": "too_many_pets"}}
 		}
 		now := s.Now()
-		out = Pet{UserID: userID, Kind: in.Kind, About: in.About, Tag: in.Tag, ShowPhone: in.ShowPhone, CreatedAt: now, UpdatedAt: now}
+		out = Pet{UserID: userID, Kind: in.Kind, About: in.About, Tag: in.Tag, ShowPhone: in.ShowPhone,
+			Household: in.Household, CreatedAt: now, UpdatedAt: now}
 		if in.PhotoID != 0 {
 			if out.PhotoID, err = s.takePhoto(ctx, userID, in.PhotoID); err != nil {
 				return err
@@ -348,7 +351,8 @@ func (s *PetService) Add(ctx context.Context, userID int64, in PetInput, a Actor
 	return out, err
 }
 
-// Update changes a pet of the person's own; another person's pet is not found. PhotoID is the photo it has from now on.
+// Update changes a pet of the person's own or one shared with them; any other is not found. PhotoID is the photo it has
+// from now on. Whether the pet is shared and its owner's phone shown stays with the owner.
 func (s *PetService) Update(ctx context.Context, userID, id int64, in PetInput, a Actor) (Pet, error) {
 	if err := s.Modules.Require(ctx, PetsCode); err != nil {
 		return Pet{}, err
@@ -359,7 +363,7 @@ func (s *PetService) Update(ctx context.Context, userID, id int64, in PetInput, 
 	}
 	var out Pet
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		p, err := s.own(ctx, userID, id)
+		p, err := s.shared(ctx, userID, id)
 		if err != nil {
 			return err
 		}
@@ -372,7 +376,10 @@ func (s *PetService) Update(ctx context.Context, userID, id int64, in PetInput, 
 				return err
 			}
 		}
-		p.Kind, p.About, p.Tag, p.ShowPhone, p.UpdatedAt = in.Kind, in.About, in.Tag, in.ShowPhone, s.Now()
+		p.Kind, p.About, p.Tag, p.UpdatedAt = in.Kind, in.About, in.Tag, s.Now()
+		if p.UserID == userID {
+			p.ShowPhone, p.Household = in.ShowPhone, in.Household
+		}
 		if err := s.R.Pets.Update(ctx, p); err != nil {
 			return err
 		}
@@ -380,17 +387,9 @@ func (s *PetService) Update(ctx context.Context, userID, id int64, in PetInput, 
 			s.dropPhotos(ctx, *old)
 		}
 		out = p
-		return s.audit(ctx, a, ActPetChanged, PetTarget(id), map[string]any{"user_id": userID, "show_phone": p.ShowPhone})
+		return s.audit(ctx, a, ActPetChanged, PetTarget(id), map[string]any{"user_id": userID, "show_phone": p.ShowPhone, "household": p.Household})
 	})
 	return out, err
-}
-
-func (s *PetService) own(ctx context.Context, userID, id int64) (Pet, error) {
-	p, err := s.R.Pets.Get(ctx, id)
-	if err == nil && p.UserID != userID {
-		err = ErrNotFound
-	}
-	return p, err
 }
 
 // Remove removes a pet of the person's own; another person's pet is not found.
@@ -455,7 +454,7 @@ func (s *PetService) QROn(ctx context.Context) (bool, error) {
 	return set.QRCalls, err
 }
 
-// CreateQR gives a pet of the person's own a code. One that has a code keeps it, unless replace: then the printed one
+// CreateQR gives a pet of the person's own, or one shared with them, a code. One that has a code keeps it, unless replace: then the printed one
 // stops working.
 func (s *PetService) CreateQR(ctx context.Context, userID, id int64, replace bool, a Actor) (Pet, error) {
 	if err := s.Modules.Require(ctx, PetsCode); err != nil {
@@ -480,7 +479,7 @@ func (s *PetService) CreateQR(ctx context.Context, userID, id int64, replace boo
 	return s.setQR(ctx, userID, id, code, replace, a)
 }
 
-// RemoveQR takes the code of a pet of the person's own away: the printed one stops working.
+// RemoveQR takes the code of such a pet away: the printed one stops working.
 func (s *PetService) RemoveQR(ctx context.Context, userID, id int64, a Actor) error {
 	if err := s.Modules.Require(ctx, PetsCode); err != nil {
 		return err
@@ -493,7 +492,7 @@ func (s *PetService) setQR(ctx context.Context, userID, id int64, code string, r
 	var p Pet
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		if p, err = s.own(ctx, userID, id); err != nil {
+		if p, err = s.shared(ctx, userID, id); err != nil {
 			return err
 		}
 		if p.QRCode == code || p.QRCode != "" && !replace {

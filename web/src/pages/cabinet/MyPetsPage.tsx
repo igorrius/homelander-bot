@@ -27,6 +27,7 @@ function PetCard({ p, onEdit, onQr }: { p: MyPet; onEdit(): void; onQr(): void }
             <Text fw={600} style={{ overflowWrap: 'anywhere' }}>{p.about}</Text>
             <Group gap={6}>
               <Badge variant="light" color="gray">{t(`pets.kinds.${p.kind}`)}</Badge>
+              {(p.owner || p.household) && <Badge variant="light" color="teal" tt="none">{p.owner ? t('pets.sharedBy', { name: p.owner }) : t('pets.shared')}</Badge>}
               {p.tag && <Badge variant="light" tt="none">{t('pets.hasTag', { tag: p.tag })}</Badge>}
             </Group>
             {remove.error && <Text size="sm" c="red">{errorText(t, remove.error)}</Text>}
@@ -35,7 +36,7 @@ function PetCard({ p, onEdit, onQr }: { p: MyPet; onEdit(): void; onQr(): void }
         <Group gap="xs">
           {p.qrOn && <Button size="xs" variant="light" leftSection={<IconQrcode size={14} />} onClick={onQr} data-testid={`pet-qr-${p.id}`}>{t('pets.qr.button')}</Button>}
           <Button size="xs" variant="light" leftSection={<IconPencil size={14} />} onClick={onEdit}>{t('pets.edit')}</Button>
-          <ConfirmButton size="xs" color="red" variant="light" message={t('pets.removeConfirm', { pet: p.about })} onConfirm={() => remove.mutate(p.id)}>{t('pets.remove')}</ConfirmButton>
+          {!p.owner && <ConfirmButton size="xs" color="red" variant="light" message={t('pets.removeConfirm', { pet: p.about })} onConfirm={() => remove.mutate(p.id)}>{t('pets.remove')}</ConfirmButton>}
         </Group>
       </Group>
     </Card>

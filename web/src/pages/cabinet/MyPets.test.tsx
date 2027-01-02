@@ -8,8 +8,9 @@ import { residentRoutes } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
 const nav = [{ code: 'pets', nav: [{ key: 'pets', path: '/my/pets', labelKey: 'cabinet.nav.pets', icon: 'paw' }] }]
-const lara: MyPet = { id: 4, kind: 'dog', about: 'Лара, руда такса', photoId: 0, photoUrl: '', tag: 'A40417', hasQr: false, showPhone: false,
+const lara: MyPet = { id: 4, kind: 'dog', about: 'Лара, руда такса', photoId: 0, photoUrl: '', tag: 'A40417', hasQr: false, showPhone: false, household: false, owner: '',
   createdAt: '2027-01-01T10:00:00Z', qrOn: true, qrLink: '' }
+const alone = { 'GET /me/pets/household': { body: { names: [] } } }
 const none: MyPetCalls = { made: [], received: [], found: [], announces: false }
 const call: MyPetCall = { id: 9, via: 'photo', kind: 'dog', note: 'Біля арки', photoUrl: '/api/v1/files/3', mapLink: '', state: 'open', answer: '', announced: false,
   createdAt: '2027-01-01T10:00:00Z', expiresAt: '2027-01-02T10:00:00Z', live: true, owners: 2, answeredBy: null, about: '', myAnswer: '',
@@ -19,6 +20,7 @@ describe('my pets', () => {
   it('adds a pet with its photo and the code of its tag', async () => {
     const { calls } = mockApi({
       ...residentRoutes,
+      ...alone,
       'GET /me/pets': { body: [] },
       'GET /me/pet-calls': { body: none },
       'POST /me/pets/photo': { status: 201, body: { photoId: 3, photoUrl: '/api/v1/files/3' } },
@@ -38,7 +40,34 @@ describe('my pets', () => {
     await user.type(screen.getByTestId('pet-code'), 'A40417')
     await user.click(screen.getByTestId('pet-save'))
     await waitFor(() => expect(screen.queryByTestId('pet-save')).not.toBeInTheDocument())
-    expect(callsTo(calls, 'POST /me/pets').at(-1)?.body).toEqual({ kind: 'dog', about: 'Лара, руда такса', photoId: 3, tag: 'A40417', showPhone: false })
+    expect(callsTo(calls, 'POST /me/pets').at(-1)?.body).toEqual({ kind: 'dog', about: 'Лара, руда такса', photoId: 3, tag: 'A40417', showPhone: false, household: false })
+  }, 15000)
+
+  it('shares a pet with the people at home, and leaves the owner\'s choices to the owner', async () => {
+    const { calls } = mockApi({
+      ...residentRoutes,
+      'GET /me/pets/household': { body: { names: ['Ірина'] } },
+      'GET /me/pets': { body: [{ ...lara, household: true, owner: 'Ірина', qrLink: 'https://example.org/c/abc' }] },
+      'GET /me/pet-calls': { body: none },
+      'POST /me/pets': { status: 201, body: lara },
+      'PATCH /me/pets/4': { body: lara },
+    })
+    const { user } = renderApp('/my/pets')
+    const card = await screen.findByTestId('pet-4')
+    expect(within(card).getByText(uk.pets.sharedBy.replace('{{name}}', 'Ірина'))).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: uk.pets.remove })).not.toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: uk.pets.edit }))
+    await user.type(await screen.findByTestId('pet-about'), '!')
+    expect(screen.queryByTestId('pet-household')).not.toBeInTheDocument()
+    await user.click(screen.getByTestId('pet-save'))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /me/pets/4')[0]?.body).toMatchObject({ about: `${lara.about}!`, household: true }))
+    await waitFor(() => expect(screen.queryByTestId('pet-save')).not.toBeInTheDocument())
+    // A new one is shared unless they say otherwise.
+    await user.click(screen.getByTestId('pet-add'))
+    await waitFor(() => expect(screen.getByTestId('pet-household')).toBeChecked())
+    await user.type(screen.getByTestId('pet-about'), 'Рекс')
+    await user.click(screen.getByTestId('pet-save'))
+    await waitFor(() => expect(callsTo(calls, 'POST /me/pets')[0]?.body).toMatchObject({ about: 'Рекс', household: true }))
   }, 15000)
 
   it('tells an owner by the tag, and offers a photo when nobody registered it', async () => {
@@ -108,7 +137,7 @@ describe('my pets', () => {
     await user.click(await screen.findByTestId('pet-qr-tag-svg'))
     await waitFor(() => expect(saved.map((b) => b.type)).toEqual(['image/svg+xml']))
     await user.click(screen.getByTestId('pet-show-phone'))
-    await waitFor(() => expect(callsTo(calls, 'PATCH /me/pets/4')[0]?.body).toEqual({ kind: 'dog', about: lara.about, photoId: 0, tag: 'A40417', showPhone: true }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /me/pets/4')[0]?.body).toEqual({ kind: 'dog', about: lara.about, photoId: 0, tag: 'A40417', showPhone: true, household: false }))
   }, 15000)
 
   it('draws the tag with its real size, a hole and the code inside', () => {

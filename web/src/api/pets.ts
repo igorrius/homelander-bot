@@ -15,6 +15,8 @@ export interface PetInput {
   tag: string
   /** Whether the page of the pet's own code shows the owner's phone. */
   showPhone: boolean
+  /** Whether the people the owner lives with see the pet and are called too. */
+  household: boolean
 }
 
 export interface Pet extends PetInput {
@@ -28,6 +30,8 @@ export interface Pet extends PetInput {
 export interface MyPet extends Pet {
   qrOn: boolean
   qrLink: string
+  /** Who added a pet shared with the viewer; empty for the viewer's own. */
+  owner: string
 }
 
 export interface AdminPet extends Pet {
@@ -94,6 +98,7 @@ export interface PetSettings {
 
 const keys = {
   mine: ['me', 'pets'] as const,
+  household: ['me', 'pets-household'] as const,
   calls: ['me', 'pet-calls'] as const,
   admin: ['admin', 'pets'] as const,
   adminCalls: ['admin', 'pet-calls'] as const,
@@ -104,6 +109,11 @@ const body = (method: string, v?: unknown): RequestInit => ({ method, body: v ==
 
 export function useMyPets() {
   return useQuery({ queryKey: keys.mine, queryFn: () => api<MyPet[]>('/me/pets') })
+}
+
+/** The first names of the people a pet would be shared with. */
+export function usePetHousehold(enabled = true) {
+  return useQuery({ queryKey: keys.household, enabled, queryFn: () => api<{ names: string[] }>('/me/pets/household') })
 }
 
 /** Adds a pet, or changes the one with the id. */

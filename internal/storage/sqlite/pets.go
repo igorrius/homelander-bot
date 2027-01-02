@@ -15,7 +15,7 @@ type Pets struct{ DB DB }
 
 var _ domain.PetRepo = Pets{}
 
-const petCols = `p.id, p.user_id, p.kind, p.about, p.photo_id, p.tag, p.qr_code, p.show_phone, p.created_at, p.updated_at`
+const petCols = `p.id, p.user_id, p.kind, p.about, p.photo_id, p.tag, p.qr_code, p.show_phone, p.household, p.created_at, p.updated_at`
 
 func scanPet(s scanner, extra ...any) (domain.Pet, error) {
 	var (
@@ -23,7 +23,7 @@ func scanPet(s scanner, extra ...any) (domain.Pet, error) {
 		photo            sql.NullInt64
 		created, updated string
 	)
-	if err := s.Scan(append([]any{&p.ID, &p.UserID, &p.Kind, &p.About, &photo, &p.Tag, &p.QRCode, &p.ShowPhone, &created, &updated}, extra...)...); err != nil {
+	if err := s.Scan(append([]any{&p.ID, &p.UserID, &p.Kind, &p.About, &photo, &p.Tag, &p.QRCode, &p.ShowPhone, &p.Household, &created, &updated}, extra...)...); err != nil {
 		return domain.Pet{}, mapErr(err)
 	}
 	p.PhotoID, p.CreatedAt, p.UpdatedAt = intPtr(photo), parseTime(created), parseTime(updated)
@@ -32,8 +32,9 @@ func scanPet(s scanner, extra ...any) (domain.Pet, error) {
 
 // Create inserts a pet.
 func (r Pets) Create(ctx context.Context, p *domain.Pet) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO pets (user_id, kind, about, photo_id, tag, show_phone, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, p.UserID, p.Kind, p.About, nullInt(p.PhotoID), p.Tag, p.ShowPhone, fmtTime(p.CreatedAt), fmtTime(p.UpdatedAt))
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO pets (user_id, kind, about, photo_id, tag, show_phone, household, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, p.UserID, p.Kind, p.About, nullInt(p.PhotoID), p.Tag, p.ShowPhone, p.Household,
+		fmtTime(p.CreatedAt), fmtTime(p.UpdatedAt))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -49,7 +50,7 @@ func (r Pets) Get(ctx context.Context, id int64) (domain.Pet, error) {
 // Update saves everything but the code.
 func (r Pets) Update(ctx context.Context, p domain.Pet) error {
 	return affectedOne(r.DB.Q(ctx).ExecContext(ctx, `UPDATE pets SET kind = ?, about = ?, photo_id = ?, tag = ?, show_phone = ?,
-		updated_at = ? WHERE id = ?`, p.Kind, p.About, nullInt(p.PhotoID), p.Tag, p.ShowPhone, fmtTime(p.UpdatedAt), p.ID))
+		household = ?, updated_at = ? WHERE id = ?`, p.Kind, p.About, nullInt(p.PhotoID), p.Tag, p.ShowPhone, p.Household, fmtTime(p.UpdatedAt), p.ID))
 }
 
 // Delete removes a pet.
@@ -124,10 +125,13 @@ func (r Pets) DeleteByUser(ctx context.Context, userID int64) ([]int64, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, q := range []string{`DELETE FROM pets WHERE user_id = ?`, `UPDATE pet_call_targets SET about = '' WHERE user_id = ?`} {
-		if _, err := r.DB.Q(ctx).ExecContext(ctx, q, userID); err != nil {
-			return nil, mapErr(err)
-		}
+	// The people they live with were called about the same pets: what those calls say of them goes too.
+	if _, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE pet_call_targets SET about = ''
+		WHERE user_id = ? OR pet_id IN (SELECT id FROM pets WHERE user_id = ?)`, userID, userID); err != nil {
+		return nil, mapErr(err)
+	}
+	if _, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM pets WHERE user_id = ?`, userID); err != nil {
+		return nil, mapErr(err)
 	}
 	return photos, nil
 }

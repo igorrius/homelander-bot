@@ -207,7 +207,10 @@ func (s *PetService) found(ctx context.Context, userID int64, in FoundInput, at 
 			if err != nil {
 				return err
 			}
-			c.Via, c.Kind, c.Targets = via, pets[0].Kind, petTargets(pets)
+			c.Via, c.Kind = via, pets[0].Kind
+			if c.Targets, err = s.targets(ctx, pets, via); err != nil {
+				return err
+			}
 		} else {
 			pets, err := s.R.Pets.ByKind(ctx, in.Kind)
 			if err != nil {
@@ -216,11 +219,18 @@ func (s *PetService) found(ctx context.Context, userID int64, in FoundInput, at 
 			if pets, err = s.reachable(ctx, pets); err != nil {
 				return err
 			}
-			pets = slices.DeleteFunc(pets, func(p Pet) bool { return p.UserID == userID })
+			ours, err := s.ours(ctx, userID)
+			if err != nil {
+				return err
+			}
+			pets = slices.DeleteFunc(pets, func(p Pet) bool { return slices.ContainsFunc(ours, func(o Pet) bool { return o.ID == p.ID }) })
 			if c.PhotoID, err = s.takePhoto(ctx, userID, in.PhotoID); err != nil {
 				return err
 			}
-			c.Via, c.Targets = PetViaPhoto, petTargets(pets)
+			c.Via = PetViaPhoto
+			if c.Targets, err = s.targets(ctx, pets, PetViaPhoto); err != nil {
+				return err
+			}
 		}
 		out, err = s.place(ctx, c, a)
 		return err
@@ -248,12 +258,18 @@ func (s *PetService) checkCode(ctx context.Context, userID int64, raw string) er
 // othersPets finds the pets a code names; a refusal when it names none or the finder's own.
 func (s *PetService) othersPets(ctx context.Context, userID int64, code petCode) (string, []Pet, error) {
 	via, pets, err := s.lookup(ctx, code)
+	if err != nil {
+		return "", nil, err
+	}
+	ours, err := s.ours(ctx, userID)
 	switch {
 	case err != nil:
 		return "", nil, err
 	case len(pets) == 0:
 		return "", nil, &ValidationError{Fields: map[string]string{"code": PetNotRegistered}}
-	case slices.ContainsFunc(pets, func(p Pet) bool { return p.UserID == userID }):
+	case slices.ContainsFunc(pets, func(p Pet) bool {
+		return slices.ContainsFunc(ours, func(o Pet) bool { return o.ID == p.ID })
+	}):
 		return "", nil, &ValidationError{Fields: map[string]string{"code": PetOwn}}
 	}
 	return via, pets, nil
@@ -361,7 +377,10 @@ func (s *PetService) callByCode(ctx context.Context, code string, userID int64, 
 		if err != nil {
 			return err
 		}
-		c := PetCall{Via: PetViaCode, Kind: p.Kind, Note: at.note, Lat: at.lat, Lon: at.lon, Targets: petTargets([]Pet{p})}
+		c := PetCall{Via: PetViaCode, Kind: p.Kind, Note: at.note, Lat: at.lat, Lon: at.lon}
+		if c.Targets, err = s.targets(ctx, []Pet{p}, PetViaCode); err != nil {
+			return err
+		}
 		if o == nil {
 			c.CallerID = &userID
 			_, err := s.place(ctx, c, Actor{UserID: &userID})
@@ -495,7 +514,7 @@ func (s *PetService) maySee(ctx context.Context, userID int64, c PetCall) (bool,
 	if c.Announced {
 		return true, nil
 	}
-	mine, err := s.R.Pets.ByUser(ctx, userID)
+	mine, err := s.ours(ctx, userID)
 	return slices.ContainsFunc(mine, func(p Pet) bool { return p.Kind == c.Kind }), err
 }
 

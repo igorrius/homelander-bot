@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"net/http"
 	"strconv"
 	"time"
@@ -17,6 +18,7 @@ func registerPetsCabinet(h handlerCtx) {
 	m := h.s.API()
 	m.Handle("GET /api/v1/me/pets", RequireUser(http.HandlerFunc(h.myPets)))
 	m.Handle("POST /api/v1/me/pets", RequireUser(http.HandlerFunc(h.addMyPet)))
+	m.Handle("GET /api/v1/me/pets/household", RequireUser(http.HandlerFunc(h.petHousehold)))
 	m.Handle("POST /api/v1/me/pets/photo", RequireUser(http.HandlerFunc(h.uploadPetPhoto)))
 	m.Handle("PATCH /api/v1/me/pets/{id}", RequireUser(http.HandlerFunc(h.patchMyPet)))
 	m.Handle("DELETE /api/v1/me/pets/{id}", RequireUser(http.HandlerFunc(h.deleteMyPet)))
@@ -50,27 +52,32 @@ type petDTO struct {
 	Tag       string    `json:"tag"`
 	HasQR     bool      `json:"hasQr"`
 	ShowPhone bool      `json:"showPhone"`
+	Household bool      `json:"household"` // shared with the people the owner lives with
 	CreatedAt time.Time `json:"createdAt"`
 }
 
 func (h handlerCtx) toPet(p domain.Pet, viewer int64) petDTO {
 	d := petDTO{ID: p.ID, Kind: p.Kind, About: p.About, PhotoURL: h.api.Pets.PhotoURL(p.PhotoID, viewer), Tag: p.Tag,
-		HasQR: p.QRCode != "", ShowPhone: p.ShowPhone, CreatedAt: p.CreatedAt}
+		HasQR: p.QRCode != "", ShowPhone: p.ShowPhone, Household: p.Household, CreatedAt: p.CreatedAt}
 	if p.PhotoID != nil {
 		d.PhotoID = *p.PhotoID
 	}
 	return d
 }
 
-// myPetDTO is a pet as its owner sees it: with its code, when the community lets people call by one.
+// myPetDTO is a pet as its owner, or someone they share it with, sees it: with its code, when the community lets people call by one.
 type myPetDTO struct {
 	petDTO
 	QROn   bool   `json:"qrOn"`
 	QRLink string `json:"qrLink"` // "": no code yet
+	Owner  string `json:"owner"`  // who added it; "": the viewer
 }
 
-func (h handlerCtx) toMyPet(p domain.Pet, qrOn bool) myPetDTO {
-	out := myPetDTO{petDTO: h.toPet(p, p.UserID), QROn: qrOn}
+func (h handlerCtx) toMyPet(ctx context.Context, p domain.Pet, qrOn bool, viewer int64) myPetDTO {
+	out := myPetDTO{petDTO: h.toPet(p, viewer), QROn: qrOn}
+	if p.UserID != viewer {
+		out.Owner = h.api.Pets.OwnerName(ctx, p)
+	}
 	if qrOn {
 		out.QRLink = h.api.Pets.QRLink(p)
 	}
@@ -91,9 +98,20 @@ func (h handlerCtx) myPets(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]myPetDTO, 0, len(ps))
 	for _, p := range ps {
-		out = append(out, h.toMyPet(p, qrOn))
+		out = append(out, h.toMyPet(r.Context(), p, qrOn, u.ID))
 	}
 	WriteJSON(w, http.StatusOK, out)
+}
+
+// petHousehold names the people a pet would be shared with.
+func (h handlerCtx) petHousehold(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	names, err := h.api.Pets.HouseholdNames(r.Context(), u.ID)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"names": names})
 }
 
 type petInputDTO struct {
@@ -102,6 +120,7 @@ type petInputDTO struct {
 	PhotoID   int64  `json:"photoId"`
 	Tag       string `json:"tag"`
 	ShowPhone bool   `json:"showPhone"`
+	Household bool   `json:"household"`
 }
 
 func (h handlerCtx) addMyPet(w http.ResponseWriter, r *http.Request) {
@@ -218,7 +237,7 @@ func (h handlerCtx) createMyPetQR(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, h.toMyPet(p, true))
+	WriteJSON(w, http.StatusOK, h.toMyPet(r.Context(), p, true, u.ID))
 }
 
 type petCallDTO struct {
