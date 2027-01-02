@@ -20,8 +20,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Which jobs this pull request needs. A pull request that changes only the docs (docs/, the
-  # README files) skips go, web, docker and layout: none of them reads those files, and the Docs
+  # Which jobs this pull request needs. A pull request that changes only the docs (docs/, releases/,
+  # the README files) skips go, web, docker and layout: none of them reads those files, and the Docs
   # workflow builds the site. The layout check runs only when something it shows can change. A
   # skipped required job counts as passed. Called from the release workflow, everything runs.
   changes:
@@ -49,8 +49,8 @@ jobs:
           echo "$files"
           code=false
           layout=false
-          # Anything but docs/ and the top-level Markdown files is code.
-          grep -qvE '^(docs/|[^/]+\.md$)' <<<"$files" && code=true
+          # Anything but docs/, the release notes and the top-level Markdown files is code.
+          grep -qvE '^(docs/|releases/|[^/]+\.md$)' <<<"$files" && code=true
           grep -qE '^(web/|internal/|cmd/|locales/|scripts/(layout|back)-check\.mjs$|go\.(mod|sum)$|package(-lock)?\.json$|Makefile$|\.github/workflows/ci\.yml$)' <<<"$files" && layout=true
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "layout=$layout" >> "$GITHUB_OUTPUT"

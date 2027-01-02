@@ -1,6 +1,7 @@
 # Cutting a release
 
-Releases are for communities other than the one that deploys `main`. The owner cuts them by hand.
+Releases are for communities other than the one that deploys `main`. The owner decides on each
+one: merging its pull request publishes it.
 Design: [releases and distribution](https://github.com/igorrius/homelander-bot/blob/main/docs/superpowers/specs/2026-11-28-releases-and-distribution-design.md).
 
 ## Version numbers
@@ -15,7 +16,7 @@ installs itself on one-click communities:
   A decision a feature wants from an admin goes on the admin panel's **Overview**, not only in the
   notes (as "Name the personal data controller" does).
 - **Raise Z** (`v1.3.4` → `v1.3.5`) for fixes only.
-- **Pre-releases** are `vX.Y.Z-rc.N` with **Set as a pre-release** ticked. They publish only their
+- **Pre-releases** are `vX.Y.Z-rc.N` (by hand: with **Set as a pre-release** ticked). They publish only their
   exact image tag, never `X`, `X.Y` or `latest`.
 - **A number is never reused.** Not even after a failed release whose tag was deleted, because its
   image tag may already be in GHCR.
@@ -25,11 +26,10 @@ installs itself on one-click communities:
 1. `main` is green and has been running on your own community without trouble.
    The latest [Security workflow](https://github.com/igorrius/homelander-bot/actions/workflows/security.yml) run
    on `main` is green too: it checks Go and npm dependencies for known vulnerabilities every day.
-2. **Releases → Draft a new release.**
-   - **Choose a tag:** type the new `vX.Y.Z` → **Create new tag on publish**.
-   - **Target:** `main`.
-   - **Generate release notes.**
-3. Put this on top of the generated list:
+2. Open a pull request that adds one file, `releases/vX.Y.Z.md`, named after the new tag, and label it
+   `skip-changelog`. Its checks refuse a number that is taken or not above the last release. A pull
+   request with only this file and docs skips the long CI jobs.
+3. The file's text goes on top of the list GitHub generates. End it with:
 
    ```markdown
    ## Upgrade notes
@@ -41,7 +41,12 @@ installs itself on one-click communities:
 
    If the release has a section on [What's new](whats-new.md), link to it from the top.
 
-4. **Publish release.** The [Release workflow](https://github.com/igorrius/homelander-bot/blob/main/.github/workflows/release.yml) runs these jobs:
+4. **Merge the pull request.** The [Publish release workflow](https://github.com/igorrius/homelander-bot/blob/main/.github/workflows/publish-release.yml)
+   creates the tag and the release (a name such as `vX.Y.Z-rc.N` makes a pre-release). If it fails before the release
+   exists, fix the cause and re-run the job. By hand instead: **Releases → Draft a new release**, a new tag on `main`,
+   **Generate release notes**, **Publish release**.
+
+   Then the [Release workflow](https://github.com/igorrius/homelander-bot/blob/main/.github/workflows/release.yml) runs these jobs:
    1. **guard:** the tag is `vX.Y.Z` and on `main`;
    2. **checks:** CI on the tagged commit, skipped when that commit has exactly the files of a merged
       pull request whose last CI run passed (the usual case: a pull request must be up to date with
@@ -109,6 +114,14 @@ A PR labelled `skip-changelog` is left out.
    `org.opencontainers.image.source` label links it to the repository. If it says private, use
    **Package settings → Change visibility → Public**.
 4. Try the whole path once with a pre-release, `v0.1.0-rc.1`, before `v0.1.0`.
+
+5. So that merging a pull request can publish, give the Publish release workflow your own token. Only an admin may
+   create `v*` tags, and a release made with the workflow's built-in token would not start the Release workflow.
+   - [New fine-grained token](https://github.com/settings/personal-access-tokens/new): **Only select repositories** →
+     this one; **Repository permissions → Contents: Read and write**; nothing else.
+   - **Settings → Environments → New environment** `release`: **Deployment branches and tags → Selected branches** →
+     `main`; **Environment secrets → Add** `RELEASE_TOKEN` with the token.
+   - When the token expires, the workflow fails: make a new one, replace the secret and re-run the job.
 
 ## Checking a release
 
