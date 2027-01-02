@@ -31,3 +31,6 @@ export const pictureTypes = `${photoTypes},image/gif`
 export function acceptPhotos(types: string = photoTypes): string {
   return /Android/i.test(navigator.userAgent) ? `${types},android/allowCamera` : types
 }
+
+/** The address of a photo's small copy, for lists: of photos people only need to recognise, such as pets. */
+export const smallPhoto = (url: string) => url && `${url}${url.includes('?') ? '&' : '?'}size=small`

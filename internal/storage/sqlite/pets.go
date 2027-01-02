@@ -136,6 +136,16 @@ func (r Pets) DeleteByUser(ctx context.Context, userID int64) ([]int64, error) {
 	return photos, nil
 }
 
+// ReplacePhoto puts one photo in the place of another.
+func (r Pets) ReplacePhoto(ctx context.Context, old, photo int64) error {
+	for _, q := range []string{`UPDATE pets SET photo_id = ? WHERE photo_id = ?`, `UPDATE pet_calls SET photo_id = ? WHERE photo_id = ?`} {
+		if _, err := r.DB.Q(ctx).ExecContext(ctx, q, photo, old); err != nil {
+			return mapErr(err)
+		}
+	}
+	return nil
+}
+
 // List returns a page of pets with their owners, newest first, and the number of matches. Each word of q matches the
 // description, the tag or the owner's name and phone; with NoContacts only the name.
 func (r Pets) List(ctx context.Context, f domain.PetQuery) ([]domain.PetRow, int, error) {

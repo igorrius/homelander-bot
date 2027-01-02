@@ -173,7 +173,7 @@ func TestModuleFormFiles(t *testing.T) {
 	if q.Get("v") != strconv.FormatInt(other.ID, 10) {
 		t.Errorf("link not signed for the viewer: %s", fi.URL)
 	}
-	f, body, err := rt.Files.OpenSigned(ctx, inv.ID, q.Get("v"), q.Get("exp"), q.Get("sig"))
+	f, body, err := rt.Files.OpenSigned(ctx, inv.ID, q.Get("v"), q.Get("exp"), q.Get("sig"), false)
 	if err != nil {
 		t.Fatalf("open = %v", err)
 	}
@@ -185,10 +185,10 @@ func TestModuleFormFiles(t *testing.T) {
 	if n := e.auditCount(domain.ActFileViewed); n != 1 {
 		t.Errorf("views journaled = %d", n)
 	}
-	if _, _, err := rt.Files.OpenSigned(ctx, inv.ID, strconv.FormatInt(member.ID, 10), q.Get("exp"), q.Get("sig")); err == nil {
+	if _, _, err := rt.Files.OpenSigned(ctx, inv.ID, strconv.FormatInt(member.ID, 10), q.Get("exp"), q.Get("sig"), false); err == nil {
 		t.Error("a link opened for another viewer")
 	}
-	if _, _, err := rt.Files.OpenSigned(ctx, photo.ID, q.Get("v"), q.Get("exp"), q.Get("sig")); err == nil {
+	if _, _, err := rt.Files.OpenSigned(ctx, photo.ID, q.Get("v"), q.Get("exp"), q.Get("sig"), false); err == nil {
 		t.Error("a link opened another file")
 	}
 

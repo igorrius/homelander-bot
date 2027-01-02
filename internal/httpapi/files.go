@@ -28,13 +28,17 @@ func (h handlerCtx) signedFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	f, body, err := h.api.Runtime.Files.OpenSigned(r.Context(), id, q.Get("v"), q.Get("exp"), q.Get("sig"))
+	f, body, err := h.api.Runtime.Files.OpenSigned(r.Context(), id, q.Get("v"), q.Get("exp"), q.Get("sig"), q.Get("size") == "small")
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
 	defer func() { _ = body.Close() }()
-	w.Header().Set("Cache-Control", "private, no-store")
+	cache := "private, no-store"
+	if domain.RecognisedPhoto(f) { // shown in lists again and again; the link itself works for at least an hour
+		cache = "private, max-age=3600"
+	}
+	w.Header().Set("Cache-Control", cache)
 	writeStoredFile(w, r, f, body, q.Get("download") != "")
 }
 

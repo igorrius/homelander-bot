@@ -10,7 +10,8 @@ outside service learns whose pet it is. The module is off by default; turn it on
 
 - **Kind**: dog, cat or other;
 - **Description**: one line with the name and the looks, such as "Lara, a red dachshund";
-- **Photo**, if they like: seen by the owner, the people the pet is shared with and the admins;
+- **Photo**, if they like: seen by the owner, the people the pet is shared with and the admins. It is kept
+  small (up to 1280 pixels), so it opens quickly, and without the place the phone writes into a photo;
 - **QR code the tag already has**, if the pet wears [another service's tag](#tags);
 - **Shared with the people I live with**: see [below](#household).
 

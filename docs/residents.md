@@ -167,7 +167,8 @@ it can call you through the bot after sharing their own phone. See [Calls by a Q
 ## My pets {#pets}
 
 When the community uses the **Pets** module, **My pets** keeps your pets: what kind, one line with the name and the looks, and a
-photo if you like. Other residents don't see your list. **QR code** by a pet gives you a file to order a tag with at any
+photo if you like. Other residents don't see your list, but a pet can be **shared with the people you live with**: they see it in their
+cabinet, can edit it and are called too, so nobody at home adds the same dog twice. **QR code** by a pet gives you a file to order a tag with at any
 engraving shop: whoever scans the tag calls you through the bot. If the pet already wears another service's tag, such as Animal
 ID, scan it into the pet's card, and a neighbour who scans it in Homelander will reach you too.
 
