@@ -182,6 +182,16 @@ const checks = {
       if (open !== left) throw new Error(`${open} dialogs are open, want ${left}`)
     }
   }, '/my/pets'],
+  // The consent asked for the first pet belongs over the form: under it, the save looks like it did nothing.
+  'back from the consent to a pet returns to its form': [['/my/pets'], async (a) => {
+    await a.page.getByTestId('pet-add').click(); await a.page.getByTestId('pet-about').fill('Lara'); await a.page.getByTestId('pet-save').click()
+    await a.page.getByTestId('consent-dialog').waitFor({ timeout: 5000 }); await a.settle()
+    await a.page.keyboard.press('Escape'); await a.settle()
+    if (await a.page.getByTestId('consent-dialog').count()) throw new Error('the consent is still open')
+    await a.page.getByTestId('pet-save').click(); await a.settle()
+    await a.page.getByRole('button', { name: 'I agree' }).click({ timeout: 5000 }); await a.settle()
+    if (await a.page.locator('[aria-modal="true"]').count()) throw new Error('the form is still open after the save')
+  }, '/my/pets'],
   // The bot's "Scan the tag" opens the form by a link; the form must close by back and not come back after it.
   'the form of a found animal opened from the bot': [['/my/pets'], async (a) => {
     await a.page.getByTestId('found-send').waitFor({ timeout: 5000 })

@@ -2,6 +2,7 @@ import { ActionIcon, Alert, Badge, Button, Card, Checkbox, FileButton, Group, Im
 import { IconClipboardCheck, IconPencil, IconPhoto, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { acceptPhotos } from '../../lib/files'
 import {
   isFinished, maxPayWays, payWayKinds, projectStatuses, useAddStage, useDeleteStage, useProjectOptions, useSetCover,
   useEstimate, useUpdateProject, useUpdateStage, type PayWay, type PayWayKind, type Project, type ProjectInput, type ProjectScope, type ProjectStage,
@@ -139,7 +140,7 @@ function AboutBlock({ p }: { p: Project }) {
         <Text size="sm" fw={500}>{t('manage.about.cover')}</Text>
         {p.coverUrl && <Image src={p.coverUrl} radius="sm" h={140} w="100%" maw={360} fit="cover" alt="" />}
         <Group gap="sm">
-          <FileButton accept="image/png,image/jpeg,image/webp" onChange={(file) => file && cover.mutate(file)}>
+          <FileButton accept={acceptPhotos()} onChange={(file) => file && cover.mutate(file)}>
             {(props) => (
               <Button {...props} variant="default" leftSection={<IconPhoto size={16} />} loading={cover.isPending} data-testid="cover-upload">
                 {t(p.coverUrl ? 'manage.about.coverReplace' : 'manage.about.coverAdd')}

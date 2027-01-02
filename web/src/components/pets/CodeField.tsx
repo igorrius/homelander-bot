@@ -2,6 +2,7 @@ import { Alert, Button, FileButton, Group, Loader, Modal, Stack, Text, TextInput
 import { IconCamera, IconPhoto } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { acceptPhotos } from '../../lib/files'
 import { readQrPhoto, watchQr } from '../../lib/qrReader'
 
 /** The camera's picture until a code is seen in it. */
@@ -81,7 +82,7 @@ export function CodeField({ value, onChange, label, description, error }: {
         autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => set(e.currentTarget.value)} data-testid="pet-code" />
       <Group gap="xs" grow>
         <Button variant="light" leftSection={<IconCamera size={16} />} onClick={() => setCamera(true)} data-testid="pet-scan">{t('pets.code.scan')}</Button>
-        <FileButton accept="image/*" onChange={(f) => void fromPhoto(f)}>
+        <FileButton accept={acceptPhotos('image/*')} onChange={(f) => void fromPhoto(f)}>
           {(props) => <Button {...props} variant="light" loading={busy} leftSection={<IconPhoto size={16} />}>{t('pets.code.photo')}</Button>}
         </FileButton>
       </Group>

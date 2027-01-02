@@ -55,7 +55,7 @@ export function MyPetsPage() {
   const [params, setParams] = useSearchParams()
   const [finding, setFinding] = useState(params.has('found'))
   useEffect(() => { if (params.has('found')) void setParams({}, { replace: true }) }, [params, setParams])
-  const [consentFor, setConsentFor] = useState<string | null>(null)
+  const [consent, setConsent] = useState({ purpose: '', open: false })
 
   const open = (p: MyPet | 'new') => {
     save.reset()
@@ -63,7 +63,7 @@ export function MyPetsPage() {
   }
   const doSave = (v: PetInput & { id?: number }) => save.mutate(v, {
     onSuccess: () => setForm(null),
-    onError: (err) => { const p = consentRequired(err); if (p) setConsentFor(p) },
+    onError: (err) => { const p = consentRequired(err); if (p) setConsent({ purpose: p, open: true }) },
   })
   if (q.isPending) return <Loader />
   if (q.isError) return <Alert color="red">{errorText(t, q.error)}</Alert>
@@ -93,14 +93,15 @@ export function MyPetsPage() {
       <PetDialog opened={finding} onClose={() => setFinding(false)} title={t('pets.found.title')}>
         {finding && <FoundForm onDone={() => setFinding(false)} />}
       </PetDialog>
-      <PetDialog opened={form !== null} onClose={() => setForm(null)} title={t(form === 'new' ? 'pets.add' : 'pets.edit')}>
+      <PetDialog opened={form !== null} onClose={() => setForm(null)} title={t(form === 'new' ? 'pets.add' : 'pets.edit')}
+        over={consent.purpose && <ConsentDialog purpose={consent.purpose} opened={consent.open} onClose={() => setConsent({ ...consent, open: false })}
+          onAgreed={() => save.variables && doSave(save.variables)} />}>
         {form && <PetForm initial={form === 'new' ? undefined : form} error={consentRequired(save.error) ? null : save.error} pending={save.isPending}
           onSubmit={(v) => doSave(form === 'new' ? v : { id: form.id, ...v })} />}
       </PetDialog>
       <Modal opened={qrPet !== undefined} onClose={() => setQrFor(null)} title={t('pets.qr.title', { pet: qrPet?.about })}>
         {qrPet && <PetQr p={qrPet} />}
       </Modal>
-      {consentFor && <ConsentDialog purpose={consentFor} onClose={() => setConsentFor(null)} onAgreed={() => save.variables && doSave(save.variables)} />}
     </Stack>
   )
 }

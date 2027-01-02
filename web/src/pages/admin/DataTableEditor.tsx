@@ -2,6 +2,7 @@ import { ActionIcon, Alert, Button, Card, Checkbox, FileButton, Group, Image, Se
 import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { acceptPhotos, pictureTypes } from '../../lib/files'
 import { adminAssetUrl, useDeleteDataRow, usePatchDataItem, usePutDataRows, useUploadDataImage } from '../../api/data'
 import { columnTypes, type DataColumn, type DataItem, type DataRow, type DataType, type LocalizedText } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
@@ -42,7 +43,7 @@ function Cell({ type, label, value, onChange }: { type: DataType; label: string;
       return (
         <Group gap={4} wrap="nowrap">
           {typeof value === 'number' && <Image src={adminAssetUrl(value)} alt="" h={32} w={32} fit="contain" />}
-          <FileButton accept="image/png,image/jpeg,image/webp,image/gif" onChange={(f) => f && upload.mutate(f, { onSuccess: (a) => onChange(a.id) })}>
+          <FileButton accept={acceptPhotos(pictureTypes)} onChange={(f) => f && upload.mutate(f, { onSuccess: (a) => onChange(a.id) })}>
             {(props) => <Button {...props} size="compact-xs" variant="default" aria-label={label} loading={upload.isPending}>…</Button>}
           </FileButton>
         </Group>

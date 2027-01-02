@@ -6,14 +6,17 @@ import { errorText } from '../../lib/errors'
 import { ConfirmButton } from '../ConfirmButton'
 import { RenderedPage } from '../RenderedPage'
 
-/** The consent text of a purpose with "I agree"; onAgreed runs once consent is recorded. */
-export function ConsentDialog({ purpose, onClose, onAgreed }: { purpose: string; onClose(): void; onAgreed?(): void }) {
+/**
+ * The consent text of a purpose with "I agree"; onAgreed runs once consent is recorded. In a stack of dialogs close it by
+ * `opened`, not by taking it away: the stack would go on counting it as the one on top.
+ */
+export function ConsentDialog({ purpose, opened = true, onClose, onAgreed }: { purpose: string; opened?: boolean; onClose(): void; onAgreed?(): void }) {
   const { t, i18n } = useTranslation()
   const q = useMyConsent(purpose, i18n.language)
   const give = useGiveConsent()
   const c = q.data
   return (
-    <Modal opened onClose={onClose} title={c?.title ?? t('consent.title')} centered size="lg">
+    <Modal stackId="consent" opened={opened} onClose={onClose} title={c?.title ?? t('consent.title')} centered size="lg">
       <Stack gap="sm" data-testid="consent-dialog">
         {q.isPending && <Loader size="sm" />}
         {q.isError && <Alert color="red">{errorText(t, q.error)}</Alert>}
