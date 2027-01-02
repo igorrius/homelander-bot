@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { READY_TIMEOUT_MS } from '../components/PageFrame'
 import { resetBootSite } from '../api/public'
 import { i18n } from '../i18n'
@@ -8,7 +8,7 @@ import uk from '../locales/uk.json'
 import { mockApi } from '../test/api'
 import { publicRoutes, residentRoutes, site } from '../test/fixtures'
 import { framedPage } from '../test/frame'
-import { renderApp } from '../test/render'
+import { currentLocation, renderApp } from '../test/render'
 
 describe('HomePage', () => {
   beforeEach(async () => {
@@ -118,6 +118,73 @@ describe('HomePage', () => {
     renderApp('/')
     await waitFor(() => expect(document.querySelector('iframe')).not.toBeNull())
     expect(screen.queryByTestId('site-bottom-bar')).not.toBeInTheDocument()
+  })
+
+  describe('a session that ended', () => {
+    const installed = (on: boolean) => {
+      const real = window.matchMedia
+      vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ ...real(q), matches: on && q.includes('standalone') }))
+    }
+    afterEach(() => vi.restoreAllMocks())
+
+    /** The site open to a resident, and how to end their session and come back to the app. */
+    async function onSite() {
+      let signedIn = true
+      mockApi({
+        ...residentRoutes,
+        'GET /me': () => (signedIn ? residentRoutes['GET /me'] : publicRoutes['GET /me']),
+        'POST /auth/logout': () => {
+          signedIn = false
+          return { status: 204 }
+        },
+      })
+      const app = renderApp('/')
+      await screen.findByTestId('site-bottom-bar')
+      const comeBack = async () => {
+        signedIn = false
+        await act(() => app.client.refetchQueries({ queryKey: ['me'] }))
+      }
+      return { ...app, comeBack }
+    }
+
+    it('brings up the sign-in in the installed app, once', async () => {
+      installed(true)
+      const { comeBack, unmount } = await onSite()
+      await comeBack()
+      await waitFor(() => expect(currentLocation()).toBe('/login?next=%2F'))
+      await screen.findByLabelText(uk.login.phone)
+      // The site opened from there stays open for a guest.
+      unmount()
+      renderApp('/')
+      await screen.findByRole('link', { name: uk.home.login })
+      expect(currentLocation()).toBe('/')
+    })
+
+    it('brings it up too when the app starts anew on the site', async () => {
+      installed(true)
+      const { unmount } = await onSite()
+      unmount()
+      mockApi(publicRoutes)
+      renderApp('/')
+      await waitFor(() => expect(currentLocation()).toBe('/login?next=%2F'))
+    })
+
+    it('leaves the site open after signing out on purpose', async () => {
+      installed(true)
+      const { user } = await onSite()
+      await user.click(screen.getByRole('button', { name: /Olena/ }))
+      await user.click(await screen.findByRole('menuitem', { name: uk.home.logout }))
+      await screen.findByRole('link', { name: uk.home.login })
+      expect(currentLocation()).toBe('/')
+    })
+
+    it('leaves the site open in a browser', async () => {
+      installed(false)
+      const { comeBack } = await onSite()
+      await comeBack()
+      await screen.findByRole('link', { name: uk.home.login })
+      expect(currentLocation()).toBe('/')
+    })
   })
 
   it('shows neither the built-in page nor a frame until it knows what is published', async () => {
